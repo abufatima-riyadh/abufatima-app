@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-18";
+const APP_VERSION = "2026-12-28-19";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -332,9 +332,11 @@ function aggregates(){
   const ms = realMembers();
   const totalPaid = DB.payments.reduce((a,p) => a + (+p.amount||0), 0);
   const totalExp  = DB.expenses.reduce((a,e) => a + (+e.amount||0), 0);
+  const opening = parseFloat(setting("opening_balance", "0")) || 0;
   return {
     count: ms.length,
-    balance: totalPaid - totalExp,
+    balance: opening + totalPaid - totalExp,
+    opening,
     expenses: totalExp,
     active: ms.filter(m => m.status === "active").length,
     inactive: ms.filter(m => m.status === "dismissed" && m.tag !== "final_exit").length,
@@ -448,6 +450,7 @@ function vHome(){
   <div class="grid2">
     <div class="stat"><div class="n">${a.count}</div><div class="l">عدد الأعضاء</div></div>
     <div class="stat"><div class="n">${sar(a.balance)}</div><div class="l">رصيد اللجنة</div></div>
+    <div class="stat"><div class="n">${sar(a.opening)}</div><div class="l">الرصيد المرحل</div></div>
     <div class="stat"><div class="n">${sar(a.expenses)}</div><div class="l">المصروفات</div></div>
     <div class="stat"><div class="n">${a.active}</div><div class="l">الأعضاء النشطون</div></div>
     <div class="stat"><div class="n">${a.inactive}</div><div class="l">غير النشطين</div></div>
@@ -639,6 +642,16 @@ function vReg2026(){
   </div>
   <div class="card"><b>✅ المسددون (${settled.length})</b>${settled.map(rowHTML).join("")}</div>
   <div class="card"><b>⏳ غير المسددون (${unsettled.length})</b>${unsettled.map(rowHTML).join("")}</div>`;
+}
+async function saveOpeningBalance(){
+  try{
+    const amt = document.getElementById("ob_amount").value.trim();
+    const note = document.getElementById("ob_note").value.trim();
+    if(amt === "" || isNaN(parseFloat(amt))) return showMsg("ob_msg", "اكتب مبلغاً صحيحاً");
+    await q(sb.from("settings").upsert({key: "opening_balance", value: String(parseFloat(amt))}));
+    await q(sb.from("settings").upsert({key: "opening_balance_note", value: note}));
+    await loadAll(); render();
+  }catch(e){ showMsg("ob_msg", "حدث خطأ: " + e.message); }
 }
 async function toggleRegVisible(){
   try{
@@ -1476,6 +1489,15 @@ async function doneComplaint(id){
 function vTools(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">الرصيد المرحل</h2>
+  <div class="card">
+    <b>رصيد مرحل لبداية السنة</b>
+    <p class="mut">المبلغ المرحّل من السنة الماضية يدخل في رصيد اللجنة مباشرة. عدّله هنا مع تفاصيله (من أين جاء) وسيظهر في الرئيسية ضمن أرقام اللجنة.</p>
+    <label class="f">مبلغ الرصيد المرحل (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${esc(setting("opening_balance", "0"))}">
+    <label class="f">تفاصيل الرصيد المرحل</label><input class="inp" id="ob_note" value="${esc(setting("opening_balance_note", ""))}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
+    ${msgHTML("ob_msg")}
+    <button class="btn primary block" onclick="saveOpeningBalance()">حفظ الرصيد المرحل</button>
+  </div>
   <h2 class="sec">النسخ الاحتياطي والاستيراد</h2>
   <div class="card">
     <b>تصدير</b>
