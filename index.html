@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-33";
+const APP_VERSION = "2026-12-28-34";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1123,7 +1123,44 @@ async function enablePush(phone, msgId){
     const j = sub.toJSON();
     await q(sb.from("push_subscriptions").upsert({phone, endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}, {onConflict: "endpoint"}));
     say("تمام ✅ الإشعارات اتفعّلت — بيوصلك إشعار برا التطبيق أول ما يحدث جديد يخصك", true);
+    refreshPushState();
   }catch(e){ say("ما اتفعّلت: " + e.message + " — لو فاتح من سفاري، ثبّت التطبيق في الشاشة الرئيسية وافتحو من الأيقونة وجرّب تاني"); }
+}
+async function refreshPushState(){
+  const el = document.getElementById("push_state");
+  if(!el) return;
+  try{
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)){
+      el.textContent = "الحالة: المتصفح الحالي لا يدعم الإشعارات — افتح التطبيق من أيقونة الشاشة الرئيسية";
+      return;
+    }
+    if(Notification.permission === "denied"){
+      el.textContent = "الحالة: الإشعارات محظورة من إعدادات الجوال — فعّلها من: الإعدادات ← الإشعارات ← رابطة أبناء أبو فاطمة";
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if(sub && Notification.permission === "granted"){
+      el.innerHTML = "الحالة: <b>مفعّلة ✅</b> على الجهاز دا";
+      const b = document.getElementById("push_btn");
+      if(b) b.textContent = "🔔 الإشعارات مفعّلة";
+    } else {
+      el.innerHTML = "الحالة: <b>غير مفعّلة</b> على الجهاز دا — اضغط زر التفعيل";
+    }
+  }catch(e){ el.textContent = ""; }
+}
+async function testPushLocal(msgId){
+  const say = (t, ok) => { if(msgId) showMsg(msgId, t, ok); };
+  try{
+    if(Notification.permission !== "granted") return say("فعّل الإشعارات أولاً من الزر الفوق");
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification("رابطة أبناء أبو فاطمة بالرياض", {
+      body: "🔔 دا إشعار تجريبي — لو شفتو وسمعت صوت التنبيه يبقى الإشعارات شغالة تمام",
+      icon: "apple-touch-icon.png", badge: "apple-touch-icon.png", dir: "rtl", lang: "ar",
+      vibrate: [200, 100, 200]
+    });
+    say("بعت ليك إشعار تجريبي هسي — شوفو في شريط الإشعارات", true);
+  }catch(e){ say("ما اتبعت: " + e.message); }
 }
 function enablePushPending(){ const p = getPendingReg(); if(p) enablePush(p.phone, "push_msg"); }
 
@@ -1266,7 +1303,9 @@ function vMyRecord(){
   <div class="card">
     <b>إشعارات التطبيق</b>
     <p class="mut">فعّل الإشعارات عشان يوصلك أي جديد يخصك برا التطبيق — في شريط الإشعارات وعلى الأيقونة.</p>
-    <button class="btn block" onclick="enablePush('${esc(me.phone || "")}', 'mpush_msg')">🔔 تفعيل الإشعارات</button>
+    <p class="mut" id="push_state">جارٍ فحص حالة الإشعارات…</p>
+    <button class="btn block" id="push_btn" onclick="enablePush('${esc(me.phone || "")}', 'mpush_msg')">🔔 تفعيل الإشعارات</button>
+    <button class="btn block" onclick="testPushLocal('mpush_msg')">📣 تجربة إشعار الآن</button>
     ${msgHTML("mpush_msg")}
   </div>
   <div class="card">
@@ -1288,6 +1327,7 @@ function vMyRecord(){
     ${msgHTML("mc_msg")}
     <button class="btn block" onclick="submitComplaint()">إرسال</button>
   </div>`;
+  refreshPushState();
 }
 async function submitComplaint(){
   const me = currentMember();

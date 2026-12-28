@@ -9,6 +9,7 @@ self.addEventListener("push", function (e) {
     badge: "apple-touch-icon.png",
     dir: "rtl",
     lang: "ar",
+    vibrate: [200, 100, 200],
     data: { url: d.url || "./" }
   };
   var tasks = [self.registration.showNotification(title, opts)];
