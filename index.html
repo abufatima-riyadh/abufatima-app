@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-25";
+const APP_VERSION = "2026-12-28-26";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -786,6 +786,19 @@ function vMagazineDetail(){
     ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
   </div>`}`;
 }
+async function notifyMembersNewPost(title, authorName, excludePhone){
+  try{
+    const subs = await q(sb.from("push_subscriptions").select("phone"));
+    const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
+    if(!phones.length) return;
+    const body = (authorName ? authorName + ": " : "") + (title || "مقال جديد");
+    await Promise.all(phones.map(ph => fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+      body: JSON.stringify({phone: ph, title: "📰 مجلة أشكانية — نشر جديد", body})
+    }).catch(() => {})));
+  }catch(e){ /* الإشعار لا يوقف النشر */ }
+}
 async function saveMagazine(id){
   const btn = document.getElementById("mg_btn");
   try{
@@ -812,11 +825,13 @@ async function saveMagazine(id){
       editing = {};
     }else{
       const me = currentMember();
+      const authorName = isAdminSession() ? "إدارة اللجنة" : (me ? me.name : "");
       await q(sb.from("magazine_posts").insert({
         member_id: me ? me.id : null,
-        author_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""),
+        author_name: authorName,
         title, body, photo_url, photo_path
       }));
+      await notifyMembersNewPost(title, authorName, me ? me.phone : null);
     }
     await loadAll(); render();
   }catch(e){
