@@ -310,8 +310,8 @@ function aggregates(){
     balance: totalPaid - totalExp,
     expenses: totalExp,
     active: ms.filter(m => m.status === "active").length,
-    inactive: ms.filter(m => m.status === "dismissed").length,
-    dismissed: ms.filter(m => m.status === "dismissed").length,
+    inactive: ms.filter(m => m.status === "dismissed" && m.tag !== "final_exit").length,
+    dismissed: ms.filter(m => m.status === "dismissed" && m.tag !== "final_exit").length,
     paidCount: ms.filter(m => paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0).length,
     unpaidCount: ms.filter(m => !(paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0)).length,
     contribBalance: DB.contributions.reduce((a,c) => a + (+c.amount||0), 0)
@@ -366,7 +366,7 @@ function render(){
   if(!DB){ $app.innerHTML = headHTML() + `<div class="empty">جارٍ التحميل…</div>`; return; }
   const V = {
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
-    dismissed: vDismissed, contributions: vContributions, announcements: vAnnouncements,
+    dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests,
@@ -429,6 +429,8 @@ function vHome(){
   ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
   ${tile("announcements", "📣", "المناسبات والأخبار", unread || "")}
   ${tile("dismissed", "⛔", "المفصولون")}
+  ${tile("unemployed", "📋", "لا يعمل")}
+  ${tile("finalexit", "🚪", "خروج نهائي")}
   ${tile("contributions", "🤝", "المساهمات والتبرعات")}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -469,7 +471,7 @@ function vUnpaid(){
 
 /* ================= المفصولون (عام) ================= */
 function vDismissed(){
-  const list = realMembers().filter(m => m.status === "dismissed");
+  const list = realMembers().filter(m => m.status === "dismissed" && m.tag !== "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المفصولون</h2>
   <div class="card">
@@ -479,6 +481,38 @@ function vDismissed(){
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
+  </div>`;
+}
+
+/* ================= لا يعمل (عام) ================= */
+function vUnemployed(){
+  const list = realMembers().filter(m => m.tag === "unemployed");
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">لا يعمل (${list.length})</h2>
+  <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
+    ${list.length ? list.map(m => `
+      <div class="row" data-srch="${esc(m.name)}">
+        <div><div class="nm">${esc(m.name)}</div>
+        <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
+      </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
+  </div>`;
+}
+
+/* ================= خروج نهائي (عام) ================= */
+function vFinalExit(){
+  const list = realMembers().filter(m => m.tag === "final_exit");
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">خروج نهائي (${list.length})</h2>
+  <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
+    ${list.length ? list.map(m => `
+      <div class="row" data-srch="${esc(m.name)}">
+        <div><div class="nm">${esc(m.name)}</div>
+        <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
+      </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
   </div>`;
 }
 
@@ -804,6 +838,7 @@ function memberRowHTML(m){
     <div>
       <div class="nm">${esc(m.name)}
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
+        ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
       </div>
       <div class="dt">${m.phone ? esc(m.phone) + " · " : ""}مستحق: ${sar(due)} · مسدد: ${sar(paid)} · متبقي: ${sar(Math.max(due-paid,0))}
