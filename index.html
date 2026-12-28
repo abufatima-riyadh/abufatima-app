@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-52";
+const APP_VERSION = "2026-12-28-53";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -480,6 +480,19 @@ function renderSetupNotice(){
 }
 
 /* ================= الرئيسية ================= */
+function clockText(d){
+  const t = d || new Date();
+  try{ return new Intl.DateTimeFormat("ar-u-nu-latn", {weekday: "long", day: "numeric", month: "long", year: "numeric"}).format(t) + " · " + new Intl.DateTimeFormat("ar-u-nu-latn", {hour: "numeric", minute: "2-digit", second: "2-digit"}).format(t); }catch(e){ return t.toLocaleString(); }
+}
+function hijriText(d){
+  const t = d || new Date();
+  try{ return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-nu-latn", {day: "numeric", month: "long", year: "numeric"}).format(t); }catch(e){ return ""; }
+}
+setInterval(() => {
+  const el = document.getElementById("clockNow"); if(!el) return;
+  el.textContent = clockText();
+  const h = document.getElementById("clockHijri"); if(h) h.textContent = hijriText();
+}, 1000);
 function vHome(){
   const a = aggregates();
   const me = currentMember();
@@ -493,6 +506,10 @@ function vHome(){
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
+  <div class="card" style="text-align:center; padding:10px 12px">
+    <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
+    <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
+  </div>
   ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
