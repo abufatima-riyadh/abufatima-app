@@ -48,6 +48,12 @@ input,select,textarea{font-family:inherit; font-size:16px}
 .btn.primary{background:var(--accent2); border-color:var(--accent2); color:#fff; font-weight:700}
 .btn.gold{background:var(--gold); border-color:var(--gold); color:#231a05; font-weight:700}
 .btn.danger{background:transparent; border-color:var(--danger); color:var(--danger)}
+.logoutBig{
+  display:block; width:100%; margin:28px 0 10px; padding:15px;
+  background:rgba(229,57,53,.08); border:2px solid #e53935; border-radius:14px;
+  color:#e53935; font-size:22px; font-weight:800; text-align:center; cursor:pointer;
+}
+.logoutBig:active{transform:scale(.98)}
 .btn.small{padding:5px 10px; font-size:12.5px; border-radius:9px}
 .btn.block{display:block; width:100%; margin-top:10px; padding:13px}
 .btn:disabled{opacity:.5; cursor:default}
@@ -139,6 +145,7 @@ textarea.inp{min-height:84px; resize:vertical}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+
 "use strict";
 /* =====================================================================
    ⚙️  الإعدادات — تُملأ بعد إنشاء مشروع Supabase (انظر README-SETUP.md)
@@ -263,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-35";
+const APP_VERSION = "2026-12-28-38";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -305,7 +312,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -318,9 +325,10 @@ async function loadAll(){
     q(sb.from("settings").select("*")),
     q(sb.from("warnings").select("*").order("created_at", {ascending:false})),
     q(sb.from("personalities").select("*").order("created_at")),
-    q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false}))
+    q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false})),
+    q(sb.from("condolences").select("*").order("created_at", {ascending:false}))
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 function vis(key){ return setting(key, "1") !== "0"; }
@@ -399,8 +407,7 @@ function headHTML(){
     <span class="who">${me ? "مرحباً، " + esc(me.name) + (me.is_admin_account ? " (الإدارة)" : "") : "زائر"}</span>
     <span>
       ${view !== "home" ? `<button class="btn small" onclick="go('home')">الرئيسية</button>` : ""}
-      ${s ? `<button class="btn small" onclick="logout()">خروج</button>`
-          : `<button class="btn small primary" onclick="go('login')">دخول الأعضاء</button>`}
+      ${s ? "" : `<button class="btn small primary" onclick="go('login')">دخول الأعضاء</button>`}
     </span>
   </div>`;
 }
@@ -419,12 +426,13 @@ function render(){
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
-    members: vMembers, memberDetail: vMemberDetail, search: vSearch,
+    members: vMembers, memberDetail: vMemberDetail, search: vSearch, condolences: vCondolences,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
     tools: vTools
   };
   (V[view] || vHome)();
+  if(getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">خروج</button>`; }
 }
 function logout(){ setSession(null); go("home"); }
 function renderSetupNotice(){
@@ -460,6 +468,10 @@ function vHome(){
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>` : ""}
   ${!me ? pendingCardHTML() : ""}
+  <div class="card">
+    <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
+    <div id="homeSearchResults"></div>
+  </div>
   ${latest ? `
   <div class="card" style="border-color:var(--gold)">
     <div class="mut">📣 أحدث إعلان — ${fmtDateTime(latest.created_at)}</div>
@@ -485,11 +497,13 @@ function vHome(){
   ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
   ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
   ${tile("announcements", "📣", "المناسبات والأخبار", unread || "")}
+  ${tile("allmembers", "👥", "جميع الأعضاء")}
   ${isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : ""}
   ${isAdminSession() || vis("tags_visible") ? tile("unemployed", "📋", "لا يعمل") : ""}
   ${isAdminSession() || vis("tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
   ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
-  ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية") + tile("personalities", "🌟", "شخصيات مهمة")}
+  ${isAdminSession() || vis("condolences_visible") ? tile("condolences", "🕊️", "التعزية") : ""}
+  ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية") + tile("personalities", "🌟", "رموز وشخصيات")}
   ${isAdminSession() || (me && me.status === "active" && vis("magazine_visible")) ? tile("magazine", "📰", "مجلة أشكانية") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -590,16 +604,16 @@ async function delMedia(id){
   await loadAll(); render();
 }
 
-/* ================= شخصيات مهمة ================= */
+/* ================= رموز وشخصيات ================= */
 function persGuard(){
   const me = currentMember();
   if(me && me.status === "dismissed" && !me.is_admin_account){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 شخصيات مهمة</h2>
+  <h2 class="sec">🌟 رموز وشخصيات</h2>
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
     return false;
   }
-  if(!isAdminSession() && !vis("media_visible")){ hiddenSectionHTML("🌟 شخصيات مهمة"); return false; }
+  if(!isAdminSession() && !vis("media_visible")){ hiddenSectionHTML("🌟 رموز وشخصيات"); return false; }
   return true;
 }
 function vPersonalities(){
@@ -607,7 +621,7 @@ function vPersonalities(){
   const admin = isAdminSession();
   const list = (DB.pers || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 شخصيات مهمة</h2>
+  <h2 class="sec">🌟 رموز وشخصيات</h2>
   ${admin ? `<div class="card">
     <b>إضافة شخصية مهمة</b>
     <label class="f">اسم الشخصية</label><input class="inp" id="ps_name">
@@ -629,7 +643,7 @@ function vPersonalityDetail(){
   if(!p){ go("personalities"); return; }
   const admin = isAdminSession();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 شخصيات مهمة</h2>
+  <h2 class="sec">🌟 رموز وشخصيات</h2>
   ${editing.pers === p.id ? `<div class="card">
     <label class="f">اسم الشخصية</label><input class="inp" id="ps_name" value="${esc(p.name)}">
     <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="10">${esc(p.article || "")}</textarea>
@@ -834,6 +848,65 @@ async function delMagazine(id){
   await loadAll(); go("magazine");
 }
 
+/* ================= التعزية ================= */
+function vCondolences(){
+  if(!isAdminSession() && !vis("condolences_visible")){ hiddenSectionHTML("التعزية"); return; }
+  const me = currentMember();
+  const canPost = isAdminSession() || (me && me.status === "active" && !me.is_admin_account);
+  const list = (DB.condol || []).slice();
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🕊️ التعزية (${list.length})</h2>
+  ${canPost ? `<div class="card">
+    <b>نشر تعزية جديدة</b>
+    <label class="f">اسم المتوفى</label><input class="inp" id="cd_name">
+    <label class="f">نص التعزية</label><textarea class="inp" id="cd_body" rows="3" placeholder="إنا لله وإنا إليه راجعون…"></textarea>
+    ${msgHTML("cd_msg")}
+    <button class="btn primary block" id="cd_btn" onclick="saveCondolence()">نشر التعزية</button>
+  </div>` : (!me ? `<div class="card"><div class="empty">سجّل دخولك عشان تنشر تعزية</div></div>` : "")}
+  ${list.length ? list.map(c => `
+  <div class="card">
+    <div style="font-weight:800">🕊️ تعزية — ${esc(c.deceased_name)}</div>
+    <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${esc(c.author_name || "")}</div>
+    <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
+    ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
+  </div>`).join("") : `<div class="empty">لا توجد تعازٍ منشورة حالياً</div>`}`;
+}
+async function notifyCondolence(deceased, excludePhone){
+  try{
+    const subs = await q(sb.from("push_subscriptions").select("phone"));
+    const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
+    if(!phones.length) return;
+    await Promise.all(phones.map(ph => fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+      body: JSON.stringify({phone: ph, title: "🕊️ تعزية", body: "تعزية جديدة: " + deceased})
+    }).catch(() => {})));
+  }catch(e){ /* الإشعار لا يوقف النشر */ }
+}
+async function saveCondolence(){
+  const btn = document.getElementById("cd_btn");
+  try{
+    const deceased = document.getElementById("cd_name").value.trim();
+    const body = document.getElementById("cd_body").value.trim();
+    if(!deceased) return showMsg("cd_msg", "اكتب اسم المتوفى");
+    if(!body) return showMsg("cd_msg", "اكتب نص التعزية");
+    if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
+    const me = currentMember();
+    const authorName = isAdminSession() ? "إدارة اللجنة" : (me ? me.name : "");
+    await q(sb.from("condolences").insert({member_id: me ? me.id : null, author_name: authorName, deceased_name: deceased, body}));
+    await notifyCondolence(deceased, me ? me.phone : null);
+    await loadAll(); render();
+  }catch(e){
+    showMsg("cd_msg", "حدث خطأ: " + e.message);
+    if(btn){ btn.disabled = false; btn.textContent = "نشر التعزية"; }
+  }
+}
+async function delCondolence(id){
+  if(!confirm("حذف هذه التعزية نهائياً؟")) return;
+  await q(sb.from("condolences").delete().eq("id", id));
+  await loadAll(); render();
+}
+
 /* ================= الإدارة: المسددون وغير المسددين ================= */
 function isSettled(m){ const d = dueOf(m.id), p = paidOf(m.id); return d > 0 && p >= d; }
 function vPaid(){
@@ -871,6 +944,35 @@ function vDismissed(){
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
+  </div>`;
+}
+
+/* ================= جميع الأعضاء (عام) ================= */
+function pubMemberRow(m){
+  return `
+      <div class="row" data-srch="${esc(m.name)}">
+        <div><div class="nm">${esc(m.name)}</div>
+        <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
+        <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
+      </div>`;
+}
+function homeSearch(inp){
+  const box = document.getElementById("homeSearchResults");
+  if(!box) return;
+  const qv = normKey(inp.value || "");
+  if(qv.length < 2){ box.innerHTML = ""; return; }
+  const list = realMembers().filter(m => normKey(m.name).includes(qv)).slice(0, 30);
+  box.innerHTML = list.length ? list.map(pubMemberRow).join("") : `<div class="empty">ما في عضو بالاسم دا</div>`;
+}
+function vAllMembers(){
+  const list = realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">جميع الأعضاء (${list.length})</h2>
+  ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
+  <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
+    ${list.length ? list.map(pubMemberRow).join("") : `<div class="empty">لا يوجد أعضاء بعد</div>`}
   </div>`;
 }
 
@@ -1866,7 +1968,8 @@ function vTools(){
     ${permRow("dismissed_visible", "قائمة المفصولين")}
     ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
     ${permRow("contributions_visible", "المساهمات والتبرعات")}
-    ${permRow("media_visible", "أقسام الصور والمناسبات والشخصيات المهمة")}
+    ${permRow("condolences_visible", "قسم التعزية")}
+    ${permRow("media_visible", "أقسام الصور والمناسبات ورموز وشخصيات")}
     ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
     <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
