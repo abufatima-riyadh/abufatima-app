@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-11";
+const APP_VERSION = "2026-12-28-12";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -305,7 +305,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -314,9 +314,10 @@ async function loadAll(){
     q(sb.from("announcements").select("*").order("created_at", {ascending:false})),
     q(sb.from("complaints").select("*").order("created_at", {ascending:false})),
     q(sb.from("registration_requests").select("*").order("created_at", {ascending:false})),
-    q(sb.from("media_items").select("*").order("created_at", {ascending:false}))
+    q(sb.from("media_items").select("*").order("created_at", {ascending:false})),
+    q(sb.from("register2026").select("*").order("created_at"))
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg};
 }
 function memberById(id){ return DB ? DB.members.find(m => m.id === id) : null; }
 function isAdminSession(){ const s = getSession(); return !!(s && s.isAdmin); }
@@ -392,7 +393,7 @@ function render(){
   const V = {
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
-    honorees: vHonorees, achievements: vAchievements, village: vVillage,
+    honorees: vHonorees, achievements: vAchievements, village: vVillage, reg2026: vReg2026,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests,
@@ -462,6 +463,7 @@ function vHome(){
   ${tile("finalexit", "🚪", "خروج نهائي")}
   ${tile("contributions", "🤝", "المساهمات والتبرعات")}
   ${me && me.status === "dismissed" && !me.is_admin_account ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية")}
+  ${me || isAdminSession() ? tile("reg2026", "📋", "كشف الأعضاء 2026") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "جميع الأعضاء")}
@@ -550,6 +552,38 @@ async function delMedia(id){
   await q(sb.from("media_items").delete().eq("id", id));
   if(x && x.path) await sb.storage.from("media").remove([x.path]);
   await loadAll(); render();
+}
+
+/* ================= كشف الأعضاء 2026 ================= */
+function regRowHTML(r){
+  const special = r.status && !["مسدد", "غير مسدد"].includes(r.status);
+  const lbl = r.status === "لايعمل" ? "لا يعمل" : r.status;
+  return `<div class="mrow" data-srch="${esc((r.name || "") + " " + (lbl || ""))}">
+    <div class="nm">${esc(r.name)}${r.note ? ` <span class="mut" style="font-size:12px">(${esc(r.note)})</span>` : ""}${special ? ` <span class="pill pno">${esc(lbl)}</span>` : ""}</div>
+    <div class="dt">المطلوب ${fmt(r.due)} · المسدد ${fmt(r.paid)} · المتبقي ${fmt(r.remaining)}</div>
+  </div>`;
+}
+function vReg2026(){
+  if(!currentMember() && !isAdminSession()){ go("login"); return; }
+  const rows = DB.reg || [];
+  const settled = rows.filter(r => +r.remaining <= 0);
+  const unsettled = rows.filter(r => +r.remaining > 0);
+  const tD = rows.reduce((a, r) => a + (+r.due || 0), 0);
+  const tP = rows.reduce((a, r) => a + (+r.paid || 0), 0);
+  const tR = rows.reduce((a, r) => a + (+r.remaining || 0), 0);
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📋 كشف الأعضاء 2026</h2>
+  <div class="card">
+    <div class="statgrid">
+      <div class="stat"><b>${fmt(tD)}</b><span>إجمالي المطلوب</span></div>
+      <div class="stat"><b>${fmt(tP)}</b><span>المسدد</span></div>
+      <div class="stat"><b>${fmt(tR)}</b><span>المتبقي</span></div>
+      <div class="stat"><b>${rows.length}</b><span>عضو في الكشف</span></div>
+    </div>
+    <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-top:10px">
+  </div>
+  <div class="card"><b>✅ المسددون (${settled.length})</b>${settled.map(regRowHTML).join("")}</div>
+  <div class="card"><b>⏳ غير المسددون (${unsettled.length})</b>${unsettled.map(regRowHTML).join("")}</div>`;
 }
 
 /* ================= الإدارة: المسددون وغير المسددين ================= */
