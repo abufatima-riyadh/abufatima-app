@@ -281,6 +281,9 @@ function lockSave(key, info){
 let DB = null;          // لقطة البيانات: members/dues/payments/expenses/contributions/announcements/complaints/requests
 let view = "home";
 let viewArg = null;
+let editing = {};       // وضع التعديل للإدارة: {expense|contrib|ann|due|pay: id}
+function startEdit(kind, id){ editing = {[kind]: id}; render(); }
+function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
   const [members, dues, payments, expenses, contributions, announcements, complaints, requests] = await Promise.all([
@@ -524,6 +527,7 @@ function vFinalExit(){
 function vContributions(){
   const a = aggregates();
   const admin = isAdminSession();
+  const ed = (admin && editing.contrib) ? DB.contributions.find(c => c.id === editing.contrib) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المساهمات والتبرعات</h2>
   <div class="card balance-card" style="background:linear-gradient(135deg,#6b5410,#a8832a)">
@@ -532,15 +536,16 @@ function vContributions(){
   </div>
   ${admin ? `
   <div class="card">
-    <b>إضافة مساهمة / تبرع</b>
-    <label class="f">اسم المساهم / المتبرع</label><input class="inp" id="c_name">
+    <b>${ed ? "تعديل المساهمة / التبرع" : "إضافة مساهمة / تبرع"}</b>
+    <label class="f">اسم المساهم / المتبرع</label><input class="inp" id="c_name" value="${ed ? esc(ed.contributor_name) : ""}">
     <label class="f">النوع</label>
-    <select class="inp" id="c_type"><option value="contribution">مساهمة</option><option value="donation">تبرع</option></select>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="c_amount" type="number" min="0" step="0.01">
-    <label class="f">التاريخ</label><input class="inp" id="c_date" type="date" value="${todayISO()}">
-    <label class="f">ملاحظة</label><input class="inp" id="c_note">
+    <select class="inp" id="c_type"><option value="contribution" ${ed && ed.type === "contribution" ? "selected" : ""}>مساهمة</option><option value="donation" ${ed && ed.type === "donation" ? "selected" : ""}>تبرع</option></select>
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="c_amount" type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
+    <label class="f">التاريخ</label><input class="inp" id="c_date" type="date" value="${ed ? ed.given_at : todayISO()}">
+    <label class="f">ملاحظة</label><input class="inp" id="c_note" value="${ed ? esc(ed.note || "") : ""}">
     ${msgHTML("c_msg")}
-    <button class="btn primary block" onclick="addContribution()">حفظ</button>
+    <button class="btn primary block" onclick="addContribution()">${ed ? "حفظ التعديل" : "حفظ"}</button>
+    ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
   <div class="card">
     ${DB.contributions.length ? DB.contributions.map(c => `
@@ -548,7 +553,7 @@ function vContributions(){
         <div><div class="nm">${esc(c.contributor_name)} <span class="pill ${c.type === "donation" ? "warn" : "ok"}">${c.type === "donation" ? "تبرع" : "مساهمة"}</span></div>
         <div class="dt">${fmtDate(c.given_at)}${c.note ? " · " + esc(c.note) : ""}</div></div>
         <div><b class="money">${sar(c.amount)}</b>
-        ${admin ? `<br><button class="btn small danger" onclick="delContribution('${c.id}')">حذف</button>` : ""}</div>
+        ${admin ? `<br><button class="btn small" onclick="startEdit('contrib','${c.id}')">تعديل</button> <button class="btn small danger" onclick="delContribution('${c.id}')">حذف</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا توجد مساهمات بعد</div>`}
   </div>`;
 }
@@ -557,13 +562,15 @@ async function addContribution(){
     const name = document.getElementById("c_name").value.trim();
     const amount = parseFloat(document.getElementById("c_amount").value);
     if(!name || !(amount > 0)) return showMsg("c_msg", "أدخل الاسم والمبلغ");
-    await q(sb.from("contributions").insert({
+    const rec = {
       contributor_name: name,
       type: document.getElementById("c_type").value,
       amount,
       given_at: document.getElementById("c_date").value || todayISO(),
       note: document.getElementById("c_note").value.trim() || null
-    }));
+    };
+    if(editing.contrib){ await q(sb.from("contributions").update(rec).eq("id", editing.contrib)); editing = {}; }
+    else await q(sb.from("contributions").insert(rec));
     await loadAll(); render();
   }catch(e){ showMsg("c_msg", "حدث خطأ: " + e.message); }
 }
@@ -577,23 +584,25 @@ async function delContribution(id){
 function vAnnouncements(){
   const admin = isAdminSession();
   markAnnRead();
+  const ed = (admin && editing.ann) ? DB.announcements.find(a => a.id === editing.ann) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المناسبات والأخبار</h2>
   <p class="mut">تصل المناسبات والأخبار للأعضاء كإشعارات داخل التطبيق: يظهر أحدث إعلان في الرئيسية، وتحمل البلاطة عدّاداً بالإعلانات الجديدة حتى فتح هذا القسم.</p>
   ${admin ? `
   <div class="card">
-    <b>نشر مناسبة / خبر جديد</b>
-    <label class="f">العنوان</label><input class="inp" id="a_title">
-    <label class="f">التفاصيل</label><textarea class="inp" id="a_body"></textarea>
+    <b>${ed ? "تعديل الإعلان" : "نشر مناسبة / خبر جديد"}</b>
+    <label class="f">العنوان</label><input class="inp" id="a_title" value="${ed ? esc(ed.title) : ""}">
+    <label class="f">التفاصيل</label><textarea class="inp" id="a_body">${ed ? esc(ed.body || "") : ""}</textarea>
     ${msgHTML("a_msg")}
-    <button class="btn primary block" onclick="addAnnouncement()">نشر</button>
+    <button class="btn primary block" onclick="addAnnouncement()">${ed ? "حفظ التعديل" : "نشر"}</button>
+    ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
   ${DB.announcements.length ? DB.announcements.map((a, i) => `
     <div class="card" ${i === 0 ? 'style="border-color:var(--gold)"' : ""}>
       <div style="font-weight:800">${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
-      ${admin ? `<button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
+      ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
     </div>`).join("") : `<div class="card"><div class="empty">لا توجد مناسبات أو أخبار منشورة بعد</div></div>`}`;
 }
 async function addAnnouncement(){
@@ -601,8 +610,9 @@ async function addAnnouncement(){
   try{
     const title = document.getElementById("a_title").value.trim();
     if(!title) return showMsg("a_msg", "أدخل عنوان الإعلان");
-    await q(sb.from("announcements").insert({title, body: document.getElementById("a_body").value.trim() || null}));
-    localStorage.removeItem(LS.readAnn);
+    const rec = {title, body: document.getElementById("a_body").value.trim() || null};
+    if(editing.ann){ await q(sb.from("announcements").update(rec).eq("id", editing.ann)); editing = {}; }
+    else { await q(sb.from("announcements").insert(rec)); localStorage.removeItem(LS.readAnn); }
     await loadAll(); render();
   }catch(e){ showMsg("a_msg", "حدث خطأ: " + e.message); }
 }
@@ -919,6 +929,8 @@ function vMemberDetail(){
   const due = dueOf(m.id), paid = paidOf(m.id);
   const myDues = DB.dues.filter(d => d.member_id === m.id);
   const myPays = DB.payments.filter(p => p.member_id === m.id);
+  const edDue = editing.due ? myDues.find(d => d.id === editing.due) : null;
+  const edPay = editing.pay ? myPays.find(p => p.id === editing.pay) : null;
   $app.innerHTML = headHTML() + backBtn("members") + `
   <h2 class="sec">${esc(m.name)} ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : `<span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط (مفصول)" : "نشط"}</span>`}</h2>
   <div class="card">
@@ -953,23 +965,25 @@ function vMemberDetail(){
   </div>
   ${m.is_admin_account ? "" : `
   <div class="card">
-    <b>إضافة اشتراك / مستحق</b>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="d_amount" type="number" min="0" step="0.01">
-    <label class="f">السنة</label><input class="inp" id="d_year" type="number" value="2027">
-    <label class="f">بيان</label><input class="inp" id="d_note" placeholder="اشتراك">
+    <b>${edDue ? "تعديل اشتراك / مستحق" : "إضافة اشتراك / مستحق"}</b>
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="d_amount" type="number" min="0" step="0.01" value="${edDue ? edDue.amount : ""}">
+    <label class="f">السنة</label><input class="inp" id="d_year" type="number" value="${edDue ? edDue.year : 2027}">
+    <label class="f">بيان</label><input class="inp" id="d_note" placeholder="اشتراك" value="${edDue ? esc(edDue.note || "") : ""}">
     ${msgHTML("d_msg")}
-    <button class="btn block" onclick="addDue('${m.id}')">إضافة المستحق</button>
-    ${myDues.map(d => `<div class="row"><span>اشتراك ${d.year}${d.note ? " — " + esc(d.note) : ""}</span><span><b class="money">${sar(d.amount)}</b> <button class="btn small danger" onclick="delDue('${d.id}')">حذف</button></span></div>`).join("")}
+    <button class="btn block" onclick="addDue('${m.id}')">${edDue ? "حفظ التعديل" : "إضافة المستحق"}</button>
+    ${edDue ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
+    ${myDues.map(d => `<div class="row"><span>اشتراك ${d.year}${d.note ? " — " + esc(d.note) : ""}</span><span><b class="money">${sar(d.amount)}</b> <button class="btn small" onclick="startEdit('due','${d.id}')">تعديل</button> <button class="btn small danger" onclick="delDue('${d.id}')">حذف</button></span></div>`).join("")}
   </div>
   <div class="card">
-    <b>إضافة دفعة (سداد)</b>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="p_amount" type="number" min="0" step="0.01">
-    <label class="f">تاريخ السداد</label><input class="inp" id="p_date" type="date" value="${todayISO()}">
-    <label class="f">وذلك مقابل (بيان السند)</label><input class="inp" id="p_note" placeholder="اشتراك 2027">
+    <b>${edPay ? "تعديل دفعة (سداد)" : "إضافة دفعة (سداد)"}</b>
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="p_amount" type="number" min="0" step="0.01" value="${edPay ? edPay.amount : ""}">
+    <label class="f">تاريخ السداد</label><input class="inp" id="p_date" type="date" value="${edPay ? edPay.paid_at : todayISO()}">
+    <label class="f">وذلك مقابل (بيان السند)</label><input class="inp" id="p_note" placeholder="اشتراك 2027" value="${edPay ? esc(edPay.note || "") : ""}">
     ${msgHTML("p_msg")}
-    <button class="btn gold block" onclick="addPayment('${m.id}')">تسجيل الدفعة</button>
+    <button class="btn gold block" onclick="addPayment('${m.id}')">${edPay ? "حفظ التعديل" : "تسجيل الدفعة"}</button>
+    ${edPay ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
     ${myPays.map(p => `<div class="row"><div><div class="nm">${sar(p.amount)}</div><div class="dt">${fmtDate(p.paid_at)}${p.note ? " · " + esc(p.note) : ""} · سند رقم ${paymentSerial(p.id)}</div></div>
-      <span><button class="btn small gold" onclick="showVoucher('${p.id}')">سند</button> <button class="btn small danger" onclick="delPayment('${p.id}')">حذف</button></span></div>`).join("")}
+      <span><button class="btn small gold" onclick="showVoucher('${p.id}')">سند</button> <button class="btn small" onclick="startEdit('pay','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delPayment('${p.id}')">حذف</button></span></div>`).join("")}
   </div>`}`;
 }
 async function saveMember(id){
@@ -1010,7 +1024,9 @@ async function addDue(mid){
   try{
     const amount = parseFloat(document.getElementById("d_amount").value);
     if(!(amount > 0)) return showMsg("d_msg", "أدخل مبلغاً صحيحاً");
-    await q(sb.from("dues").insert({member_id: mid, amount, year: parseInt(document.getElementById("d_year").value) || 2027, note: document.getElementById("d_note").value.trim() || "اشتراك"}));
+    const rec = {amount, year: parseInt(document.getElementById("d_year").value) || 2027, note: document.getElementById("d_note").value.trim() || "اشتراك"};
+    if(editing.due){ await q(sb.from("dues").update(rec).eq("id", editing.due)); editing = {}; }
+    else await q(sb.from("dues").insert({member_id: mid, ...rec}));
     await loadAll(); render();
   }catch(e){ showMsg("d_msg", "حدث خطأ: " + e.message); }
 }
@@ -1024,11 +1040,13 @@ async function addPayment(mid){
     const amount = parseFloat(document.getElementById("p_amount").value);
     if(!(amount > 0)) return showMsg("p_msg", "أدخل مبلغاً صحيحاً");
     const note = document.getElementById("p_note").value.trim() || null;
-    await q(sb.from("payments").insert({
-      member_id: mid, amount,
+    const rec = {
+      amount,
       paid_at: document.getElementById("p_date").value || todayISO(),
       note, year: note && /\d{4}/.test(note) ? parseInt(note.match(/\d{4}/)[0]) : new Date().getFullYear()
-    }));
+    };
+    if(editing.pay){ await q(sb.from("payments").update(rec).eq("id", editing.pay)); editing = {}; }
+    else await q(sb.from("payments").insert({member_id: mid, ...rec}));
     await loadAll(); render();
   }catch(e){ showMsg("p_msg", "حدث خطأ: " + e.message); }
 }
@@ -1041,21 +1059,23 @@ async function delPayment(id){
 /* ================= الإدارة: المصاريف ================= */
 function vExpenses(){
   if(!guardAdmin()) return;
+  const ed = editing.expense ? DB.expenses.find(e => e.id === editing.expense) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المصاريف</h2>
   <div class="card">
-    <b>إضافة مصروف</b>
-    <label class="f">البند</label><input class="inp" id="x_title">
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="x_amount" type="number" min="0" step="0.01">
-    <label class="f">التاريخ</label><input class="inp" id="x_date" type="date" value="${todayISO()}">
-    <label class="f">ملاحظة</label><input class="inp" id="x_note">
+    <b>${ed ? "تعديل المصروف" : "إضافة مصروف"}</b>
+    <label class="f">البند</label><input class="inp" id="x_title" value="${ed ? esc(ed.title) : ""}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="x_amount" type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
+    <label class="f">التاريخ</label><input class="inp" id="x_date" type="date" value="${ed ? ed.spent_at : todayISO()}">
+    <label class="f">ملاحظة</label><input class="inp" id="x_note" value="${ed ? esc(ed.note || "") : ""}">
     ${msgHTML("x_msg")}
-    <button class="btn primary block" onclick="addExpense()">حفظ المصروف</button>
+    <button class="btn primary block" onclick="addExpense()">${ed ? "حفظ التعديل" : "حفظ المصروف"}</button>
+    ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>
   <div class="card">
     ${DB.expenses.length ? DB.expenses.map(e => `
       <div class="row"><div><div class="nm">${esc(e.title)}</div><div class="dt">${fmtDate(e.spent_at)}${e.note ? " · " + esc(e.note) : ""}</div></div>
-      <div><b class="money">${sar(e.amount)}</b><br><button class="btn small danger" onclick="delExpense('${e.id}')">حذف</button></div></div>`).join("")
+      <div><b class="money">${sar(e.amount)}</b><br><button class="btn small" onclick="startEdit('expense','${e.id}')">تعديل</button> <button class="btn small danger" onclick="delExpense('${e.id}')">حذف</button></div></div>`).join("")
       : `<div class="empty">لا توجد مصاريف</div>`}
   </div>`;
 }
@@ -1064,7 +1084,9 @@ async function addExpense(){
     const title = document.getElementById("x_title").value.trim();
     const amount = parseFloat(document.getElementById("x_amount").value);
     if(!title || !(amount > 0)) return showMsg("x_msg", "أدخل البند والمبلغ");
-    await q(sb.from("expenses").insert({title, amount, spent_at: document.getElementById("x_date").value || todayISO(), note: document.getElementById("x_note").value.trim() || null}));
+    const rec = {title, amount, spent_at: document.getElementById("x_date").value || todayISO(), note: document.getElementById("x_note").value.trim() || null};
+    if(editing.expense){ await q(sb.from("expenses").update(rec).eq("id", editing.expense)); editing = {}; }
+    else await q(sb.from("expenses").insert(rec));
     await loadAll(); render();
   }catch(e){ showMsg("x_msg", "حدث خطأ: " + e.message); }
 }
