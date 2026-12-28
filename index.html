@@ -487,7 +487,7 @@ function vDismissed(){
       <div class="row">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
   </div>`;
 }
@@ -504,7 +504,7 @@ function vUnemployed(){
       <div class="row" data-srch="${esc(m.name)}">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
   </div>`;
 }
@@ -521,7 +521,7 @@ function vFinalExit(){
       <div class="row" data-srch="${esc(m.name)}">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
   </div>`;
 }
