@@ -6,6 +6,7 @@
 <title>رابطة أبناء أبو فاطمة بالرياض</title>
 <meta name="description" content="تطبيق لجنة رابطة أبناء أبو فاطمة بالرياض وضواحيها — سجلات الأعضاء والاشتراكات والمناسبات">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -262,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-7";
+const APP_VERSION = "2026-12-28-8";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -274,6 +275,10 @@ const APP_VERSION = "2026-12-28-7";
     }).catch(() => {});
   }catch(e){}
 })();
+
+/* عامل الخدمة للإشعارات الخارجية (أيقونة + شريط إشعارات) */
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(() => {}); }
+if(navigator.clearAppBadge){ navigator.clearAppBadge().catch(() => {}); }
 async function q(promise){
   const {data, error} = await promise;
   if(error) throw new Error(error.message);
@@ -425,6 +430,7 @@ function vHome(){
     <div class="amt">${sar(a.balance)}</div>
     <div class="sub">مستحقات متبقية على الأعضاء: ${sar(realMembers().reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>
+  ${!me ? pendingCardHTML() : ""}
   ${latest ? `
   <div class="card" style="border-color:var(--gold)">
     <div class="mut">📣 أحدث إعلان — ${fmtDateTime(latest.created_at)}</div>
@@ -661,21 +667,97 @@ async function submitRegister(){
     if(DB.requests.some(r => r.phone === phone && r.status === "pending"))
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة");
     await q(sb.from("registration_requests").insert({name, phone}));
+    localStorage.setItem("pendingReg", JSON.stringify({name, phone}));
     await loadAll();
     $app.innerHTML = headHTML() + `
       <div class="card" style="text-align:center">
         <div style="font-size:40px">⏳</div>
         <h3>طلبك تحت المراجعة</h3>
         <p class="mut">ستقوم إدارة اللجنة بمراجعة طلبك. بعد الموافقة ارجع إلى «دخول الأعضاء» وأنشئ رقمك السري.</p>
-        <button class="btn primary block" onclick="go('home')">الرئيسية</button>
+        <button class="btn gold block" onclick="enablePushPending()">🔔 فعّل إشعار الموافقة — يوصلك برا التطبيق</button>
+        ${msgHTML("push_msg")}
+        <button class="btn primary block" style="margin-top:8px" onclick="go('home')">الرئيسية</button>
       </div>`;
   }catch(e){ showMsg("r_msg", "حدث خطأ: " + e.message); }
 }
+
+/* ================= حالة طلب التسجيل على جهاز العضو ================= */
+function getPendingReg(){ try{ return JSON.parse(localStorage.getItem("pendingReg") || "null"); }catch(e){ return null; } }
+function pendingState(){
+  const p = getPendingReg();
+  if(!p || !DB || getSession()) return null;
+  const reqs = DB.requests.filter(r => r.phone === p.phone);
+  const req = reqs[reqs.length - 1];
+  const mem = DB.members.find(m => (m.phone || "") === p.phone);
+  if(mem || (req && req.status === "approved")) return {state: "approved", ...p};
+  if(req && req.status === "rejected") return {state: "rejected", ...p};
+  if(req) return {state: "pending", ...p};
+  localStorage.removeItem("pendingReg");
+  return null;
+}
+function pendingCardHTML(){
+  const s = pendingState();
+  if(!s) return "";
+  if(s.state === "pending") return `
+  <div class="card" style="text-align:center">
+    <div style="font-size:34px">⏳</div>
+    <h3 style="margin:6px 0">طلبك تحت المراجعة</h3>
+    <p class="mut">يا ${esc(s.name)}، طلبك وصل إدارة اللجنة وبانتظار الموافقة. أول ما يتوافق عليهو بيظهر ليك هنا زر الدخول مباشرة.</p>
+    <button class="btn block" onclick="refreshPending()">🔄 فحص حالة الطلب</button>
+    <button class="btn gold block" style="margin-top:8px" onclick="enablePushPending()">🔔 فعّل إشعار الموافقة — يوصلك برا التطبيق</button>
+    ${msgHTML("push_msg")}
+  </div>`;
+  if(s.state === "approved") return `
+  <div class="card" style="text-align:center">
+    <div style="font-size:34px">🎉</div>
+    <h3 style="margin:6px 0">تمت الموافقة على طلبك</h3>
+    <p class="mut">أهلاً بيك يا ${esc(s.name)} — أنشئ رقمك السري وادخل صفحتك مباشرة.</p>
+    <button class="btn primary block" onclick="goFirstTime()">إنشاء الرقم السري والدخول</button>
+  </div>`;
+  return `
+  <div class="card" style="text-align:center">
+    <h3 style="margin:6px 0">لم تتم الموافقة على الطلب</h3>
+    <p class="mut">نعتذر يا ${esc(s.name)} — راجع إدارة اللجنة لمزيد من التفاصيل.</p>
+    <button class="btn block" onclick="clearPending()">حسناً</button>
+  </div>`;
+}
+async function refreshPending(){ await loadAll(); render(); }
+function clearPending(){ localStorage.removeItem("pendingReg"); render(); }
+function goFirstTime(){ window._pf = getPendingReg(); go("login"); }
+
+/* ================= إشعارات خارجية (Web Push) ================= */
+const VAPID_PUBLIC = "BKxKf5MnqcaNTrOi3x_QzO3oBfRlsb3y8nhJoaaymM2o6XKIThUF1PUIY5mZIftascsQ9thHXEagCjmcVWzYfsA";
+function u8(b64){
+  const pad = "=".repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  const arr = new Uint8Array(raw.length);
+  for(let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+async function enablePush(phone, msgId){
+  const say = (t, ok) => { if(msgId) showMsg(msgId, t, ok); };
+  try{
+    if(!phone) return say("الإشعارات بتتربط برقم الجوال — ما عندك رقم مسجل");
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      return say("المتصفح دا ما بيدعم الإشعارات هنا — ثبّت التطبيق في الشاشة الرئيسية وافتحو من الأيقونة وجرّب تاني");
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const perm = await Notification.requestPermission();
+    if(perm !== "granted") return say("لازم توافق على إذن الإشعارات عشان توصلك برا التطبيق");
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: u8(VAPID_PUBLIC)});
+    const j = sub.toJSON();
+    await q(sb.from("push_subscriptions").upsert({phone, endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}, {onConflict: "endpoint"}));
+    say("تمام ✅ الإشعارات اتفعّلت — بيوصلك إشعار برا التطبيق أول ما يحدث جديد يخصك", true);
+  }catch(e){ say("ما اتفعّلت: " + e.message + " — لو فاتح من سفاري، ثبّت التطبيق في الشاشة الرئيسية وافتحو من الأيقونة وجرّب تاني"); }
+}
+function enablePushPending(){ const p = getPendingReg(); if(p) enablePush(p.phone, "push_msg"); }
 
 /* ================= الدخول ================= */
 function vLogin(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">دخول الأعضاء</h2>
+  ${pendingCardHTML()}
   <div class="card">
     <label class="f">الاسم</label><input class="inp" id="l_name" autocomplete="username">
     <label class="f">الرقم السري</label><input class="inp" id="l_pin" type="password" inputmode="numeric" autocomplete="current-password">
@@ -693,6 +775,14 @@ function vLogin(){
     ${msgHTML("f_msg")}
     <button class="btn gold block" onclick="doCreatePin()">إنشاء الرقم السري والدخول</button>
   </div>`;
+  if(window._pf){
+    const p = window._pf; window._pf = null;
+    const ln = document.getElementById("l_name"); if(ln) ln.value = p.name;
+    const card = document.getElementById("firstTimeCard");
+    if(card){ card.style.display = "block"; setTimeout(() => card.scrollIntoView({behavior: "smooth"}), 60); }
+    const fp = document.getElementById("f_phone"); if(fp) fp.value = p.phone;
+    showMsg("l_msg", "تمت الموافقة على طلبك 🎉 أنشئ رقمك السري بالأسفل وادخل مباشرة", true);
+  }
 }
 function findMemberByName(name){
   name = (name || "").trim();
@@ -720,6 +810,7 @@ async function doLogin(){
     return showMsg("l_msg", fails >= 5 ? "تم قفل السجل 15 دقيقة بعد 5 محاولات خاطئة" : "الرقم السري غير صحيح (محاولة " + fails + " من 5)");
   }
   lockSave(key, {fails: 0, until: 0});
+  localStorage.removeItem("pendingReg");
   setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
   await loadAll();
   go(m.is_admin_account ? "home" : "myrecord");
@@ -740,6 +831,7 @@ async function doCreatePin(){
         if(DB.requests.some(r => r.status === "pending" && (r.phone === phone || r.name === m.name)))
           return showMsg("f_msg", "طلبك وصل للإدارة وهو تحت المراجعة — انتظر الموافقة ثم ارجع وأنشئ رقمك السري بنفس الرقم", true);
         await q(sb.from("registration_requests").insert({name: m.name, phone}));
+        localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
         await loadAll();
         return showMsg("f_msg", "تم إرسال رقم جوالك للإدارة — الدخول يتم بعد موافقة الإدارة على الرقم، وبعدها ارجع هنا وأنشئ رقمك السري بنفس الرقم", true);
       }
@@ -751,6 +843,7 @@ async function doCreatePin(){
     const hash = await sha256(p1);
     await q(sb.from("members").update({pin_hash: hash}).eq("id", m.id));
     await loadAll();
+    localStorage.removeItem("pendingReg");
     setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
     go(m.is_admin_account ? "home" : "myrecord");
   }catch(e){ showMsg("f_msg", "حدث خطأ: " + e.message); }
@@ -771,6 +864,12 @@ function vMyRecord(){
     <div class="row"><span class="mut">إجمالي المستحق</span><b class="money">${sar(due)}</b></div>
     <div class="row"><span class="mut">إجمالي المسدد</span><b class="money">${sar(paid)}</b></div>
     <div class="row"><span class="mut">المتبقي</span><b class="money">${sar(remain)}</b></div>
+  </div>
+  <div class="card">
+    <b>إشعارات التطبيق</b>
+    <p class="mut">فعّل الإشعارات عشان يوصلك أي جديد يخصك برا التطبيق — في شريط الإشعارات وعلى الأيقونة.</p>
+    <button class="btn block" onclick="enablePush('${esc(me.phone || "")}', 'mpush_msg')">🔔 تفعيل الإشعارات</button>
+    ${msgHTML("mpush_msg")}
   </div>
   <div class="card">
     <b>اشتراكاتي</b>
@@ -1140,6 +1239,11 @@ async function approveRequest(id){
       await q(sb.from("members").insert({name: r.name, phone: r.phone}));
     }
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
+    fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+      body: JSON.stringify({phone: r.phone, title: "رابطة أبناء أبو فاطمة بالرياض", body: "تمت الموافقة على طلب تسجيلك ✅ افتح التطبيق وأنشئ رقمك السري للدخول"})
+    }).catch(() => {});
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
