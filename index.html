@@ -842,7 +842,7 @@ function memberRowHTML(m){
     <div>
       <div class="nm">${esc(m.name)}
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
-        ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : ""}
+        ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? '<span class="pill ok">عائد</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
       </div>
       <div class="dt">${m.phone ? esc(m.phone) + " · " : ""}مستحق: ${sar(due)} · مسدد: ${sar(paid)} · متبقي: ${sar(Math.max(due-paid,0))}
@@ -923,6 +923,7 @@ function vMemberDetail(){
   <h2 class="sec">${esc(m.name)} ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : `<span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط (مفصول)" : "نشط"}</span>`}</h2>
   <div class="card">
     <div class="row"><span class="mut">رقم الجوال</span><b>${esc(m.phone || "—")}</b></div>
+    ${m.tag ? `<div class="row"><span class="mut">التصنيف</span><b>${m.tag === "unemployed" ? "لا يعمل" : m.tag === "final_exit" ? "خروج نهائي" : "عائد"}</b></div>` : ""}
     ${m.is_admin_account ? `<p class="mut">حساب الإدارة: بلا أي استحقاقات، ومستبعد من عدد الأعضاء وكل الإحصائيات.</p>` : `
     <div class="row"><span class="mut">المستحق</span><b class="money">${sar(due)}</b></div>
     <div class="row"><span class="mut">المسدد</span><b class="money">${sar(paid)}</b></div>
@@ -932,6 +933,15 @@ function vMemberDetail(){
     <b>تعديل بيانات العضو</b>
     <label class="f">الاسم</label><input class="inp" id="e_name" value="${esc(m.name)}">
     <label class="f">رقم الجوال</label><input class="inp" id="e_phone" value="${esc(m.phone || "")}" inputmode="tel">
+    ${m.is_admin_account ? "" : `
+    <label class="f">التصنيف</label>
+    <select class="inp" id="e_tag">
+      <option value="" ${!m.tag ? "selected" : ""}>يعمل / عادي</option>
+      <option value="unemployed" ${m.tag === "unemployed" ? "selected" : ""}>لا يعمل</option>
+      <option value="final_exit" ${m.tag === "final_exit" ? "selected" : ""}>خروج نهائي</option>
+      <option value="returned" ${m.tag === "returned" ? "selected" : ""}>عائد (رجع بعد خروج نهائي)</option>
+    </select>
+    <div class="hint">«خروج نهائي» بيخلي العضو غير نشط وبيشيلو من المفصولين، و«عائد» بيرجعو نشط وبيشيلو من الخروج النهائي</div>`}
     ${msgHTML("e_msg")}
     <button class="btn primary block" onclick="saveMember('${m.id}')">حفظ التعديل</button>
     ${m.is_admin_account ? "" : `
@@ -967,7 +977,15 @@ async function saveMember(id){
     const name = document.getElementById("e_name").value.trim();
     const phone = document.getElementById("e_phone").value.trim() || null;
     if(name.length < 3) return showMsg("e_msg", "أدخل الاسم");
-    await q(sb.from("members").update({name, phone}).eq("id", id));
+    const upd = {name, phone};
+    const tagEl = document.getElementById("e_tag");
+    if(tagEl){
+      const tag = tagEl.value || null;
+      upd.tag = tag;
+      if(tag === "final_exit") upd.status = "dismissed";
+      if(tag === "returned") upd.status = "active";
+    }
+    await q(sb.from("members").update(upd).eq("id", id));
     await loadAll(); render();
   }catch(e){ showMsg("e_msg", "حدث خطأ: " + e.message); }
 }
