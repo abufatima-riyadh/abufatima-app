@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-20";
+const APP_VERSION = "2026-12-28-21";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -305,7 +305,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -316,9 +316,10 @@ async function loadAll(){
     q(sb.from("registration_requests").select("*").order("created_at", {ascending:false})),
     q(sb.from("media_items").select("*").order("created_at", {ascending:false})),
     q(sb.from("register2026").select("*").order("created_at")),
-    q(sb.from("settings").select("*"))
+    q(sb.from("settings").select("*")),
+    q(sb.from("warnings").select("*").order("created_at", {ascending:false}))
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 function regVisible(){ return setting("reg2026_visible", "1") !== "0"; }
@@ -330,8 +331,10 @@ function paidOf(mid){ return DB.payments.filter(p => p.member_id === mid).reduce
 function realMembers(){ return DB.members.filter(m => !m.is_admin_account); }
 function aggregates(){
   const ms = realMembers();
-  const totalPaid = DB.payments.reduce((a,p) => a + (+p.amount||0), 0);
-  const totalExp  = DB.expenses.reduce((a,e) => a + (+e.amount||0), 0);
+  const yr = String(new Date().getFullYear());
+  const inYear = (d) => !d || String(d).startsWith(yr + "-");
+  const totalPaid = DB.payments.filter(p => inYear(p.paid_at)).reduce((a,p) => a + (+p.amount||0), 0);
+  const totalExp  = DB.expenses.filter(e => inYear(e.spent_at)).reduce((a,e) => a + (+e.amount||0), 0);
   const opening = parseFloat(setting("opening_balance", "0")) || 0;
   return {
     count: ms.length,
@@ -401,7 +404,7 @@ function render(){
     honorees: vHonorees, achievements: vAchievements, village: vVillage, reg2026: vReg2026,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
-    expenses: vExpenses, complaints: vComplaints, requests: vRequests,
+    expenses: vExpenses, complaints: vComplaints, requests: vRequests, warnings: vWarnings,
     tools: vTools
   };
   (V[view] || vHome)();
@@ -473,6 +476,7 @@ function vHome(){
   </div>`; })()}
   <h2 class="sec">الأقسام</h2>
   ${me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : ""}
+  ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
   ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
   ${tile("announcements", "📣", "المناسبات والأخبار", unread || "")}
   ${tile("dismissed", "⛔", "المفصولون")}
@@ -490,6 +494,7 @@ function vHome(){
     ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
+    ${tile("warnings", "⚠️", "الإنذارات")}
     ${tile("tools", "🧰", "النسخ الاحتياطي والاستيراد")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
@@ -1457,6 +1462,66 @@ async function approveRequest(id){
 async function rejectRequest(id){
   await q(sb.from("registration_requests").update({status: "rejected"}).eq("id", id));
   await loadAll(); render();
+}
+
+/* ================= الإنذارات ================= */
+function vWarnings(){
+  const me = currentMember();
+  if(!me && !isAdminSession()){ go("login"); return; }
+  const admin = isAdminSession();
+  const all = (DB.warnings || []).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const letter = w => {
+    const m = memberById(w.member_id);
+    return `<div class="card" style="border:2px solid #b3543f">
+      <b>📜 ${esc(w.title)}</b>
+      <div class="mut">${admin && m ? esc(m.name) + " — " : ""}${fmtDate(w.created_at)}</div>
+      <p style="white-space:pre-wrap; line-height:1.9">${esc(w.body)}</p>
+      ${admin ? `<button class="btn small danger" onclick="delWarning('${w.id}')">حذف الإنذار</button>` : ""}
+    </div>`;
+  };
+  if(admin){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">⚠️ الإنذارات</h2>
+  <div class="card">
+    <b>إصدار خطاب إنذار لعضو</b>
+    <label class="f">العضو</label><select class="inp" id="wn_member">${realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar")).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
+    <label class="f">عنوان الخطاب</label><input class="inp" id="wn_title" value="خطاب إنذار">
+    <label class="f">نص الخطاب</label><textarea class="inp" id="wn_body" rows="6"></textarea>
+    ${msgHTML("wn_msg")}
+    <button class="btn primary block" onclick="issueWarning()">إرسال الإنذار للعضو</button>
+    <p class="mut">بيصل العضو إشعار على جوالو لو مفعّل الإشعارات، والخطاب بيظهر عندو هنا في قسم الإنذارات.</p>
+  </div>
+  <h2 class="sec">كل الإنذارات الصادرة (${all.length})</h2>
+  ${all.length ? all.map(letter).join("") : `<div class="card"><div class="empty">لا توجد إنذارات صادرة</div></div>`}`;
+    return;
+  }
+  const mine = all.filter(w => w.member_id === me.id);
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">⚠️ الإنذارات</h2>
+  ${mine.length ? mine.map(letter).join("") : `<div class="card"><div class="empty">لا توجد إنذارات عليك</div></div>`}`;
+}
+async function issueWarning(){
+  try{
+    const mid = document.getElementById("wn_member").value;
+    const title = document.getElementById("wn_title").value.trim();
+    const body = document.getElementById("wn_body").value.trim();
+    if(!title || !body) return showMsg("wn_msg", "اكتب عنوان الخطاب ونصه");
+    await q(sb.from("warnings").insert({member_id: mid, title, body}));
+    const m = memberById(mid);
+    if(m && m.phone){
+      fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+        body: JSON.stringify({phone: m.phone, title: "رابطة أبناء أبو فاطمة بالرياض", body: "وصلك خطاب إنذار من لجنة الرابطة — افتح التطبيق وقسم الإنذارات لقراءته"})
+      }).catch(() => {});
+    }
+    await loadAll(); render();
+  }catch(e){ showMsg("wn_msg", "حدث خطأ: " + e.message); }
+}
+async function delWarning(id){
+  if(!confirm("حذف هذا الإنذار؟")) return;
+  try{ await q(sb.from("warnings").delete().eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
 }
 
 /* ================= الإدارة: الشكاوى ================= */
