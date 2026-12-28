@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-51";
+const APP_VERSION = "2026-12-28-52";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -407,13 +407,23 @@ function markAnnRead(){
 /* ================= الإطار العام والتنقل ================= */
 let loginNotice = false;
 const scrollMem = {};
+const navStack = [];
 function go(v, arg, isBack){
   const guestAllowed = ["home", "login", "register"];
   if(!getSession() && !guestAllowed.includes(v)){ loginNotice = true; view = "login"; viewArg = null; render(); window.scrollTo(0,0); return; }
   scrollMem[view + "|" + (viewArg || "")] = window.scrollY;
+  if(!isBack){
+    if(v === "home"){ navStack.length = 0; }
+    else if(v !== view || (arg ?? null) !== viewArg){ navStack.push({v: view, a: viewArg}); if(navStack.length > 50) navStack.shift(); }
+  }
   view = v; viewArg = arg ?? null; render();
   const y = isBack ? (scrollMem[view + "|" + (viewArg || "")] || 0) : 0;
   requestAnimationFrame(() => window.scrollTo(0, y));
+}
+function goBack(){
+  let prev = navStack.pop();
+  while(prev && prev.v === view && prev.a === viewArg) prev = navStack.pop();
+  if(prev) go(prev.v, prev.a, true); else go("home", null, true);
 }
 function headHTML(){
   const s = getSession();
@@ -438,7 +448,7 @@ function showMsg(id, text, ok){
   if(!el) return;
   el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text;
 }
-function backBtn(v){ return `<button class="backlink" onclick="go('${v || "home"}', null, true)">→ رجوع</button>`; }
+function backBtn(v){ return `<button class="backlink" onclick="goBack()">→ رجوع</button>`; }
 
 function render(){
   if(!sb){ renderSetupNotice(); return; }
