@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-44";
+const APP_VERSION = "2026-12-28-45";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -986,6 +986,13 @@ function homeSearch(inp){
 }
 function vAllMembers(){
   if(!isAdminSession() && !vis("allmembers_visible")){ hiddenSectionHTML("جميع الأعضاء"); return; }
+  const meA = currentMember();
+  if(!isAdminSession() && meA && meA.status === "dismissed"){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">جميع الأعضاء</h2>
+  <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
+    return;
+  }
   const list = realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar"));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">جميع الأعضاء (${list.length})</h2>
