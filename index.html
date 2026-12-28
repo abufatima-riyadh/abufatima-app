@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-26";
+const APP_VERSION = "2026-12-28-27";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -482,18 +482,7 @@ function vHome(){
     <div class="stat"><div class="n">${a.paidCount}</div><div class="l">المسددون</div></div>
     <div class="stat"><div class="n">${a.unpaidCount}</div><div class="l">غير المسددين</div></div>
   </div>
-  ${(() => { const R = DB.reg || []; if(!R.length) return ""; if(!isAdminSession() && !regVisible()) return "";
-    const tD = R.reduce((s, r) => s + (+r.due || 0), 0), tP = R.reduce((s, r) => s + (+r.paid || 0), 0), tR = R.reduce((s, r) => s + (+r.remaining || 0), 0);
-    const st = R.filter(r => +r.remaining <= 0).length, un = R.length - st;
-    return `<h2 class="sec">كشف 2026</h2>
-  <div class="grid2">
-    <div class="stat"><div class="n">${sar(tD)}</div><div class="l">إجمالي المطلوب 2026</div></div>
-    <div class="stat"><div class="n">${sar(tP)}</div><div class="l">المسدد (المحصّل)</div></div>
-    <div class="stat"><div class="n">${sar(tR)}</div><div class="l">المتبقي عند الأعضاء</div></div>
-    <div class="stat"><div class="n">${st}</div><div class="l">المسددون</div></div>
-    <div class="stat"><div class="n">${un}</div><div class="l">غير المسددين</div></div>
-    <div class="stat"><div class="n">${R.length}</div><div class="l">أعضاء الكشف</div></div>
-  </div>`; })()}` : ""}
+  </div>` : ""}
   <h2 class="sec">الأقسام</h2>
   ${me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : ""}
   ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
