@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-41";
+const APP_VERSION = "2026-12-28-43";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -405,7 +405,12 @@ function markAnnRead(){
 }
 
 /* ================= الإطار العام والتنقل ================= */
-function go(v, arg){ view = v; viewArg = arg ?? null; render(); window.scrollTo(0,0); }
+let loginNotice = false;
+function go(v, arg){
+  const guestAllowed = ["home", "login", "register"];
+  if(!getSession() && !guestAllowed.includes(v)){ loginNotice = true; view = "login"; viewArg = null; render(); window.scrollTo(0,0); return; }
+  view = v; viewArg = arg ?? null; render(); window.scrollTo(0,0);
+}
 function headHTML(){
   const s = getSession();
   const me = currentMember();
@@ -480,7 +485,7 @@ function vHome(){
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>` : ""}
   ${!me ? pendingCardHTML() : ""}
-  ${isAdminSession() || vis("allmembers_visible") ? `<div class="card">
+  ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
     <div id="homeSearchResults"></div>
   </div>` : ""}
@@ -715,7 +720,13 @@ async function delPersonality(id){
 function magGuard(){
   const me = currentMember();
   if(isAdminSession()) return true;
-  if(me && me.status === "dismissed"){
+  if(!me){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <div class="card"><div class="empty">هذا القسم للأعضاء — سجّل دخولك أولاً</div></div>`;
+    return false;
+  }
+  if(me.status === "dismissed"){
     $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 مجلة أشكانية</h2>
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
@@ -748,7 +759,7 @@ function vMagazine(){
   const list = (DB.magazine || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 مجلة أشكانية</h2>
-  <p class="mut">مجلة الأعضاء: مقالات وصور ومواهب أبناء أشكان. المشاهدة للجميع، والنشر للأعضاء النشطين بعد تسجيل الدخول.</p>
+  <p class="mut">مجلة الأعضاء: مقالات وصور ومواهب أبناء أشكان. للأعضاء النشطين فقط.</p>
   ${admin ? `<div class="card"><div class="row"><div><div class="nm">نشر الأعضاء</div><div class="dt">${vis("magazine_open") ? "مفتوح حالياً" : "مقفل حالياً"}</div></div>
   <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
   ${post.ok ? `<div class="card">
@@ -1300,8 +1311,10 @@ async function saveAdminNotifyPhone(){
 
 /* ================= الدخول ================= */
 function vLogin(){
+  const notice = loginNotice; loginNotice = false;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">دخول الأعضاء</h2>
+  ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px">الزائر يقدر يشوف شكل التطبيق والبنود من الرئيسية بس، وفتح أي بند للأعضاء المسجلين بعد تسجيل الدخول. لو إنت عضو سجّل دخولك تحت، ولو ما سجلت لسه سجّل من زر «ليس لدي سجل — تسجيل جديد».</div></div>` : ""}
   ${pendingCardHTML()}
   <div class="card">
     <label class="f">الاسم</label><input class="inp" id="l_name" autocomplete="username">
@@ -1379,7 +1392,7 @@ async function doLogin(){
   localStorage.removeItem("pendingReg");
   setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
   await loadAll();
-  go(m.is_admin_account ? "home" : "myrecord");
+  go("home");
 }
 async function doCreatePin(){
   try{
@@ -1415,7 +1428,7 @@ async function doCreatePin(){
     await loadAll();
     localStorage.removeItem("pendingReg");
     setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
-    go(m.is_admin_account ? "home" : "myrecord");
+    go("home");
   }catch(e){ showMsg("f_msg", "حدث خطأ: " + e.message); }
 }
 
