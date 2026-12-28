@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-29";
+const APP_VERSION = "2026-12-28-30";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1014,8 +1014,9 @@ function vRegister(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">تسجيل عضو جديد</h2>
   <div class="card">
-    <p class="mut" style="margin-top:0">أدخل اسمك ورقم جوالك. يبقى طلبك «تحت المراجعة» حتى توافق إدارة اللجنة،
-    وعند الموافقة يُحفظ رقمك مع اسمك، وبعدها تنشئ رقمك السري بنفسك أول مرة وتدخل سجلك.</p>
+    <p class="mut" style="margin-top:0">التسجيل للأعضاء الموجودين في كشف الرابطة فقط. أدخل اسمك كما هو في الكشف ورقم جوالك.
+    يبقى طلبك «تحت المراجعة» حتى توافق إدارة اللجنة، وعند الموافقة يُحفظ رقمك مع اسمك، وبعدها تنشئ رقمك السري بنفسك أول مرة وتدخل سجلك.
+    إذا اسمك غير موجود في الكشف لا يمكنك التسجيل — راجع إدارة اللجنة.</p>
     <label class="f">الاسم الكامل</label><input class="inp" id="r_name" autocomplete="name">
     <label class="f">رقم الجوال</label><input class="inp" id="r_phone" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
     ${msgHTML("r_msg")}
@@ -1030,8 +1031,11 @@ async function submitRegister(){
     if(!/^0?5\d{8}$/.test(phone.replace(/\s/g, ""))) return showMsg("r_msg", "أدخل رقم جوال صحيح يبدأ بـ 05");
     if(DB.requests.some(r => r.phone === phone && r.status === "pending"))
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة");
-    await q(sb.from("registration_requests").insert({name, phone}));
-    localStorage.setItem("pendingReg", JSON.stringify({name, phone}));
+    const m = findMemberByName(name) || findMemberLoose(name);
+    if(!m) return showMsg("r_msg", "اسمك غير موجود في كشف أعضاء الرابطة — التسجيل متاح فقط للأعضاء المسجلين في الكشف. اكتب اسمك كما هو في الكشف بالضبط، وإذا اسمك غير موجود راجع إدارة اللجنة");
+    if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «دخول الأعضاء» وأنشئ رقمك السري");
+    await q(sb.from("registration_requests").insert({name: m.name, phone}));
+    localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
     await loadAll();
     $app.innerHTML = headHTML() + `
       <div class="card" style="text-align:center">
@@ -1148,10 +1152,21 @@ function vLogin(){
     showMsg("l_msg", "تمت الموافقة على طلبك 🎉 أنشئ رقمك السري بالأسفل وادخل مباشرة", true);
   }
 }
+function normKey(s){
+  return (s || "").replace(/\s+/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه").replace(/ـ/g, "");
+}
 function findMemberByName(name){
   name = (name || "").trim();
+  const k = normKey(name);
   return DB.members.find(m => m.name === name) ||
-         DB.members.find(m => m.name.replace(/\s+/g, " ") === name.replace(/\s+/g, " "));
+         DB.members.find(m => normKey(m.name) === k);
+}
+function findMemberLoose(name){
+  const k = normKey(name);
+  if(k.length < 8) return null;
+  const cands = DB.members.filter(m => { const mk = normKey(m.name); return mk.startsWith(k) || k.startsWith(mk); });
+  return cands.length === 1 ? cands[0] : null;
 }
 async function doLogin(){
   const name = document.getElementById("l_name").value.trim();
@@ -1597,12 +1612,12 @@ async function approveRequest(id){
   try{
     const r = DB.requests.find(x => x.id === id);
     if(!r) return;
-    let m = DB.members.find(x => x.phone === r.phone) || DB.members.find(x => x.name === r.name);
-    if(m){
-      if(!m.phone) await q(sb.from("members").update({phone: r.phone}).eq("id", m.id));
-    }else{
-      await q(sb.from("members").insert({name: r.name, phone: r.phone}));
+    let m = DB.members.find(x => x.phone === r.phone) || findMemberByName(r.name) || findMemberLoose(r.name);
+    if(!m){
+      alert("لا يوجد عضو بهذا الاسم في كشف الرابطة — لا يمكن إنشاء عضو جديد من طلبات التسجيل.\nإذا كان عضواً جديداً فعلاً، أضف اسمه أولاً من «إدارة الأعضاء»، ثم وافق على طلبه.");
+      return;
     }
+    if(!m.phone) await q(sb.from("members").update({phone: r.phone}).eq("id", m.id));
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
     fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
       method: "POST",
