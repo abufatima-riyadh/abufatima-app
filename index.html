@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-50";
+const APP_VERSION = "2026-12-28-51";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -2136,6 +2136,15 @@ async function importJSON(){
 }
 
 /* ================= الإقلاع ================= */
+/* سحب الرئيسية للأسفل = تحديث التطبيق والبيانات */
+let ptrY = null;
+document.addEventListener("touchstart", e => { ptrY = (view === "home" && window.scrollY <= 0) ? e.touches[0].clientY : null; }, {passive: true});
+document.addEventListener("touchend", e => {
+  if(ptrY === null) return;
+  const dy = e.changedTouches[0].clientY - ptrY; ptrY = null;
+  if(dy > 80){ location.replace(location.pathname + "?v=" + Date.now()); }
+}, {passive: true});
+
 (async function boot(){
   if(!sb){ renderSetupNotice(); return; }
   render();
