@@ -368,6 +368,7 @@ function render(){
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, contributions: vContributions, announcements: vAnnouncements,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
+    paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests,
     tools: vTools
   };
@@ -432,6 +433,8 @@ function vHome(){
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "جميع الأعضاء")}
+    ${tile("paid", "✅", "المسددون")}
+    ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
     ${tile("requests", "📱", "طلبات تسجيل أرقام الجوال", pendingReq || "")}
     ${tile("expenses", "💸", "المصاريف")}
@@ -439,6 +442,27 @@ function vHome(){
     ${tile("tools", "🧰", "النسخ الاحتياطي والاستيراد")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
+}
+
+/* ================= الإدارة: المسددون وغير المسددين ================= */
+function isSettled(m){ const d = dueOf(m.id), p = paidOf(m.id); return d > 0 && p >= d; }
+function vPaid(){
+  if(!guardAdmin()) return;
+  const list = realMembers().filter(isSettled);
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">المسددون (${list.length})</h2>
+  <div class="card">
+    ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد مسددون بعد</div>`}
+  </div>`;
+}
+function vUnpaid(){
+  if(!guardAdmin()) return;
+  const list = realMembers().filter(m => !isSettled(m));
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">غير المسددين (${list.length})</h2>
+  <div class="card">
+    ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد غير مسددين</div>`}
+  </div>`;
 }
 
 /* ================= المفصولون (عام) ================= */
@@ -596,7 +620,7 @@ function vLogin(){
   <div class="card" id="firstTimeCard" style="display:none">
     <b>إنشاء الرقم السري لأول مرة</b>
     <p class="mut">حساب الإدارة يُعدّ أيضاً من هنا أول مرة (الاسم: إدارة اللجنة، واترك رقم الجوال فارغاً لحساب الإدارة).</p>
-    <label class="f">رقم الجوال (إجباري — يُحفظ في سجلك ويظهر للإدارة)</label><input class="inp" id="f_phone" inputmode="tel">
+    <label class="f">رقم الجوال (إجباري — يُرسل للإدارة للموافقة أولاً)</label><input class="inp" id="f_phone" inputmode="tel">
     <label class="f">الرقم السري الجديد (4–12 رقماً)</label><input class="inp" id="f_pin" type="password" inputmode="numeric">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="f_pin2" type="password" inputmode="numeric">
     ${msgHTML("f_msg")}
@@ -640,14 +664,17 @@ async function doCreatePin(){
     if(!m) return showMsg("f_msg", "الاسم غير موجود");
     if(m.pin_hash) return showMsg("f_msg", "هذا السجل له رقم سري بالفعل — استخدم الدخول العادي أو اطلب من الإدارة إعادة تعيينه");
     const phone = document.getElementById("f_phone").value.trim().replace(/\s/g, "");
-    let claimPhone = null;
     if(!m.is_admin_account){
       if(m.phone){
         if(phone !== m.phone) return showMsg("f_msg", "رقم الجوال لا يطابق الرقم المسجل والمعتمد لهذا الاسم");
       } else {
         if(!/^0?5\d{8}$/.test(phone)) return showMsg("f_msg", "رقم الجوال إجباري — أدخل رقم جوال صحيح يبدأ بـ 05");
         if(DB.members.some(x => x.id !== m.id && (x.phone || "") === phone)) return showMsg("f_msg", "هذا الرقم مسجل باسم عضو آخر — راجع الإدارة");
-        claimPhone = phone;
+        if(DB.requests.some(r => r.status === "pending" && (r.phone === phone || r.name === m.name)))
+          return showMsg("f_msg", "طلبك وصل للإدارة وهو تحت المراجعة — انتظر الموافقة ثم ارجع وأنشئ رقمك السري بنفس الرقم", true);
+        await q(sb.from("registration_requests").insert({name: m.name, phone}));
+        await loadAll();
+        return showMsg("f_msg", "تم إرسال رقم جوالك للإدارة — الدخول يتم بعد موافقة الإدارة على الرقم، وبعدها ارجع هنا وأنشئ رقمك السري بنفس الرقم", true);
       }
     }
     const p1 = document.getElementById("f_pin").value.trim();
@@ -655,9 +682,7 @@ async function doCreatePin(){
     if(!/^\d{4,12}$/.test(p1)) return showMsg("f_msg", "الرقم السري يجب أن يكون 4–12 رقماً");
     if(p1 !== p2) return showMsg("f_msg", "الرقم السري وتأكيده غير متطابقين");
     const hash = await sha256(p1);
-    const upd = {pin_hash: hash};
-    if(claimPhone) upd.phone = claimPhone;
-    await q(sb.from("members").update(upd).eq("id", m.id));
+    await q(sb.from("members").update({pin_hash: hash}).eq("id", m.id));
     await loadAll();
     setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
     go(m.is_admin_account ? "home" : "myrecord");
