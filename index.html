@@ -262,7 +262,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-6";
+const APP_VERSION = "2026-12-28-7";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -459,7 +459,7 @@ function vHome(){
     ${tile("paid", "✅", "المسددون")}
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
-    ${tile("requests", "📱", "طلبات تسجيل أرقام الجوال", pendingReq || "")}
+    ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("tools", "🧰", "النسخ الاحتياطي والاستيراد")}
@@ -1125,7 +1125,7 @@ function vRequests(){
       ${r.status === "pending" ? `<span><button class="btn small primary" onclick="approveRequest('${r.id}')">موافقة</button> <button class="btn small danger" onclick="rejectRequest('${r.id}')">رفض</button></span>` : ""}
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">طلبات تسجيل أرقام الجوال</h2>
+  <h2 class="sec">طلبات تسجيل الدخول</h2>
   <div class="card"><b>تحت المراجعة (${pend.length})</b>${pend.length ? pend.map(row).join("") : `<div class="empty">لا توجد طلبات جديدة</div>`}</div>
   <div class="card"><b>طلبات سابقة</b>${done.length ? done.map(row).join("") : `<div class="empty">لا شيء</div>`}</div>`;
 }
