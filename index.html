@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-10";
+const APP_VERSION = "2026-12-28-11";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -461,9 +461,7 @@ function vHome(){
   ${tile("unemployed", "📋", "لا يعمل")}
   ${tile("finalexit", "🚪", "خروج نهائي")}
   ${tile("contributions", "🤝", "المساهمات والتبرعات")}
-  ${tile("honorees", "🏅", "تكريم الشخصيات")}
-  ${tile("achievements", "🏆", "إنجازات اللجنة")}
-  ${tile("village", "🏡", "مناظر ومناسبات القرية")}
+  ${me && me.status === "dismissed" && !me.is_admin_account ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية")}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "جميع الأعضاء")}
@@ -486,6 +484,13 @@ const MEDIA_SECTIONS = {
 };
 function vMedia(section){
   const S = MEDIA_SECTIONS[section];
+  const me = currentMember();
+  if(me && me.status === "dismissed" && !me.is_admin_account){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">${S.icon} ${S.title}</h2>
+    <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
+    return;
+  }
   const items = (DB.media || []).filter(x => x.section === section);
   const admin = isAdminSession();
   $app.innerHTML = headHTML() + backBtn() + `
