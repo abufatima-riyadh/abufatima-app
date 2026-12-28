@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-24";
+const APP_VERSION = "2026-12-28-25";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -305,7 +305,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers, magazine] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -318,9 +318,10 @@ async function loadAll(){
     q(sb.from("register2026").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     q(sb.from("warnings").select("*").order("created_at", {ascending:false})),
-    q(sb.from("personalities").select("*").order("created_at"))
+    q(sb.from("personalities").select("*").order("created_at")),
+    q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false}))
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers, magazine};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 function regVisible(){ return setting("reg2026_visible", "1") !== "0"; }
@@ -419,7 +420,7 @@ function render(){
   const V = {
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
-    honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, reg2026: vReg2026,
+    honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail, reg2026: vReg2026,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, warnings: vWarnings,
@@ -503,6 +504,7 @@ function vHome(){
   ${isAdminSession() || vis("tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
   ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
   ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية") + tile("personalities", "🌟", "شخصيات مهمة")}
+  ${isAdminSession() || (me && me.status === "active" && vis("magazine_visible")) ? tile("magazine", "📰", "مجلة أشكانية") : ""}
   ${isAdminSession() || (me && regVisible()) ? tile("reg2026", "📋", "كشف الأعضاء 2026") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -695,6 +697,140 @@ async function delPersonality(id){
   await q(sb.from("personalities").delete().eq("id", id));
   if(p && p.photo_path) await sb.storage.from("media").remove([p.photo_path]);
   await loadAll(); render();
+}
+
+/* ================= مجلة أشكانية ================= */
+function magGuard(){
+  const me = currentMember();
+  if(isAdminSession()) return true;
+  if(!me){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <div class="card"><div class="empty">هذا القسم للأعضاء — سجّل دخولك أولاً</div></div>`;
+    return false;
+  }
+  if(me.status === "dismissed"){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
+    return false;
+  }
+  if(!vis("magazine_visible")){ hiddenSectionHTML("📰 مجلة أشكانية"); return false; }
+  return true;
+}
+function magBannedList(){ return (setting("magazine_banned", "") || "").split(",").filter(Boolean); }
+function canPostMagazine(){
+  if(isAdminSession()) return {ok: true};
+  const me = currentMember();
+  if(!me || me.status !== "active") return {ok: false, msg: ""};
+  if(!vis("magazine_open")) return {ok: false, msg: "النشر في المجلة مقفل حالياً بقرار الإدارة"};
+  if(magBannedList().includes(me.id)) return {ok: false, msg: "النشر مقفل عنك بقرار الإدارة — راجع اللجنة"};
+  return {ok: true};
+}
+async function toggleBanMagazine(memberId){
+  let banned = magBannedList();
+  banned = banned.includes(memberId) ? banned.filter(x => x !== memberId) : [...banned, memberId];
+  try{
+    await q(sb.from("settings").upsert({key: "magazine_banned", value: banned.join(",")}));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function vMagazine(){
+  if(!magGuard()) return;
+  const admin = isAdminSession();
+  const post = canPostMagazine();
+  const list = (DB.magazine || []).slice();
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <p class="mut">مجلة الأعضاء: مقالات وصور ومواهب أبناء أشكان. للأعضاء النشطين فقط.</p>
+  ${admin ? `<div class="card"><div class="row"><div><div class="nm">نشر الأعضاء</div><div class="dt">${vis("magazine_open") ? "مفتوح حالياً" : "مقفل حالياً"}</div></div>
+  <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
+  ${post.ok ? `<div class="card">
+    <b>أضف مقالاً أو موهبة جديدة</b>
+    <label class="f">العنوان</label><input class="inp" id="mg_title">
+    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="7"></textarea>
+    <label class="f">صورة (اختياري)</label><input class="inp" id="mg_photo" type="file" accept="image/*">
+    ${msgHTML("mg_msg")}
+    <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر في المجلة</button>
+  </div>` : (post.msg ? `<div class="card"><div class="empty">${post.msg}</div></div>` : "")}
+  ${list.length ? list.map(p => `
+  <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
+    <span class="grow" style="text-align:right"><b>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}</span></span>
+    <span class="chev">‹</span>
+  </button>`).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
+}
+function vMagazineDetail(){
+  if(!magGuard()) return;
+  const p = (DB.magazine || []).find(x => x.id === viewArg);
+  if(!p){ go("magazine"); return; }
+  const admin = isAdminSession();
+  const me = currentMember();
+  const mine = !!(me && p.member_id && p.member_id === me.id);
+  const banned = p.member_id ? magBannedList().includes(p.member_id) : false;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📰 مجلة أشكانية</h2>
+  ${editing.mag === p.id ? `<div class="card">
+    <label class="f">العنوان</label><input class="inp" id="mg_title" value="${esc(p.title || "")}">
+    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="10">${esc(p.body || "")}</textarea>
+    <label class="f">صورة جديدة (اختياري — اتركها فارغة للإبقاء على الحالية)</label><input class="inp" id="mg_photo" type="file" accept="image/*">
+    ${msgHTML("mg_msg")}
+    <button class="btn primary block" id="mg_btn" onclick="saveMagazine('${p.id}')">حفظ التعديل</button>
+    <button class="btn block" onclick="cancelEdit()">إلغاء</button>
+  </div>` : `<div class="card">
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%; border-radius:12px; margin-bottom:12px" alt="">` : ""}
+    <b style="font-size:20px">${esc(p.title || "بدون عنوان")}</b>
+    <div class="mut" style="margin:4px 0 8px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
+    <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
+    ${(admin || mine) ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('mag','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delMagazine('${p.id}')">حذف</button></div>` : ""}
+    ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
+  </div>`}`;
+}
+async function saveMagazine(id){
+  const btn = document.getElementById("mg_btn");
+  try{
+    const title = document.getElementById("mg_title").value.trim() || null;
+    const body = document.getElementById("mg_body").value.trim();
+    if(!body) return showMsg("mg_msg", "اكتب المقال أولاً");
+    const f = document.getElementById("mg_photo").files[0];
+    let photo_url = null, photo_path = null;
+    if(f){
+      if(f.size > 48 * 1024 * 1024) return showMsg("mg_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+      if(btn){ btn.disabled = true; btn.textContent = "جارٍ الرفع…"; }
+      const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      photo_path = "magazine/" + Date.now() + "." + ext;
+      const up = await sb.storage.from("media").upload(photo_path, f, {upsert: false});
+      if(up.error) throw up.error;
+      photo_url = sb.storage.from("media").getPublicUrl(photo_path).data.publicUrl;
+    }
+    if(id){
+      const old = (DB.magazine || []).find(p => p.id === id);
+      const row = {title, body};
+      if(photo_url){ row.photo_url = photo_url; row.photo_path = photo_path; }
+      await q(sb.from("magazine_posts").update(row).eq("id", id));
+      if(photo_url && old && old.photo_path) await sb.storage.from("media").remove([old.photo_path]);
+      editing = {};
+    }else{
+      const me = currentMember();
+      await q(sb.from("magazine_posts").insert({
+        member_id: me ? me.id : null,
+        author_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""),
+        title, body, photo_url, photo_path
+      }));
+    }
+    await loadAll(); render();
+  }catch(e){
+    showMsg("mg_msg", "حدث خطأ: " + e.message);
+    if(btn){ btn.disabled = false; btn.textContent = id ? "حفظ التعديل" : "نشر في المجلة"; }
+  }
+}
+async function delMagazine(id){
+  if(!confirm("حذف هذا المقال نهائياً؟")) return;
+  const p = (DB.magazine || []).find(x => x.id === id);
+  await q(sb.from("magazine_posts").delete().eq("id", id));
+  if(p && p.photo_path) await sb.storage.from("media").remove([p.photo_path]);
+  editing = {};
+  await loadAll(); go("magazine");
 }
 
 /* ================= كشف الأعضاء 2026 ================= */
@@ -1681,6 +1817,9 @@ function vTools(){
     ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
     ${permRow("contributions_visible", "المساهمات والتبرعات")}
     ${permRow("media_visible", "أقسام الصور والمناسبات والشخصيات المهمة")}
+    ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
+    <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
+    <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
   </div>
   <h2 class="sec">الرصيد المرحل</h2>
   <div class="card">
