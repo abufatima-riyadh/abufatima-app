@@ -260,6 +260,20 @@ function supabaseReady(){
       && window.supabase;
 }
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+
+/* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
+const APP_VERSION = "2026-12-28-6";
+(function checkForUpdate(){
+  try{
+    fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
+      const m = t.match(/APP_VERSION = "([^"]+)"/);
+      if(m && m[1] !== APP_VERSION && !sessionStorage.getItem("upd_" + m[1])){
+        sessionStorage.setItem("upd_" + m[1], "1");
+        location.replace(location.pathname + "?v=" + m[1]);
+      }
+    }).catch(() => {});
+  }catch(e){}
+})();
 async function q(promise){
   const {data, error} = await promise;
   if(error) throw new Error(error.message);
