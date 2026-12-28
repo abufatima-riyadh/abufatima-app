@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-31";
+const APP_VERSION = "2026-12-28-32";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -421,7 +421,7 @@ function render(){
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
-    expenses: vExpenses, complaints: vComplaints, requests: vRequests, warnings: vWarnings,
+    expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
     tools: vTools
   };
   (V[view] || vHome)();
@@ -498,6 +498,7 @@ function vHome(){
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
     ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
+    ${tile("appusers", "📲", "مستخدمو التطبيق", DB.members.filter(m => m.pin_hash && !m.is_admin_account).length || "")}
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
@@ -1625,6 +1626,40 @@ function vRequests(){
   <h2 class="sec">طلبات تسجيل الدخول</h2>
   <div class="card"><b>تحت المراجعة (${pend.length})</b>${pend.length ? pend.map(row).join("") : `<div class="empty">لا توجد طلبات جديدة</div>`}</div>
   <div class="card"><b>طلبات سابقة</b>${done.length ? done.map(row).join("") : `<div class="empty">لا شيء</div>`}</div>`;
+}
+let _auSubs = null;
+async function loadAuSubs(){
+  try{
+    const subs = await q(sb.from("push_subscriptions").select("phone"));
+    _auSubs = new Set((subs || []).map(s => s.phone).filter(Boolean));
+    if(view === "appusers") render();
+  }catch(e){}
+}
+function vAppUsers(){
+  if(!guardAdmin()) return;
+  if(_auSubs === null){ _auSubs = new Set(); loadAuSubs(); }
+  const approvedPhones = new Set(DB.requests.filter(r => r.status === "approved").map(r => r.phone));
+  const users = DB.members.filter(m => m.pin_hash && !m.is_admin_account)
+    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const userIds = new Set(users.map(m => m.id));
+  const waiting = DB.members.filter(m => !m.is_admin_account && !m.pin_hash && m.phone && approvedPhones.has(m.phone) && !userIds.has(m.id))
+    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const notif = users.filter(m => m.phone && _auSubs.has(m.phone)).length;
+  const row = m => `
+    <div class="row">
+      <div><div class="nm">${esc(m.name)} ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
+      <div class="dt">📱 ${esc(m.phone || "بدون رقم مسجل")}${m.phone && _auSubs.has(m.phone) ? " · 🔔 مفعّل الإشعارات" : ""}</div></div>
+    </div>`;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📲 مستخدمو التطبيق</h2>
+  <div class="grid2">
+    <div class="stat"><div class="n">${users.length}</div><div class="l">دخلوا التطبيق</div></div>
+    <div class="stat"><div class="n">${waiting.length}</div><div class="l">موافق عليهم وبانتظار أول دخول</div></div>
+    <div class="stat"><div class="n">${notif}</div><div class="l">مفعّل الإشعارات</div></div>
+    <div class="stat"><div class="n">${DB.members.filter(m => !m.is_admin_account).length}</div><div class="l">إجمالي الأعضاء</div></div>
+  </div>
+  <div class="card"><b>سجّلوا دخولهم (${users.length})</b>${users.length ? users.map(row).join("") : `<div class="empty">لا أحد بعد</div>`}</div>
+  ${waiting.length ? `<div class="card"><b>تمت الموافقة عليهم — لم يدخلوا بعد (${waiting.length})</b>${waiting.map(row).join("")}</div>` : ""}`;
 }
 async function approveRequest(id){
   try{
