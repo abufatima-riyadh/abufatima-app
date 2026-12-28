@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-22";
+const APP_VERSION = "2026-12-28-23";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -323,6 +323,23 @@ async function loadAll(){
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 function regVisible(){ return setting("reg2026_visible", "1") !== "0"; }
+function vis(key){ return setting(key, "1") !== "0"; }
+async function toggleSetting(key){
+  try{
+    await q(sb.from("settings").upsert({key, value: vis(key) ? "0" : "1"}));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function permRow(key, label){
+  const on = vis(key);
+  return `<div class="row"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
+  <button class="btn small ${on ? "" : "gold"}" onclick="toggleSetting('${key}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
+}
+function hiddenSectionHTML(title){
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">${title}</h2>
+  <div class="card"><div class="empty">هذا القسم مخفي حالياً بقرار الإدارة</div></div>`;
+}
 function memberById(id){ return DB ? DB.members.find(m => m.id === id) : null; }
 function isAdminSession(){ const s = getSession(); return !!(s && s.isAdmin); }
 function currentMember(){ const s = getSession(); return s ? memberById(s.memberId) : null; }
@@ -430,17 +447,18 @@ function vHome(){
   const unread = unreadAnnCount();
   const pendingReq = isAdminSession() ? DB.requests.filter(r => r.status === "pending").length : 0;
   const latest = DB.announcements[0];
+  const showNums = !!(me || isAdminSession() || vis("numbers_visible"));
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
       <span class="ic">${ic}</span><span class="grow">${label}</span>
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
-  <div class="card balance-card">
+  ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
-  </div>
+  </div>` : ""}
   ${!me ? pendingCardHTML() : ""}
   ${latest ? `
   <div class="card" style="border-color:var(--gold)">
@@ -449,7 +467,7 @@ function vHome(){
     <div class="mut" style="font-size:14px">${esc((latest.body || "").slice(0, 140))}${(latest.body || "").length > 140 ? "…" : ""}</div>
     <button class="btn small gold" style="margin-top:8px" onclick="go('announcements')">عرض المناسبات والأخبار</button>
   </div>` : ""}
-  <h2 class="sec">أرقام اللجنة</h2>
+  ${showNums ? `<h2 class="sec">أرقام اللجنة</h2>
   <div class="grid2">
     <div class="stat"><div class="n">${a.count}</div><div class="l">عدد الأعضاء</div></div>
     <div class="stat"><div class="n">${sar(a.balance)}</div><div class="l">رصيد اللجنة</div></div>
@@ -473,17 +491,17 @@ function vHome(){
     <div class="stat"><div class="n">${st}</div><div class="l">المسددون</div></div>
     <div class="stat"><div class="n">${un}</div><div class="l">غير المسددين</div></div>
     <div class="stat"><div class="n">${R.length}</div><div class="l">أعضاء الكشف</div></div>
-  </div>`; })()}
+  </div>`; })()}` : ""}
   <h2 class="sec">الأقسام</h2>
   ${me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : ""}
   ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
   ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
   ${tile("announcements", "📣", "المناسبات والأخبار", unread || "")}
-  ${tile("dismissed", "⛔", "المفصولون")}
-  ${tile("unemployed", "📋", "لا يعمل")}
-  ${tile("finalexit", "🚪", "خروج نهائي")}
-  ${tile("contributions", "🤝", "المساهمات والتبرعات")}
-  ${me && me.status === "dismissed" && !me.is_admin_account ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية")}
+  ${isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : ""}
+  ${isAdminSession() || vis("tags_visible") ? tile("unemployed", "📋", "لا يعمل") : ""}
+  ${isAdminSession() || vis("tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
+  ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
+  ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية")}
   ${isAdminSession() || (me && regVisible()) ? tile("reg2026", "📋", "كشف الأعضاء 2026") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -517,6 +535,7 @@ function vMedia(section){
   }
   const items = (DB.media || []).filter(x => x.section === section);
   const admin = isAdminSession();
+  if(!admin && !vis("media_visible")){ hiddenSectionHTML(S.icon + " " + S.title); return; }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${S.icon} ${S.title}</h2>
   ${admin ? `
@@ -709,6 +728,7 @@ function vUnpaid(){
 
 /* ================= المفصولون (عام) ================= */
 function vDismissed(){
+  if(!isAdminSession() && !vis("dismissed_visible")){ hiddenSectionHTML("المفصولون"); return; }
   const list = realMembers().filter(m => m.status === "dismissed" && m.tag !== "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المفصولون</h2>
@@ -725,6 +745,7 @@ function vDismissed(){
 
 /* ================= لا يعمل (عام) ================= */
 function vUnemployed(){
+  if(!isAdminSession() && !vis("tags_visible")){ hiddenSectionHTML("لا يعمل"); return; }
   const list = realMembers().filter(m => m.tag === "unemployed");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">لا يعمل (${list.length})</h2>
@@ -742,6 +763,7 @@ function vUnemployed(){
 
 /* ================= خروج نهائي (عام) ================= */
 function vFinalExit(){
+  if(!isAdminSession() && !vis("tags_visible")){ hiddenSectionHTML("خروج نهائي"); return; }
   const list = realMembers().filter(m => m.tag === "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">خروج نهائي (${list.length})</h2>
@@ -759,6 +781,7 @@ function vFinalExit(){
 
 /* ================= المساهمات والتبرعات (عام) ================= */
 function vContributions(){
+  if(!isAdminSession() && !vis("contributions_visible")){ hiddenSectionHTML("المساهمات والتبرعات"); return; }
   const a = aggregates();
   const admin = isAdminSession();
   const ed = (admin && editing.contrib) ? DB.contributions.find(c => c.id === editing.contrib) : null;
@@ -1553,6 +1576,16 @@ async function doneComplaint(id){
 function vTools(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">إدارة الأدوات — صلاحيات الإظهار</h2>
+  <div class="card">
+    <p class="mut">من هنا تتحكم الإدارة في إظهار الأقسام وإخفائها عن الأعضاء والزوار. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p>
+    ${permRow("reg2026_visible", "كشف الأعضاء 2026 — للأعضاء")}
+    ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
+    ${permRow("dismissed_visible", "قائمة المفصولين")}
+    ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
+    ${permRow("contributions_visible", "المساهمات والتبرعات")}
+    ${permRow("media_visible", "أقسام الصور والمناسبات (التكريم والإنجازات والقرية)")}
+  </div>
   <h2 class="sec">الرصيد المرحل</h2>
   <div class="card">
     <b>رصيد مرحل لبداية السنة</b>
