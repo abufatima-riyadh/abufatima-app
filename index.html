@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-59";
+const APP_VERSION = "2026-12-28-60";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -518,6 +518,12 @@ function vHome(){
     <div style="margin-top:4px">نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم.</div>
     ${new Date() < new Date("2027-01-01T00:00:00") ? `<div style="margin-top:8px; font-weight:700">📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027.</div>` : ""}
   </div>
+  ${me && me.phone && !me.is_admin_account && pushNeedsSetup() ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
+    <div style="font-weight:800; font-size:16.5px">🔔 تفعيل الإشعارات إجباري لكل الأعضاء</div>
+    <div class="mut" style="margin:4px 0 8px">عشان توصلك تنبيهات اللجنة أول بأول — فعّل الإشعارات هسي، خطوة واحدة بس</div>
+    <button class="btn primary block" onclick="enablePush('${esc(me.phone)}','homepush_msg')">🔔 تفعيل الإشعارات</button>
+    ${msgHTML("homepush_msg")}
+  </div>` : ""}
   ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
@@ -1300,6 +1306,19 @@ async function enablePush(phone, msgId){
     refreshPushState();
   }catch(e){ say("ما اتفعّلت: " + e.message + " — لو فاتح من سفاري، ثبّت التطبيق في الشاشة الرئيسية وافتحو من الأيقونة وجرّب تاني"); }
 }
+function pushNeedsSetup(){
+  try{
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return false;
+    return Notification.permission !== "granted";
+  }catch(e){ return false; }
+}
+async function autoPushSetup(){
+  try{
+    const me = currentMember(); if(!me || !me.phone || me.is_admin_account) return;
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if(Notification.permission === "granted") enablePush(me.phone);
+  }catch(e){}
+}
 async function refreshPushState(){
   const el = document.getElementById("push_state");
   if(!el) return;
@@ -1442,6 +1461,7 @@ async function doLogin(){
   setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
   await loadAll();
   go("home");
+  autoPushSetup();
 }
 async function doCreatePin(){
   try{
@@ -1478,6 +1498,7 @@ async function doCreatePin(){
     localStorage.removeItem("pendingReg");
     setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
     go("home");
+    autoPushSetup();
   }catch(e){ showMsg("f_msg", "حدث خطأ: " + e.message); }
 }
 
@@ -2189,6 +2210,7 @@ document.addEventListener("touchend", e => {
     const s = getSession();
     if(s && !memberById(s.memberId)) setSession(null);
     render();
+    autoPushSetup();
   }catch(e){
     $app.innerHTML = headHTML() + `<div class="card"><div class="empty">تعذّر الاتصال — تأكد من الإنترنت وجرّب مرة أخرى.</div><button class="btn primary block" onclick="location.reload()">🔄 إعادة المحاولة</button></div>`;
   }
