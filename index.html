@@ -106,6 +106,8 @@ textarea.inp{min-height:84px; resize:vertical}
 .msg.err{display:block; background:#3d1712; border:1px solid #7a352b; color:#ffb4a8}
 .msg.ok{display:block; background:#123d24; border:1px solid #2c6b45; color:#9fe8bb}
 .backlink{position:sticky; top:8px; z-index:60; background:var(--card); border:1px solid var(--line); box-shadow:0 2px 10px rgba(0,0,0,.28); border-radius:999px; color:var(--text); font-size:15px; font-weight:700; padding:8px 18px}
+.rnum{color:var(--gold); font-weight:800; margin-left:6px}
+.tnum{color:var(--muted); font-weight:800; font-size:13px; min-width:20px; text-align:center}
 .searchbar{display:flex; gap:8px}
 .searchbar .inp{flex:1}
 
@@ -270,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-55";
+const APP_VERSION = "2026-12-28-56";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -500,9 +502,10 @@ function vHome(){
   const pendingReq = isAdminSession() ? DB.requests.filter(r => r.status === "pending").length : 0;
   const latest = DB.announcements[0];
   const showNums = !!(me || isAdminSession() || vis("numbers_visible"));
+  let tileN = 0;
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
-      <span class="ic">${ic}</span><span class="grow">${label}</span>
+      <span class="ic">${ic}</span><span class="tnum">${++tileN}</span><span class="grow">${label}</span>
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
@@ -679,10 +682,10 @@ function vPersonalities(){
     ${msgHTML("ps_msg")}
     <button class="btn primary block" id="ps_btn" onclick="savePersonality(null)">نشر الشخصية</button>
   </div>` : ""}
-  ${list.length ? list.map(p => `
+  ${list.length ? list.map((p, i) => `
   <button class="tile" style="width:100%" onclick="go('personality','${p.id}')">
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:52px; height:52px; object-fit:cover; border-radius:50%" alt="">` : `<span class="ic">🌟</span>`}
-    <span class="grow" style="text-align:right"><b>${esc(p.name)}</b><br><span class="mut" style="font-size:13px">${esc((p.article || "").slice(0, 60))}${(p.article || "").length > 60 ? "…" : ""}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.name)}</b><br><span class="mut" style="font-size:13px">${esc((p.article || "").slice(0, 60))}${(p.article || "").length > 60 ? "…" : ""}</span></span>
     <span class="chev">‹</span>
   </button>`).join("") : `<div class="card"><div class="empty">لا توجد شخصيات مضافة بعد</div></div>`}`;
 }
@@ -802,10 +805,10 @@ function vMagazine(){
     ${msgHTML("mg_msg")}
     <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر في المجلة</button>
   </div>` : (post.msg ? `<div class="card"><div class="empty">${post.msg}</div></div>` : "")}
-  ${list.length ? list.map(p => `
+  ${list.length ? list.map((p, i) => `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
-    <span class="grow" style="text-align:right"><b>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}</span></span>
     <span class="chev">‹</span>
   </button>`).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
 }
@@ -914,9 +917,9 @@ function vCondolences(){
     ${msgHTML("cd_msg")}
     <button class="btn primary block" id="cd_btn" onclick="saveCondolence()">نشر التعزية</button>
   </div>` : (!me ? `<div class="card"><div class="empty">سجّل دخولك عشان تنشر تعزية</div></div>` : (me && me.status === "active" && !vis("condolences_open") ? `<div class="card"><div class="empty">النشر في التعزية مقفل حالياً بقرار الإدارة</div></div>` : ""))}
-  ${list.length ? list.map(c => `
+  ${list.length ? list.map((c, i) => `
   <div class="card">
-    <div style="font-weight:800">🕊️ تعزية — ${esc(c.deceased_name)}</div>
+    <div style="font-weight:800"><span class="rnum">${i + 1}.</span>🕊️ تعزية — ${esc(c.deceased_name)}</div>
     <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${esc(c.author_name || "")}</div>
     <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
     ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
@@ -989,9 +992,9 @@ function vDismissed(){
   <h2 class="sec">المفصولون</h2>
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
-    ${list.length ? list.map(m => `
+    ${list.length ? list.map((m, i) => `
       <div class="row">
-        <div><div class="nm">${esc(m.name)}</div>
+        <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
@@ -999,11 +1002,11 @@ function vDismissed(){
 }
 
 /* ================= جميع الأعضاء (عام) ================= */
-function pubMemberRow(m, withClass){
+function pubMemberRow(m, withClass, i){
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${esc(m.name)}</div>
+        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
         <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
         ${withClass && isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
@@ -1016,7 +1019,7 @@ function homeSearch(inp){
   const qv = normKey(inp.value || "");
   if(qv.length < 2){ box.innerHTML = ""; return; }
   const list = realMembers().filter(m => normKey(m.name).includes(qv)).slice(0, 30);
-  box.innerHTML = list.length ? list.map(pubMemberRow).join("") : `<div class="empty">ما في عضو بالاسم دا</div>`;
+  box.innerHTML = list.length ? list.map((m, i) => pubMemberRow(m, false, i)).join("") : `<div class="empty">ما في عضو بالاسم دا</div>`;
 }
 function vAllMembers(){
   if(!isAdminSession() && !vis("allmembers_visible")){ hiddenSectionHTML("جميع الأعضاء"); return; }
@@ -1033,7 +1036,7 @@ function vAllMembers(){
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
-    ${list.length ? list.map(m => pubMemberRow(m, true)).join("") : `<div class="empty">لا يوجد أعضاء بعد</div>`}
+    ${list.length ? list.map((m, i) => pubMemberRow(m, true, i)).join("") : `<div class="empty">لا يوجد أعضاء بعد</div>`}
   </div>`;
 }
 
@@ -1046,9 +1049,9 @@ function vUnemployed(){
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
-    ${list.length ? list.map(m => `
+    ${list.length ? list.map((m, i) => `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${esc(m.name)}</div>
+        <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
@@ -1064,9 +1067,9 @@ function vFinalExit(){
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
-    ${list.length ? list.map(m => `
+    ${list.length ? list.map((m, i) => `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${esc(m.name)}</div>
+        <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
@@ -1099,9 +1102,9 @@ function vContributions(){
     ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
   <div class="card">
-    ${DB.contributions.length ? DB.contributions.map(c => `
+    ${DB.contributions.length ? DB.contributions.map((c, i) => `
       <div class="row">
-        <div><div class="nm">${esc(c.contributor_name)} <span class="pill ${c.type === "donation" ? "warn" : "ok"}">${c.type === "donation" ? "تبرع" : "مساهمة"}</span></div>
+        <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(c.contributor_name)} <span class="pill ${c.type === "donation" ? "warn" : "ok"}">${c.type === "donation" ? "تبرع" : "مساهمة"}</span></div>
         <div class="dt">${fmtDate(c.given_at)}${c.note ? " · " + esc(c.note) : ""}</div></div>
         <div><b class="money">${sar(c.amount)}</b>
         ${admin ? `<br><button class="btn small" onclick="startEdit('contrib','${c.id}')">تعديل</button> <button class="btn small danger" onclick="delContribution('${c.id}')">حذف</button>` : ""}</div>
@@ -1151,7 +1154,7 @@ function vAnnouncements(){
   </div>` : ""}
   ${DB.announcements.length ? DB.announcements.map((a, i) => `
     <div class="card" ${i === 0 ? 'style="border-color:var(--gold)"' : ""}>
-      <div style="font-weight:800">${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
+      <div style="font-weight:800"><span class="rnum">${i + 1}.</span>${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
       ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
@@ -1587,14 +1590,14 @@ function guardAdmin(){
   $app.innerHTML = headHTML() + `<div class="card"><div class="empty">هذا القسم متاح لإدارة اللجنة فقط</div></div>`;
   return false;
 }
-function memberRowHTML(m){
+function memberRowHTML(m, i){
   const due = dueOf(m.id), paid = paidOf(m.id);
   const settled = due > 0 && paid >= due;
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
   <div class="row" data-srch="${esc(m.name)} ${esc(m.phone || "")}">
     <div>
-      <div class="nm">${esc(m.name)}
+      <div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${esc(m.name)}
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
         ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? '<span class="pill ok">عائد</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
@@ -1825,8 +1828,8 @@ function vExpenses(){
   </div>
   <div class="card">
     <div class="hint" style="margin-bottom:8px">إجمالي المصاريف: ${sar(DB.expenses.reduce((s, e) => s + (+e.amount || 0), 0))} · العدد: ${DB.expenses.length} · مرتبة بالتاريخ</div>
-    ${DB.expenses.length ? [...DB.expenses].sort((a, b) => a.spent_at < b.spent_at ? -1 : a.spent_at > b.spent_at ? 1 : 0).map(e => `
-      <div class="row"><div><div class="nm">${esc(e.title)}</div><div class="dt">${fmtDate(e.spent_at)}${e.note ? " · " + esc(e.note) : ""}</div></div>
+    ${DB.expenses.length ? [...DB.expenses].sort((a, b) => a.spent_at < b.spent_at ? -1 : a.spent_at > b.spent_at ? 1 : 0).map((e, i) => `
+      <div class="row"><div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(e.title)}</div><div class="dt">${fmtDate(e.spent_at)}${e.note ? " · " + esc(e.note) : ""}</div></div>
       <div><b class="money">${sar(e.amount)}</b><br><button class="btn small" onclick="startEdit('expense','${e.id}')">تعديل</button> <button class="btn small danger" onclick="delExpense('${e.id}')">حذف</button></div></div>`).join("")
       : `<div class="empty">لا توجد مصاريف</div>`}
   </div>`;
