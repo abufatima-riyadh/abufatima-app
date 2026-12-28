@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-58";
+const APP_VERSION = "2026-12-28-59";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -505,7 +505,7 @@ function vHome(){
   let tileN = 0;
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
-      <span class="ic">${ic}</span><span class="tnum">${++tileN}</span><span class="grow">${label}</span>
+      <span class="tnum">${++tileN}</span><span class="grow">${label}</span><span class="ic">${ic}</span>
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
