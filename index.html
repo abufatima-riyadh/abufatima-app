@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-8";
+const APP_VERSION = "2026-12-28-9";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1065,7 +1065,7 @@ function vMemberDetail(){
     ${m.is_admin_account ? "" : `
     <label class="f">التصنيف</label>
     <select class="inp" id="e_tag">
-      <option value="" ${!m.tag ? "selected" : ""}>يعمل / عادي</option>
+      <option value="" ${!m.tag ? "selected" : ""}>يعمل</option>
       <option value="unemployed" ${m.tag === "unemployed" ? "selected" : ""}>لا يعمل</option>
       <option value="final_exit" ${m.tag === "final_exit" ? "selected" : ""}>خروج نهائي</option>
       <option value="returned" ${m.tag === "returned" ? "selected" : ""}>عائد (رجع بعد خروج نهائي)</option>
