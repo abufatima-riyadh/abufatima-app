@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-49";
+const APP_VERSION = "2026-12-28-50";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -406,10 +406,14 @@ function markAnnRead(){
 
 /* ================= الإطار العام والتنقل ================= */
 let loginNotice = false;
-function go(v, arg){
+const scrollMem = {};
+function go(v, arg, isBack){
   const guestAllowed = ["home", "login", "register"];
   if(!getSession() && !guestAllowed.includes(v)){ loginNotice = true; view = "login"; viewArg = null; render(); window.scrollTo(0,0); return; }
-  view = v; viewArg = arg ?? null; render(); window.scrollTo(0,0);
+  scrollMem[view + "|" + (viewArg || "")] = window.scrollY;
+  view = v; viewArg = arg ?? null; render();
+  const y = isBack ? (scrollMem[view + "|" + (viewArg || "")] || 0) : 0;
+  requestAnimationFrame(() => window.scrollTo(0, y));
 }
 function headHTML(){
   const s = getSession();
@@ -434,7 +438,7 @@ function showMsg(id, text, ok){
   if(!el) return;
   el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text;
 }
-function backBtn(v){ return `<button class="backlink" onclick="go('${v || "home"}')">→ رجوع</button>`; }
+function backBtn(v){ return `<button class="backlink" onclick="go('${v || "home"}', null, true)">→ رجوع</button>`; }
 
 function render(){
   if(!sb){ renderSetupNotice(); return; }
