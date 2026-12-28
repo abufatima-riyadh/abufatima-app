@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-46";
+const APP_VERSION = "2026-12-28-47";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -967,14 +967,14 @@ function vDismissed(){
 }
 
 /* ================= جميع الأعضاء (عام) ================= */
-function pubMemberRow(m){
+function pubMemberRow(m, withClass){
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
       <div class="row" data-srch="${esc(m.name)}">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
         <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
-        ${isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
+        ${withClass && isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`;
 }
@@ -1001,7 +1001,7 @@ function vAllMembers(){
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
-    ${list.length ? list.map(pubMemberRow).join("") : `<div class="empty">لا يوجد أعضاء بعد</div>`}
+    ${list.length ? list.map(m => pubMemberRow(m, true)).join("") : `<div class="empty">لا يوجد أعضاء بعد</div>`}
   </div>`;
 }
 
