@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-53";
+const APP_VERSION = "2026-12-28-54";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -514,7 +514,8 @@ function vHome(){
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
-  </div>` : ""}
+  </div>
+  <div class="card" style="text-align:center; padding:8px 12px"><b style="font-size:17.5px">📅 سنة ${new Date().getFullYear()}</b></div>` : ""}
   ${!me ? pendingCardHTML() : ""}
   ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
