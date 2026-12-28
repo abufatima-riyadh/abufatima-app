@@ -452,6 +452,7 @@ function vPaid(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المسددون (${list.length})</h2>
   <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد مسددون بعد</div>`}
   </div>`;
 }
@@ -461,6 +462,7 @@ function vUnpaid(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">غير المسددين (${list.length})</h2>
   <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد غير مسددين</div>`}
   </div>`;
 }
@@ -798,7 +800,7 @@ function memberRowHTML(m){
   const due = dueOf(m.id), paid = paidOf(m.id);
   const settled = due > 0 && paid >= due;
   return `
-  <div class="row">
+  <div class="row" data-srch="${esc(m.name)} ${esc(m.phone || "")}">
     <div>
       <div class="nm">${esc(m.name)}
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
@@ -809,6 +811,14 @@ function memberRowHTML(m){
     </div>
     <button class="btn small" onclick="go('memberDetail','${m.id}')">فتح</button>
   </div>`;
+}
+function filterRows(el){
+  const card = el.closest(".card");
+  if(!card) return;
+  const q = el.value.trim();
+  card.querySelectorAll("[data-srch]").forEach(r => {
+    r.style.display = (!q || r.dataset.srch.includes(q)) ? "" : "none";
+  });
 }
 function vMembers(){
   if(!guardAdmin()) return;
@@ -824,6 +834,7 @@ function vMembers(){
     <button class="btn primary block" onclick="addMember()">إضافة العضو</button>
   </div>
   <div class="card">
+    <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${DB.members.filter(m => m.is_admin_account).map(memberRowHTML).join("")}
     ${realMembers().length ? realMembers().map(memberRowHTML).join("") : `<div class="empty">لا يوجد أعضاء بعد — أضف عضواً أو استورد كشف الأعضاء من «النسخ الاحتياطي والاستيراد»</div>`}
   </div>`;
