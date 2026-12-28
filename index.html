@@ -318,7 +318,7 @@ function aggregates(){
     unemployed: ms.filter(m => m.tag === "unemployed").length,
     finalExit: ms.filter(m => m.tag === "final_exit").length,
     paidCount: ms.filter(m => paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0).length,
-    unpaidCount: ms.filter(m => !(paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0)).length,
+    unpaidCount: ms.filter(m => m.tag !== "unemployed" && m.tag !== "final_exit" && !(paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0)).length,
     contribBalance: DB.contributions.reduce((a,c) => a + (+c.amount||0), 0)
   };
 }
@@ -467,7 +467,7 @@ function vPaid(){
 }
 function vUnpaid(){
   if(!guardAdmin()) return;
-  const list = realMembers().filter(m => !isSettled(m));
+  const list = realMembers().filter(m => m.tag !== "unemployed" && m.tag !== "final_exit" && !isSettled(m));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">غير المسددين (${list.length})</h2>
   <div class="card">
@@ -858,7 +858,8 @@ function memberRowHTML(m){
         ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? '<span class="pill ok">عائد</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
       </div>
-      <div class="dt">${m.phone ? esc(m.phone) + " · " : ""}مستحق: ${sar(due)} · مسدد: ${sar(paid)} · متبقي: ${sar(Math.max(due-paid,0))}
+      <div class="dt">📱 ${m.phone ? esc(m.phone) : "رقم الجوال غير مسجل"}</div>
+      <div class="dt">مستحق: ${sar(due)} · مسدد: ${sar(paid)} · متبقي: ${sar(Math.max(due-paid,0))}
       ${due > 0 ? (settled ? ' · <span style="color:#7fe0a3">مسدد كاملاً</span>' : ' · <span style="color:#ff9c8f">غير مسدد</span>') : ""}</div>
     </div>
     <button class="btn small" onclick="go('memberDetail','${m.id}')">فتح</button>
