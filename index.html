@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-32";
+const APP_VERSION = "2026-12-28-33";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -498,7 +498,7 @@ function vHome(){
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
     ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
-    ${tile("appusers", "📲", "مستخدمو التطبيق", DB.members.filter(m => m.pin_hash && !m.is_admin_account).length || "")}
+    ${tile("appusers", "📲", "مستخدمو التطبيق", auNewCount() || "")}
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
@@ -1628,6 +1628,8 @@ function vRequests(){
   <div class="card"><b>طلبات سابقة</b>${done.length ? done.map(row).join("") : `<div class="empty">لا شيء</div>`}</div>`;
 }
 let _auSubs = null;
+function auSeenIds(){ try{ return new Set(JSON.parse(localStorage.getItem("auSeenIds") || "[]")); }catch(e){ return new Set(); } }
+function auNewCount(){ const seen = auSeenIds(); return DB.members.filter(m => m.pin_hash && !m.is_admin_account && !seen.has(m.id)).length; }
 async function loadAuSubs(){
   try{
     const subs = await q(sb.from("push_subscriptions").select("phone"));
@@ -1645,6 +1647,7 @@ function vAppUsers(){
   const waiting = DB.members.filter(m => !m.is_admin_account && !m.pin_hash && m.phone && approvedPhones.has(m.phone) && !userIds.has(m.id))
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
   const notif = users.filter(m => m.phone && _auSubs.has(m.phone)).length;
+  try{ localStorage.setItem("auSeenIds", JSON.stringify(users.map(m => m.id))); }catch(e){}
   const row = m => `
     <div class="row">
       <div><div class="nm">${esc(m.name)} ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
