@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-27";
+const APP_VERSION = "2026-12-28-28";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -305,7 +305,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers, magazine] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -315,16 +315,14 @@ async function loadAll(){
     q(sb.from("complaints").select("*").order("created_at", {ascending:false})),
     q(sb.from("registration_requests").select("*").order("created_at", {ascending:false})),
     q(sb.from("media_items").select("*").order("created_at", {ascending:false})),
-    q(sb.from("register2026").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     q(sb.from("warnings").select("*").order("created_at", {ascending:false})),
     q(sb.from("personalities").select("*").order("created_at")),
     q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false}))
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, reg, settings, warnings, pers, magazine};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
-function regVisible(){ return setting("reg2026_visible", "1") !== "0"; }
 function vis(key){ return setting(key, "1") !== "0"; }
 async function toggleSetting(key){
   try{
@@ -420,7 +418,7 @@ function render(){
   const V = {
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
-    honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail, reg2026: vReg2026,
+    honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
     members: vMembers, memberDetail: vMemberDetail, search: vSearch,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, warnings: vWarnings,
@@ -494,7 +492,6 @@ function vHome(){
   ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
   ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية") + tile("personalities", "🌟", "شخصيات مهمة")}
   ${isAdminSession() || (me && me.status === "active" && vis("magazine_visible")) ? tile("magazine", "📰", "مجلة أشكانية") : ""}
-  ${isAdminSession() || (me && regVisible()) ? tile("reg2026", "📋", "كشف الأعضاء 2026") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "جميع الأعضاء")}
@@ -835,108 +832,6 @@ async function delMagazine(id){
   if(p && p.photo_path) await sb.storage.from("media").remove([p.photo_path]);
   editing = {};
   await loadAll(); go("magazine");
-}
-
-/* ================= كشف الأعضاء 2026 ================= */
-function regRowHTML(r){
-  const special = r.status && !["مسدد", "غير مسدد"].includes(r.status);
-  const lbl = r.status === "لايعمل" ? "لا يعمل" : r.status;
-  return `<div class="mrow" data-srch="${esc((r.name || "") + " " + (lbl || ""))}">
-    <div class="nm">${esc(r.name)}${r.note ? ` <span class="mut" style="font-size:12px">(${esc(r.note)})</span>` : ""}${special ? ` <span class="pill pno">${esc(lbl)}</span>` : ""}</div>
-    <div class="dt">المطلوب ${num(r.due)} · المسدد ${num(r.paid)} · المتبقي ${num(r.remaining)}</div>
-  </div>`;
-}
-const REG_STATUSES = ["مسدد", "غير مسدد", "لا يعمل", "مفصول", "نهائي", "جدة", "اعفاء", "متوفي"];
-function regStatusOptions(cur){
-  return REG_STATUSES.map(s => `<option value="${s}" ${s === cur ? "selected" : ""}>${s}</option>`).join("");
-}
-function regEditForm(r){
-  const p = r ? "e_" : "n_";
-  return `<div style="margin-top:8px">
-    <label class="f">الاسم</label><input class="inp" id="${p}name" value="${r ? esc(r.name) : ""}">
-    <div class="grid2">
-      <div><label class="f">المطلوب</label><input class="inp" id="${p}due" type="number" min="0" step="0.01" value="${r ? r.due : ""}"></div>
-      <div><label class="f">المسدد</label><input class="inp" id="${p}paid" type="number" min="0" step="0.01" value="${r ? r.paid : ""}"></div>
-    </div>
-    <label class="f">الحالة في الكشف</label><select class="inp" id="${p}status">${regStatusOptions(r ? r.status : "غير مسدد")}</select>
-    <label class="f">ملاحظة (سنوات الاشتراك)</label><input class="inp" id="${p}note" value="${r ? esc(r.note || "") : ""}">
-    <button class="btn primary block" style="margin-top:8px" onclick="saveRegRow(${r ? `'${r.id}'` : "null"})">${r ? "حفظ التعديل" : "إضافة للكشف"}</button>
-    ${r ? `<button class="btn block" onclick="cancelEdit()">إلغاء</button>` : ""}
-  </div>`;
-}
-function vReg2026(){
-  if(!currentMember() && !isAdminSession()){ go("login"); return; }
-  const admin = isAdminSession();
-  if(!admin && !regVisible()){
-    $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📋 كشف الأعضاء 2026</h2>
-  <div class="card"><div class="empty">هذا القسم مخفي حالياً بقرار الإدارة</div></div>`;
-    return;
-  }
-  const rows = DB.reg || [];
-  const settled = rows.filter(r => +r.remaining <= 0);
-  const unsettled = rows.filter(r => +r.remaining > 0);
-  const tD = rows.reduce((a, r) => a + (+r.due || 0), 0);
-  const tP = rows.reduce((a, r) => a + (+r.paid || 0), 0);
-  const tR = rows.reduce((a, r) => a + (+r.remaining || 0), 0);
-  const rowHTML = r => editing.reg === r.id
-    ? `<div class="row" data-srch="${esc(r.name)}"><div style="flex:1">${regEditForm(r)}</div></div>`
-    : regRowHTML(r) + (admin ? `<div style="text-align:left; margin:-4px 0 6px"><button class="btn small" onclick="startEdit('reg','${r.id}')">تعديل</button> <button class="btn small danger" onclick="delRegRow('${r.id}')">حذف</button></div>` : "");
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📋 كشف الأعضاء 2026</h2>
-  ${admin ? `<div class="card">
-    <b>تحكم الإدارة</b>
-    <div class="hint" style="margin:6px 0">حالة الكشف عند الأعضاء: ${regVisible() ? "ظاهر" : "مخفي"}</div>
-    <button class="btn block" onclick="toggleRegVisible()">${regVisible() ? "إخفاء الكشف عن الأعضاء" : "إظهار الكشف للأعضاء"}</button>
-    <div style="margin-top:12px"><b>إضافة سطر جديد للكشف</b>${regEditForm(null)}</div>
-  </div>` : ""}
-  <div class="card">
-    <div class="statgrid">
-      <div class="stat"><b>${num(tD)}</b><span>إجمالي المطلوب</span></div>
-      <div class="stat"><b>${num(tP)}</b><span>المسدد</span></div>
-      <div class="stat"><b>${num(tR)}</b><span>المتبقي</span></div>
-      <div class="stat"><b>${rows.length}</b><span>عضو في الكشف</span></div>
-    </div>
-    <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-top:10px">
-  </div>
-  <div class="card"><b>✅ المسددون (${settled.length})</b>${settled.map(rowHTML).join("")}</div>
-  <div class="card"><b>⏳ غير المسددون (${unsettled.length})</b>${unsettled.map(rowHTML).join("")}</div>`;
-}
-async function saveOpeningBalance(){
-  try{
-    const amt = document.getElementById("ob_amount").value.trim();
-    const note = document.getElementById("ob_note").value.trim();
-    if(amt === "" || isNaN(parseFloat(amt))) return showMsg("ob_msg", "اكتب مبلغاً صحيحاً");
-    await q(sb.from("settings").upsert({key: "opening_balance", value: String(parseFloat(amt))}));
-    await q(sb.from("settings").upsert({key: "opening_balance_note", value: note}));
-    await loadAll(); render();
-  }catch(e){ showMsg("ob_msg", "حدث خطأ: " + e.message); }
-}
-async function toggleRegVisible(){
-  try{
-    await q(sb.from("settings").upsert({key: "reg2026_visible", value: regVisible() ? "0" : "1"}));
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
-}
-async function saveRegRow(id){
-  try{
-    const p = id ? "e_" : "n_";
-    const name = document.getElementById(p + "name").value.trim();
-    const due = parseFloat(document.getElementById(p + "due").value) || 0;
-    const paid = parseFloat(document.getElementById(p + "paid").value) || 0;
-    const status = document.getElementById(p + "status").value;
-    const note = document.getElementById(p + "note").value.trim() || null;
-    if(!name) return alert("اكتب الاسم أولاً");
-    const row = {name, due, paid, remaining: due - paid, status, note};
-    if(id) await q(sb.from("register2026").update(row).eq("id", id));
-    else await q(sb.from("register2026").insert(row));
-    editing = {}; await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
-}
-async function delRegRow(id){
-  if(!confirm("حذف هذا السطر من كشف 2026 نهائياً؟")) return;
-  try{ await q(sb.from("register2026").delete().eq("id", id)); await loadAll(); render(); }
-  catch(e){ alert("حدث خطأ: " + e.message); }
 }
 
 /* ================= الإدارة: المسددون وغير المسددين ================= */
@@ -1809,13 +1704,22 @@ async function doneComplaint(id){
 }
 
 /* ================= الإدارة: النسخ الاحتياطي والاستيراد ================= */
+async function saveOpeningBalance(){
+  try{
+    const amt = document.getElementById("ob_amount").value.trim();
+    const note = document.getElementById("ob_note").value.trim();
+    if(amt === "" || isNaN(parseFloat(amt))) return showMsg("ob_msg", "اكتب مبلغاً صحيحاً");
+    await q(sb.from("settings").upsert({key: "opening_balance", value: String(parseFloat(amt))}));
+    await q(sb.from("settings").upsert({key: "opening_balance_note", value: note}));
+    await loadAll(); render();
+  }catch(e){ showMsg("ob_msg", "حدث خطأ: " + e.message); }
+}
 function vTools(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">إدارة الأدوات — صلاحيات الإظهار</h2>
   <div class="card">
     <p class="mut">من هنا تتحكم الإدارة في إظهار الأقسام وإخفائها عن الأعضاء والزوار. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p>
-    ${permRow("reg2026_visible", "كشف الأعضاء 2026 — للأعضاء")}
     ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
     ${permRow("dismissed_visible", "قائمة المفصولين")}
     ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
