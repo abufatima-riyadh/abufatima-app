@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-16";
+const APP_VERSION = "2026-12-28-17";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -338,8 +338,8 @@ function aggregates(){
     dismissed: ms.filter(m => m.status === "dismissed" && m.tag !== "final_exit").length,
     unemployed: ms.filter(m => m.tag === "unemployed").length,
     finalExit: ms.filter(m => m.tag === "final_exit").length,
-    paidCount: ms.filter(m => paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0).length,
-    unpaidCount: ms.filter(m => m.tag !== "unemployed" && m.tag !== "final_exit" && !(paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0)).length,
+    paidCount: ms.filter(m => m.status === "active" && paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0).length,
+    unpaidCount: ms.filter(m => m.status === "active" && m.tag !== "unemployed" && m.tag !== "final_exit" && !(paidOf(m.id) > 0 && paidOf(m.id) >= dueOf(m.id) && dueOf(m.id) > 0)).length,
     contribBalance: DB.contributions.reduce((a,c) => a + (+c.amount||0), 0)
   };
 }
@@ -431,7 +431,7 @@ function vHome(){
   <div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
-    <div class="sub">مستحقات متبقية على الأعضاء: ${sar(realMembers().reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
+    <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>
   ${!me ? pendingCardHTML() : ""}
   ${latest ? `
@@ -618,7 +618,7 @@ function vPaid(){
 }
 function vUnpaid(){
   if(!guardAdmin()) return;
-  const list = realMembers().filter(m => m.tag !== "unemployed" && m.tag !== "final_exit" && !isSettled(m));
+  const list = realMembers().filter(m => m.status === "active" && m.tag !== "unemployed" && m.tag !== "final_exit" && !isSettled(m));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">غير المسددين (${list.length})</h2>
   <div class="card">
