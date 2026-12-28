@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-38";
+const APP_VERSION = "2026-12-28-39";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -852,17 +852,19 @@ async function delMagazine(id){
 function vCondolences(){
   if(!isAdminSession() && !vis("condolences_visible")){ hiddenSectionHTML("التعزية"); return; }
   const me = currentMember();
-  const canPost = isAdminSession() || (me && me.status === "active" && !me.is_admin_account);
+  const canPost = isAdminSession() || (me && me.status === "active" && !me.is_admin_account && vis("condolences_open"));
   const list = (DB.condol || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🕊️ التعزية (${list.length})</h2>
+  ${isAdminSession() ? `<div class="card"><div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح حالياً" : "مقفل حالياً"}</div></div>
+  <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
   ${canPost ? `<div class="card">
     <b>نشر تعزية جديدة</b>
     <label class="f">اسم المتوفى</label><input class="inp" id="cd_name">
     <label class="f">نص التعزية</label><textarea class="inp" id="cd_body" rows="3" placeholder="إنا لله وإنا إليه راجعون…"></textarea>
     ${msgHTML("cd_msg")}
     <button class="btn primary block" id="cd_btn" onclick="saveCondolence()">نشر التعزية</button>
-  </div>` : (!me ? `<div class="card"><div class="empty">سجّل دخولك عشان تنشر تعزية</div></div>` : "")}
+  </div>` : (!me ? `<div class="card"><div class="empty">سجّل دخولك عشان تنشر تعزية</div></div>` : (me && me.status === "active" && !vis("condolences_open") ? `<div class="card"><div class="empty">النشر في التعزية مقفل حالياً بقرار الإدارة</div></div>` : ""))}
   ${list.length ? list.map(c => `
   <div class="card">
     <div style="font-weight:800">🕊️ تعزية — ${esc(c.deceased_name)}</div>
@@ -1969,6 +1971,8 @@ function vTools(){
     ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
     ${permRow("contributions_visible", "المساهمات والتبرعات")}
     ${permRow("condolences_visible", "قسم التعزية")}
+    <div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح" : "مقفل"}</div></div>
+    <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div>
     ${permRow("media_visible", "أقسام الصور والمناسبات ورموز وشخصيات")}
     ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
