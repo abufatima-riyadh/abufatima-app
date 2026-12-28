@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-39";
+const APP_VERSION = "2026-12-28-40";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -342,6 +342,18 @@ function permRow(key, label){
   const on = vis(key);
   return `<div class="row"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
   <button class="btn small ${on ? "" : "gold"}" onclick="toggleSetting('${key}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
+}
+function vis2(k, l){ const v = setting(k, null); return v == null ? vis(l) : v !== "0"; }
+async function toggleSetting2(k, l){
+  try{
+    await q(sb.from("settings").upsert({key: k, value: vis2(k, l) ? "0" : "1"}));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function permRow2(k, l, label){
+  const on = vis2(k, l);
+  return `<div class="row"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
+  <button class="btn small ${on ? "" : "gold"}" onclick="toggleSetting2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
 }
 function hiddenSectionHTML(title){
   $app.innerHTML = headHTML() + backBtn() + `
@@ -468,11 +480,11 @@ function vHome(){
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>` : ""}
   ${!me ? pendingCardHTML() : ""}
-  <div class="card">
+  ${isAdminSession() || vis("allmembers_visible") ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
     <div id="homeSearchResults"></div>
-  </div>
-  ${latest ? `
+  </div>` : ""}
+  ${latest && (isAdminSession() || vis("announcements_visible")) ? `
   <div class="card" style="border-color:var(--gold)">
     <div class="mut">📣 أحدث إعلان — ${fmtDateTime(latest.created_at)}</div>
     <div style="font-weight:800; margin:4px 0">${esc(latest.title)}</div>
@@ -496,14 +508,14 @@ function vHome(){
   ${me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : ""}
   ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
   ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
-  ${tile("announcements", "📣", "المناسبات والأخبار", unread || "")}
-  ${tile("allmembers", "👥", "جميع الأعضاء")}
+  ${isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : ""}
+  ${isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : ""}
   ${isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : ""}
-  ${isAdminSession() || vis("tags_visible") ? tile("unemployed", "📋", "لا يعمل") : ""}
-  ${isAdminSession() || vis("tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
+  ${isAdminSession() || vis2("unemployed_visible", "tags_visible") ? tile("unemployed", "📋", "لا يعمل") : ""}
+  ${isAdminSession() || vis2("finalexit_visible", "tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
   ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
   ${isAdminSession() || vis("condolences_visible") ? tile("condolences", "🕊️", "التعزية") : ""}
-  ${(me && me.status === "dismissed" && !me.is_admin_account) || (!isAdminSession() && !vis("media_visible")) ? "" : tile("honorees", "🏅", "تكريم الشخصيات") + tile("achievements", "🏆", "إنجازات اللجنة") + tile("village", "🏡", "مناظر ومناسبات القرية") + tile("personalities", "🌟", "رموز وشخصيات")}
+  ${(me && me.status === "dismissed" && !me.is_admin_account) ? "" : (isAdminSession() || vis2("honorees_visible", "media_visible") ? tile("honorees", "🏅", "تكريم الشخصيات") : "") + (isAdminSession() || vis2("achievements_visible", "media_visible") ? tile("achievements", "🏆", "إنجازات اللجنة") : "") + (isAdminSession() || vis2("village_visible", "media_visible") ? tile("village", "🏡", "مناظر ومناسبات القرية") : "") + (isAdminSession() || vis2("personalities_visible", "media_visible") ? tile("personalities", "🌟", "رموز وشخصيات") : "")}
   ${isAdminSession() || (me && me.status === "active" && vis("magazine_visible")) ? tile("magazine", "📰", "مجلة أشكانية") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -538,7 +550,7 @@ function vMedia(section){
   }
   const items = (DB.media || []).filter(x => x.section === section);
   const admin = isAdminSession();
-  if(!admin && !vis("media_visible")){ hiddenSectionHTML(S.icon + " " + S.title); return; }
+  if(!admin && !vis2(section + "_visible", "media_visible")){ hiddenSectionHTML(S.icon + " " + S.title); return; }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${S.icon} ${S.title}</h2>
   ${admin ? `
@@ -613,7 +625,7 @@ function persGuard(){
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
     return false;
   }
-  if(!isAdminSession() && !vis("media_visible")){ hiddenSectionHTML("🌟 رموز وشخصيات"); return false; }
+  if(!isAdminSession() && !vis2("personalities_visible", "media_visible")){ hiddenSectionHTML("🌟 رموز وشخصيات"); return false; }
   return true;
 }
 function vPersonalities(){
@@ -968,6 +980,7 @@ function homeSearch(inp){
   box.innerHTML = list.length ? list.map(pubMemberRow).join("") : `<div class="empty">ما في عضو بالاسم دا</div>`;
 }
 function vAllMembers(){
+  if(!isAdminSession() && !vis("allmembers_visible")){ hiddenSectionHTML("جميع الأعضاء"); return; }
   const list = realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar"));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">جميع الأعضاء (${list.length})</h2>
@@ -980,7 +993,7 @@ function vAllMembers(){
 
 /* ================= لا يعمل (عام) ================= */
 function vUnemployed(){
-  if(!isAdminSession() && !vis("tags_visible")){ hiddenSectionHTML("لا يعمل"); return; }
+  if(!isAdminSession() && !vis2("unemployed_visible", "tags_visible")){ hiddenSectionHTML("لا يعمل"); return; }
   const list = realMembers().filter(m => m.tag === "unemployed");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">لا يعمل (${list.length})</h2>
@@ -998,7 +1011,7 @@ function vUnemployed(){
 
 /* ================= خروج نهائي (عام) ================= */
 function vFinalExit(){
-  if(!isAdminSession() && !vis("tags_visible")){ hiddenSectionHTML("خروج نهائي"); return; }
+  if(!isAdminSession() && !vis2("finalexit_visible", "tags_visible")){ hiddenSectionHTML("خروج نهائي"); return; }
   const list = realMembers().filter(m => m.tag === "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">خروج نهائي (${list.length})</h2>
@@ -1074,6 +1087,7 @@ async function delContribution(id){
 
 /* ================= المناسبات والأخبار ================= */
 function vAnnouncements(){
+  if(!isAdminSession() && !vis("announcements_visible")){ hiddenSectionHTML("المناسبات والأخبار"); return; }
   const admin = isAdminSession();
   markAnnRead();
   const ed = (admin && editing.ann) ? DB.announcements.find(a => a.id === editing.ann) : null;
@@ -1967,13 +1981,19 @@ function vTools(){
   <div class="card">
     <p class="mut">من هنا تتحكم الإدارة في إظهار الأقسام وإخفائها عن الأعضاء والزوار. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p>
     ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
+    ${permRow("announcements_visible", "المناسبات والأخبار")}
+    ${permRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
     ${permRow("dismissed_visible", "قائمة المفصولين")}
-    ${permRow("tags_visible", "قائمتا «لا يعمل» و«خروج نهائي»")}
+    ${permRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
+    ${permRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
     ${permRow("contributions_visible", "المساهمات والتبرعات")}
     ${permRow("condolences_visible", "قسم التعزية")}
     <div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح" : "مقفل"}</div></div>
     <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div>
-    ${permRow("media_visible", "أقسام الصور والمناسبات ورموز وشخصيات")}
+    ${permRow2("honorees_visible", "media_visible", "تكريم الشخصيات")}
+    ${permRow2("achievements_visible", "media_visible", "إنجازات اللجنة")}
+    ${permRow2("village_visible", "media_visible", "مناظر ومناسبات القرية")}
+    ${permRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
     ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
     <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
