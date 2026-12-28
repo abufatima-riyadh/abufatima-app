@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-21";
+const APP_VERSION = "2026-12-28-22";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -495,7 +495,7 @@ function vHome(){
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
-    ${tile("tools", "🧰", "النسخ الاحتياطي والاستيراد")}
+    ${tile("tools", "🧰", "أدوات الإدارة")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
 }
