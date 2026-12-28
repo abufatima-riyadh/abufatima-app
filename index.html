@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-12";
+const APP_VERSION = "2026-12-28-13";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -560,7 +560,7 @@ function regRowHTML(r){
   const lbl = r.status === "لايعمل" ? "لا يعمل" : r.status;
   return `<div class="mrow" data-srch="${esc((r.name || "") + " " + (lbl || ""))}">
     <div class="nm">${esc(r.name)}${r.note ? ` <span class="mut" style="font-size:12px">(${esc(r.note)})</span>` : ""}${special ? ` <span class="pill pno">${esc(lbl)}</span>` : ""}</div>
-    <div class="dt">المطلوب ${fmt(r.due)} · المسدد ${fmt(r.paid)} · المتبقي ${fmt(r.remaining)}</div>
+    <div class="dt">المطلوب ${num(r.due)} · المسدد ${num(r.paid)} · المتبقي ${num(r.remaining)}</div>
   </div>`;
 }
 function vReg2026(){
@@ -575,9 +575,9 @@ function vReg2026(){
   <h2 class="sec">📋 كشف الأعضاء 2026</h2>
   <div class="card">
     <div class="statgrid">
-      <div class="stat"><b>${fmt(tD)}</b><span>إجمالي المطلوب</span></div>
-      <div class="stat"><b>${fmt(tP)}</b><span>المسدد</span></div>
-      <div class="stat"><b>${fmt(tR)}</b><span>المتبقي</span></div>
+      <div class="stat"><b>${num(tD)}</b><span>إجمالي المطلوب</span></div>
+      <div class="stat"><b>${num(tP)}</b><span>المسدد</span></div>
+      <div class="stat"><b>${num(tR)}</b><span>المتبقي</span></div>
       <div class="stat"><b>${rows.length}</b><span>عضو في الكشف</span></div>
     </div>
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-top:10px">
