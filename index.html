@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-30";
+const APP_VERSION = "2026-12-28-31";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1031,11 +1031,16 @@ async function submitRegister(){
     if(!/^0?5\d{8}$/.test(phone.replace(/\s/g, ""))) return showMsg("r_msg", "أدخل رقم جوال صحيح يبدأ بـ 05");
     if(DB.requests.some(r => r.phone === phone && r.status === "pending"))
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة");
-    const m = findMemberByName(name) || findMemberLoose(name);
-    if(!m) return showMsg("r_msg", "اسمك غير موجود في كشف أعضاء الرابطة — التسجيل متاح فقط للأعضاء المسجلين في الكشف. اكتب اسمك كما هو في الكشف بالضبط، وإذا اسمك غير موجود راجع إدارة اللجنة");
-    if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «دخول الأعضاء» وأنشئ رقمك السري");
-    await q(sb.from("registration_requests").insert({name: m.name, phone}));
-    localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
+    const m = findMemberByName(name);
+    if(m){
+      if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «دخول الأعضاء» وأنشئ رقمك السري");
+      await q(sb.from("registration_requests").insert({name: m.name, phone}));
+      localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
+    } else {
+      if(!similarMembers(name).length) return showMsg("r_msg", "اسمك غير موجود في كشف أعضاء الرابطة — التسجيل متاح فقط للأعضاء المسجلين في الكشف. اكتب اسمك كما هو في الكشف بالضبط، وإذا اسمك غير موجود راجع إدارة اللجنة");
+      await q(sb.from("registration_requests").insert({name, phone}));
+      localStorage.setItem("pendingReg", JSON.stringify({name, phone}));
+    }
     await loadAll();
     $app.innerHTML = headHTML() + `
       <div class="card" style="text-align:center">
@@ -1162,17 +1167,27 @@ function findMemberByName(name){
   return DB.members.find(m => m.name === name) ||
          DB.members.find(m => normKey(m.name) === k);
 }
-function findMemberLoose(name){
+function similarMembers(name){
   const k = normKey(name);
-  if(k.length < 8) return null;
-  const cands = DB.members.filter(m => { const mk = normKey(m.name); return mk.startsWith(k) || k.startsWith(mk); });
-  return cands.length === 1 ? cands[0] : null;
+  if(k.length < 6) return [];
+  return DB.members.filter(m => !m.is_admin_account && normKey(m.name) !== k &&
+    (normKey(m.name).startsWith(k) || k.startsWith(normKey(m.name)))).slice(0, 3);
+}
+function reqMatchHTML(r){
+  const m = DB.members.find(x => x.phone === r.phone) || findMemberByName(r.name);
+  if(m) return `<div class="dt" style="color:var(--accent)">✓ مطابق لسجل الكشف: ${esc(m.name)}</div>`;
+  const sims = similarMembers(r.name);
+  if(sims.length) return `<div class="dt" style="color:#e0a63f; font-weight:700">⚠️ تشابه أسماء — قريب من: ${sims.map(s => esc(s.name)).join("، ")}</div>`;
+  return `<div class="dt" style="color:#e05f5f; font-weight:700">⚠️ غير موجود في الكشف</div>`;
 }
 async function doLogin(){
   const name = document.getElementById("l_name").value.trim();
   const pin = document.getElementById("l_pin").value.trim();
   const m = findMemberByName(name);
-  if(!m) return showMsg("l_msg", "الاسم غير موجود في سجلات الرابطة — سجّل أولاً أو راجع الإدارة");
+  if(!m){
+    const sims = similarMembers(name);
+    return showMsg("l_msg", sims.length ? "الاسم غير موجود بهذه الصيغة — في اسم قريب منه في الكشف: «" + sims[0].name + "». اكتب اسمك كما هو في الكشف بالضبط، أو راجع الإدارة" : "الاسم غير موجود في سجلات الرابطة — سجّل أولاً أو راجع الإدارة");
+  }
   if(!m.pin_hash){
     document.getElementById("firstTimeCard").style.display = "block";
     document.getElementById("firstTimeCard").scrollIntoView({behavior:"smooth"});
@@ -1198,7 +1213,10 @@ async function doCreatePin(){
   try{
     const name = document.getElementById("l_name").value.trim();
     const m = findMemberByName(name);
-    if(!m) return showMsg("f_msg", "الاسم غير موجود");
+    if(!m){
+      const sims = similarMembers(name);
+      return showMsg("f_msg", sims.length ? "الاسم غير موجود بهذه الصيغة — في اسم قريب منه في الكشف: «" + sims[0].name + "». اكتبه كما هو في الكشف بالضبط" : "الاسم غير موجود");
+    }
     if(m.pin_hash) return showMsg("f_msg", "هذا السجل له رقم سري بالفعل — استخدم الدخول العادي أو اطلب من الإدارة إعادة تعيينه");
     const phone = document.getElementById("f_phone").value.trim().replace(/\s/g, "");
     if(!m.is_admin_account){
@@ -1600,7 +1618,7 @@ function vRequests(){
   const done = DB.requests.filter(r => r.status !== "pending");
   const row = r => `
     <div class="row">
-      <div><div class="nm">${esc(r.name)}</div><div class="dt">${esc(r.phone)} · ${fmtDateTime(r.created_at)} · ${r.status === "pending" ? "تحت المراجعة" : r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</div></div>
+      <div><div class="nm">${esc(r.name)}</div><div class="dt">${esc(r.phone)} · ${fmtDateTime(r.created_at)} · ${r.status === "pending" ? "تحت المراجعة" : r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</div>${r.status === "pending" ? reqMatchHTML(r) : ""}</div>
       ${r.status === "pending" ? `<span><button class="btn small primary" onclick="approveRequest('${r.id}')">موافقة</button> <button class="btn small danger" onclick="rejectRequest('${r.id}')">رفض</button></span>` : ""}
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
@@ -1612,10 +1630,19 @@ async function approveRequest(id){
   try{
     const r = DB.requests.find(x => x.id === id);
     if(!r) return;
-    let m = DB.members.find(x => x.phone === r.phone) || findMemberByName(r.name) || findMemberLoose(r.name);
+    let m = DB.members.find(x => x.phone === r.phone) || findMemberByName(r.name);
     if(!m){
-      alert("لا يوجد عضو بهذا الاسم في كشف الرابطة — لا يمكن إنشاء عضو جديد من طلبات التسجيل.\nإذا كان عضواً جديداً فعلاً، أضف اسمه أولاً من «إدارة الأعضاء»، ثم وافق على طلبه.");
-      return;
+      const sims = similarMembers(r.name);
+      if(sims.length === 1){
+        if(!confirm("⚠️ تشابه أسماء\nالاسم في الطلب: " + r.name + "\nالاسم المشابه في الكشف: " + sims[0].name + "\n\nهل تربط الطلب بسجل «" + sims[0].name + "» وتوافق عليه؟")) return;
+        m = sims[0];
+      } else if(sims.length > 1){
+        alert("⚠️ تشابه أسماء — الاسم قريب من أكثر من سجل في الكشف:\n" + sims.map(s => "• " + s.name).join("\n") + "\n\nلم يتم الربط. حدّد السجل الصحيح وعدّل رقم جواله من «إدارة الأعضاء»، ثم وافق على الطلب.");
+        return;
+      } else {
+        alert("لا يوجد عضو بهذا الاسم في كشف الرابطة — لا يمكن إنشاء عضو جديد من طلبات التسجيل.\nإذا كان عضواً جديداً فعلاً، أضف اسمه أولاً من «إدارة الأعضاء»، ثم وافق على طلبه.");
+        return;
+      }
     }
     if(!m.phone) await q(sb.from("members").update({phone: r.phone}).eq("id", m.id));
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
