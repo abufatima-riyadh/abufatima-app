@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-15";
+const APP_VERSION = "2026-12-28-16";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1321,7 +1321,8 @@ function vExpenses(){
     ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>
   <div class="card">
-    ${DB.expenses.length ? DB.expenses.map(e => `
+    <div class="hint" style="margin-bottom:8px">إجمالي المصاريف: ${sar(DB.expenses.reduce((s, e) => s + (+e.amount || 0), 0))} · العدد: ${DB.expenses.length} · مرتبة بالتاريخ</div>
+    ${DB.expenses.length ? [...DB.expenses].sort((a, b) => a.spent_at < b.spent_at ? -1 : a.spent_at > b.spent_at ? 1 : 0).map(e => `
       <div class="row"><div><div class="nm">${esc(e.title)}</div><div class="dt">${fmtDate(e.spent_at)}${e.note ? " · " + esc(e.note) : ""}</div></div>
       <div><b class="money">${sar(e.amount)}</b><br><button class="btn small" onclick="startEdit('expense','${e.id}')">تعديل</button> <button class="btn small danger" onclick="delExpense('${e.id}')">حذف</button></div></div>`).join("")
       : `<div class="empty">لا توجد مصاريف</div>`}
