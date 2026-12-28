@@ -596,7 +596,7 @@ function vLogin(){
   <div class="card" id="firstTimeCard" style="display:none">
     <b>إنشاء الرقم السري لأول مرة</b>
     <p class="mut">حساب الإدارة يُعدّ أيضاً من هنا أول مرة (الاسم: إدارة اللجنة، واترك رقم الجوال فارغاً لحساب الإدارة).</p>
-    <label class="f">رقم الجوال المسجل (للتحقق)</label><input class="inp" id="f_phone" inputmode="tel">
+    <label class="f">رقم الجوال (إجباري — يُحفظ في سجلك ويظهر للإدارة)</label><input class="inp" id="f_phone" inputmode="tel">
     <label class="f">الرقم السري الجديد (4–12 رقماً)</label><input class="inp" id="f_pin" type="password" inputmode="numeric">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="f_pin2" type="password" inputmode="numeric">
     ${msgHTML("f_msg")}
@@ -639,18 +639,25 @@ async function doCreatePin(){
     const m = findMemberByName(name);
     if(!m) return showMsg("f_msg", "الاسم غير موجود");
     if(m.pin_hash) return showMsg("f_msg", "هذا السجل له رقم سري بالفعل — استخدم الدخول العادي أو اطلب من الإدارة إعادة تعيينه");
-    const phone = document.getElementById("f_phone").value.trim();
+    const phone = document.getElementById("f_phone").value.trim().replace(/\s/g, "");
+    let claimPhone = null;
     if(!m.is_admin_account){
-      const approved = DB.requests.some(r => r.phone === m.phone && r.status === "approved");
-      if(phone !== (m.phone || "")) return showMsg("f_msg", "رقم الجوال لا يطابق الرقم المسجل والمعتمد لهذا الاسم");
-      if(!approved && !m.phone) return showMsg("f_msg", "لم تتم الموافقة على تسجيلك بعد — انتظر موافقة الإدارة");
+      if(m.phone){
+        if(phone !== m.phone) return showMsg("f_msg", "رقم الجوال لا يطابق الرقم المسجل والمعتمد لهذا الاسم");
+      } else {
+        if(!/^0?5\d{8}$/.test(phone)) return showMsg("f_msg", "رقم الجوال إجباري — أدخل رقم جوال صحيح يبدأ بـ 05");
+        if(DB.members.some(x => x.id !== m.id && (x.phone || "") === phone)) return showMsg("f_msg", "هذا الرقم مسجل باسم عضو آخر — راجع الإدارة");
+        claimPhone = phone;
+      }
     }
     const p1 = document.getElementById("f_pin").value.trim();
     const p2 = document.getElementById("f_pin2").value.trim();
     if(!/^\d{4,12}$/.test(p1)) return showMsg("f_msg", "الرقم السري يجب أن يكون 4–12 رقماً");
     if(p1 !== p2) return showMsg("f_msg", "الرقم السري وتأكيده غير متطابقين");
     const hash = await sha256(p1);
-    await q(sb.from("members").update({pin_hash: hash}).eq("id", m.id));
+    const upd = {pin_hash: hash};
+    if(claimPhone) upd.phone = claimPhone;
+    await q(sb.from("members").update(upd).eq("id", m.id));
     await loadAll();
     setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
     go(m.is_admin_account ? "home" : "myrecord");
