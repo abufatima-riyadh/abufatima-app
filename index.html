@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-19";
+const APP_VERSION = "2026-12-28-20";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -450,7 +450,6 @@ function vHome(){
   <div class="grid2">
     <div class="stat"><div class="n">${a.count}</div><div class="l">عدد الأعضاء</div></div>
     <div class="stat"><div class="n">${sar(a.balance)}</div><div class="l">رصيد اللجنة</div></div>
-    <div class="stat"><div class="n">${sar(a.opening)}</div><div class="l">الرصيد المرحل</div></div>
     <div class="stat"><div class="n">${sar(a.expenses)}</div><div class="l">المصروفات</div></div>
     <div class="stat"><div class="n">${a.active}</div><div class="l">الأعضاء النشطون</div></div>
     <div class="stat"><div class="n">${a.inactive}</div><div class="l">غير النشطين</div></div>
