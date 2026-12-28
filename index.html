@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-57";
+const APP_VERSION = "2026-12-28-58";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -512,6 +512,11 @@ function vHome(){
   <div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
+  </div>
+  <div class="card" style="border:1.5px solid var(--gold); text-align:center">
+    <div style="font-size:18px; font-weight:800">👋 أهلاً وسهلاً بيكم</div>
+    <div style="margin-top:4px">نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم.</div>
+    ${new Date() < new Date("2027-01-01T00:00:00") ? `<div style="margin-top:8px; font-weight:700">📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027.</div>` : ""}
   </div>
   ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
