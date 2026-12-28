@@ -263,7 +263,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-34";
+const APP_VERSION = "2026-12-28-35";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1036,10 +1036,12 @@ async function submitRegister(){
     if(m){
       if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «دخول الأعضاء» وأنشئ رقمك السري");
       await q(sb.from("registration_requests").insert({name: m.name, phone}));
+      notifyAdminNewRequest(m.name);
       localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
     } else {
       if(!similarMembers(name).length) return showMsg("r_msg", "اسمك غير موجود في كشف أعضاء الرابطة — التسجيل متاح فقط للأعضاء المسجلين في الكشف. اكتب اسمك كما هو في الكشف بالضبط، وإذا اسمك غير موجود راجع إدارة اللجنة");
       await q(sb.from("registration_requests").insert({name, phone}));
+      notifyAdminNewRequest(name);
       localStorage.setItem("pendingReg", JSON.stringify({name, phone}));
     }
     await loadAll();
@@ -1163,6 +1165,26 @@ async function testPushLocal(msgId){
   }catch(e){ say("ما اتبعت: " + e.message); }
 }
 function enablePushPending(){ const p = getPendingReg(); if(p) enablePush(p.phone, "push_msg"); }
+async function notifyAdminNewRequest(name){
+  try{
+    const ph = setting("admin_notify_phone", "");
+    if(!ph) return;
+    await fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+      body: JSON.stringify({phone: ph, title: "📱 طلب تسجيل دخول جديد", body: "وصلك طلب تسجيل دخول جديد من: " + (name || "عضو") + " — راجعه في «طلبات تسجيل الدخول»"})
+    });
+  }catch(e){}
+}
+async function saveAdminNotifyPhone(){
+  const v = document.getElementById("anp_phone").value.trim().replace(/\s/g, "");
+  if(v && !/^0?5\d{8}$/.test(v)) return showMsg("anp_msg", "أدخل رقم جوال صحيح يبدأ بـ 05 — أو اتركه فارغاً لإيقاف إشعارات الإدارة");
+  try{
+    await q(sb.from("settings").upsert({key: "admin_notify_phone", value: v}));
+    await loadAll(); render();
+    showMsg("anp_msg", v ? "تمام ✅ اتحفظ الرقم — فعّل الإشعارات من الزر تحت على نفس الجهاز" : "تم إيقاف إشعارات الإدارة", true);
+  }catch(e){ showMsg("anp_msg", "حدث خطأ: " + e.message); }
+}
 
 /* ================= الدخول ================= */
 function vLogin(){
@@ -1266,6 +1288,7 @@ async function doCreatePin(){
         if(DB.requests.some(r => r.status === "pending" && (r.phone === phone || r.name === m.name)))
           return showMsg("f_msg", "طلبك وصل للإدارة وهو تحت المراجعة — انتظر الموافقة ثم ارجع وأنشئ رقمك السري بنفس الرقم", true);
         await q(sb.from("registration_requests").insert({name: m.name, phone}));
+        notifyAdminNewRequest(m.name);
         localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
         await loadAll();
         return showMsg("f_msg", "تم إرسال رقم جوالك للإدارة — الدخول يتم بعد موافقة الإدارة على الرقم، وبعدها ارجع هنا وأنشئ رقمك السري بنفس الرقم", true);
@@ -1848,6 +1871,16 @@ function vTools(){
     <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
     <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
   </div>
+  <h2 class="sec">إشعارات الإدارة</h2>
+  <div class="card">
+    <b>إشعار طلبات تسجيل الدخول الجديدة</b>
+    <p class="mut">الرقم المسجل هنا بيوصلو إشعار فوري بأي طلب تسجيل دخول جديد. اكتب الرقم واحفظه، وبعدها فعّل الإشعارات من الزر على نفس الجهاز البتصلو الإشعارات.</p>
+    <label class="f">رقم جوال إشعارات الإدارة</label><input class="inp" id="anp_phone" inputmode="tel" value="${esc(setting("admin_notify_phone", ""))}" placeholder="05xxxxxxxx">
+    ${msgHTML("anp_msg")}
+    <button class="btn primary block" onclick="saveAdminNotifyPhone()">حفظ الرقم</button>
+    <p class="mut" id="push_state">جارٍ فحص حالة الإشعارات…</p>
+    <button class="btn block" id="push_btn" onclick="enablePush(document.getElementById('anp_phone').value.trim(), 'anp_msg')">🔔 تفعيل إشعارات الإدارة على الجهاز دا</button>
+  </div>
   <h2 class="sec">الرصيد المرحل</h2>
   <div class="card">
     <b>رصيد مرحل لبداية السنة</b>
@@ -1880,6 +1913,7 @@ function vTools(){
     ${msgHTML("impj_msg")}
     <button class="btn block" onclick="importJSON()">استعادة النسخة</button>
   </div>`;
+  refreshPushState();
 }
 function exportJSON(){
   const payload = {app: "abufatima-committee", exported_at: new Date().toISOString(), ...DB};
