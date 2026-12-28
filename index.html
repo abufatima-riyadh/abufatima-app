@@ -481,12 +481,13 @@ function vDismissed(){
   const list = realMembers().filter(m => m.status === "dismissed" && m.tag !== "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">المفصولون</h2>
+  ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     ${list.length ? list.map(m => `
       <div class="row">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
   </div>`;
 }
@@ -496,13 +497,14 @@ function vUnemployed(){
   const list = realMembers().filter(m => m.tag === "unemployed");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">لا يعمل (${list.length})</h2>
+  ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(m => `
       <div class="row" data-srch="${esc(m.name)}">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
   </div>`;
 }
@@ -512,13 +514,14 @@ function vFinalExit(){
   const list = realMembers().filter(m => m.tag === "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">خروج نهائي (${list.length})</h2>
+  ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(m => `
       <div class="row" data-srch="${esc(m.name)}">
         <div><div class="nm">${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b></div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('member','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد أحد في هذه القائمة حالياً</div>`}
   </div>`;
 }
