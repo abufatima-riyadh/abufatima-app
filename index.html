@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-47";
+const APP_VERSION = "2026-12-28-48";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -1558,6 +1558,7 @@ function guardAdmin(){
 function memberRowHTML(m){
   const due = dueOf(m.id), paid = paidOf(m.id);
   const settled = due > 0 && paid >= due;
+  const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
   <div class="row" data-srch="${esc(m.name)} ${esc(m.phone || "")}">
     <div>
@@ -1569,6 +1570,7 @@ function memberRowHTML(m){
       <div class="dt">📱 ${m.phone ? esc(m.phone) : "رقم الجوال غير مسجل"}</div>
       <div class="dt">مستحق: ${sar(due)} · مسدد: ${sar(paid)} · متبقي: ${sar(Math.max(due-paid,0))}
       ${due > 0 ? (settled ? ' · <span style="color:#7fe0a3">مسدد كاملاً</span>' : ' · <span style="color:#ff9c8f">غير مسدد</span>') : ""}</div>
+      ${m.is_admin_account ? "" : `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>`}
     </div>
     <button class="btn small" onclick="go('memberDetail','${m.id}')">فتح</button>
   </div>`;
