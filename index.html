@@ -270,7 +270,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-48";
+const APP_VERSION = "2026-12-28-49";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -524,7 +524,7 @@ function vHome(){
   ${isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
-    ${tile("members", "👥", "جميع الأعضاء")}
+    ${tile("members", "👥", "إدارة الأعضاء")}
     ${tile("paid", "✅", "المسددون")}
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
@@ -1586,7 +1586,7 @@ function filterRows(el){
 function vMembers(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">جميع الأعضاء</h2>
+  <h2 class="sec">إدارة الأعضاء</h2>
   <div class="card">
     <b>إضافة عضو</b>
     <label class="f">الاسم</label><input class="inp" id="nm_name">
@@ -1599,7 +1599,7 @@ function vMembers(){
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${DB.members.filter(m => m.is_admin_account).map(memberRowHTML).join("")}
-    ${realMembers().length ? realMembers().map(memberRowHTML).join("") : `<div class="empty">لا يوجد أعضاء بعد — أضف عضواً أو استورد كشف الأعضاء من «النسخ الاحتياطي والاستيراد»</div>`}
+    ${realMembers().length ? realMembers().map(memberRowHTML).join("") : `<div class="empty">لا يوجد أعضاء بعد — أضف عضواً أو استورد كشف الأعضاء من «أدوات الإدارة»</div>`}
   </div>`;
 }
 async function addMember(){
@@ -2141,7 +2141,7 @@ async function importJSON(){
     if(s && !memberById(s.memberId)) setSession(null);
     render();
   }catch(e){
-    $app.innerHTML = headHTML() + `<div class="card"><div class="empty">تعذّر الاتصال بقاعدة البيانات.<br>${esc(e.message)}<br>تأكد من بيانات CONFIG ومن تنفيذ ملف قاعدة البيانات في Supabase.</div></div>`;
+    $app.innerHTML = headHTML() + `<div class="card"><div class="empty">تعذّر الاتصال — تأكد من الإنترنت وجرّب مرة أخرى.</div><button class="btn primary block" onclick="location.reload()">🔄 إعادة المحاولة</button></div>`;
   }
 })();
 </script>
