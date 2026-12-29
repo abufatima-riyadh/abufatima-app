@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-92";
+const APP_VERSION = "2026-12-29-93";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id]
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -352,9 +352,12 @@ async function loadAll(){
     q(sb.from("condolence_reactions").select("*")).catch(() => []),
     q(sb.from("condolence_comments").select("*").order("created_at")).catch(() => []),
     q(sb.from("media_reactions").select("*")).catch(() => []),
-    q(sb.from("media_comments").select("*").order("created_at")).catch(() => [])
+    q(sb.from("media_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("member_posts").select("*").order("created_at", {ascending:false})).catch(() => []),
+    q(sb.from("member_post_reactions").select("*")).catch(() => []),
+    q(sb.from("member_post_comments").select("*").order("created_at")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -1475,24 +1478,107 @@ function pubMemberRow(m, withClass, i){
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`;
 }
+function mpReactCounts(postId){ const c = {}; (DB.mpReacts || []).filter(r => r.post_id === postId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
+function mpReactBar(p){
+  const me = currentMember(); const counts = mpReactCounts(p.id);
+  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">${REACTS.map(e => {
+    const mine = me && (DB.mpReacts || []).some(r => r.post_id === p.id && r.member_id === me.id && r.emoji === e);
+    return `<button class="btn small ${mine ? "gold" : ""}" onclick="toggleMpReact('${p.id}','${e}')">${e} ${counts[e] || ""}</button>`;
+  }).join("")}</div>`;
+}
+async function toggleMpReact(postId, emoji){
+  const me = currentMember(); if(!me) return;
+  try{
+    const mine = (DB.mpReacts || []).find(r => r.post_id === postId && r.member_id === me.id && r.emoji === emoji);
+    if(mine) await q(sb.from("member_post_reactions").delete().eq("id", mine.id));
+    else await q(sb.from("member_post_reactions").insert({post_id: postId, member_id: me.id, emoji}));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function mpCommentsBox(p){
+  const me = currentMember(); const admin = isAdminSession();
+  const list = (DB.mpComments || []).filter(c => c.post_id === p.id);
+  const key = "mp_" + p.id;
+  const canComment = admin || (me && me.status === "active" && setting("page_comments_open", "1") !== "0");
+  return `<div style="margin-top:10px"><button class="btn small" onclick="toggleCBox('${key}')">💬 التعليقات (${list.length})</button>
+  <div id="cbox_${key}" style="display:none; margin-top:8px">
+    ${list.length ? list.map(c => `<div class="row"><div><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delMpComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد</div>`}
+    ${canComment ? `<textarea class="inp" id="mpc_${key}" rows="2" placeholder="اكتب تعليقك هنا…" style="margin-top:8px"></textarea><div id="mpm_${key}"></div><button class="btn primary block" onclick="addMpComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:6px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
+  </div></div>`;
+}
+async function addMpComment(postId){
+  const key = "mp_" + postId;
+  try{
+    const me = currentMember(); if(!me) return;
+    const body = (document.getElementById("mpc_" + key).value || "").trim();
+    if(!body){ document.getElementById("mpm_" + key).innerHTML = `<div class="msg err">اكتب التعليق أولاً</div>`; return; }
+    if(badWordHit(body)){ document.getElementById("mpm_" + key).innerHTML = `<div class="msg err">${CLEAN_MSG}</div>`; return; }
+    await q(sb.from("member_post_comments").insert({post_id: postId, member_id: me.id, author_name: me.name, body}));
+    await loadAll(); render();
+  }catch(e){ const m = document.getElementById("mpm_" + key); if(m) m.innerHTML = `<div class="msg err">حدث خطأ: ${esc(e.message)}</div>`; }
+}
+async function delMpComment(id){ if(!confirm("حذف التعليق؟")) return; try{ await q(sb.from("member_post_comments").delete().eq("id", id)); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function saveMpPost(){
+  const btn = document.getElementById("mp_btn");
+  try{
+    const me = currentMember(); if(!me) return;
+    const body = document.getElementById("mp_body").value.trim();
+    const f = document.getElementById("mp_photo").files[0];
+    if(!body && !f) return showMsg("mp_msg", "اكتب شيئاً أو اختر صورة أولاً");
+    if(body && badWordHit(body)) return showMsg("mp_msg", CLEAN_MSG);
+    let photo_url = null, photo_path = null;
+    if(f){
+      if(f.size > 48 * 1024 * 1024) return showMsg("mp_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+      if(!(await filesAreClean([f], "mp_msg"))) return;
+      btn.disabled = true; btn.textContent = "جارٍ النشر…";
+      const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      photo_path = "memberposts/" + Date.now() + "." + ext;
+      const up = await sb.storage.from("media").upload(photo_path, f, {upsert: false});
+      if(up.error) throw up.error;
+      photo_url = sb.storage.from("media").getPublicUrl(photo_path).data.publicUrl;
+    }
+    await q(sb.from("member_posts").insert({member_id: me.id, body: body || null, photo_url, photo_path}));
+    await loadAll(); render();
+  }catch(e){ showMsg("mp_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
+}
+async function delMpPost(id){
+  if(!confirm("حذف المنشور؟")) return;
+  try{
+    const p = (DB.memberPosts || []).find(x => x.id === id);
+    if(p && p.photo_path){ try{ await sb.storage.from("media").remove([p.photo_path]); }catch(e){} }
+    await q(sb.from("member_posts").delete().eq("id", id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function vMemberPage(){
   const m = memberById(viewArg);
   if(!m || m.is_admin_account){ go("home"); return; }
-  const due = dueOf(m.id), paid = paidOf(m.id), remain = Math.max(due - paid, 0);
+  const me = currentMember();
+  const mine = !!(me && me.id === m.id);
+  const posts = (DB.memberPosts || []).filter(p => p.member_id === m.id);
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">ملف العضو</h2>
+  <h2 class="sec">صفحة العضو</h2>
   <div class="card" style="text-align:center">
     ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="الصورة الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
     <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(m.name)}</div>
-    <div style="margin-top:4px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
-    <div style="margin-top:7px; font-size:15.5px">حالة السداد: ${memberStatusPill(m)}</div>
+    <div style="margin-top:5px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
     ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
   </div>
-  <div class="card">
-    <div class="row"><span class="mut">إجمالي المستحق</span><b class="money">${sar(due)}</b></div>
-    <div class="row"><span class="mut">إجمالي المسدد</span><b class="money">${sar(paid)}</b></div>
-    <div class="row"><span class="mut">المتبقي</span><b class="money">${sar(remain)}</b></div>
-  </div>`;
+  ${mine && setting("page_posts", "1") !== "0" ? `<div class="card">
+    <b>✍️ انشر في صفحتك</b>
+    <textarea class="inp" id="mp_body" rows="3" placeholder="اكتب منشوراً…"></textarea>
+    <label class="f">صورة (اختياري)</label><input class="inp" id="mp_photo" type="file" accept="image/*">
+    ${msgHTML("mp_msg")}
+    <button class="btn primary block" id="mp_btn" onclick="saveMpPost()">نشر</button>
+  </div>` : ""}
+  ${posts.length ? posts.map(p => `<div class="card">
+    <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
+    ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
+    ${setting("page_react", "1") !== "0" ? mpReactBar(p) : ""}
+    ${mpCommentsBox(p)}
+    ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+  </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
 }
 function homeSearch(inp){
   const box = document.getElementById("homeSearchResults");
@@ -2719,7 +2805,7 @@ async function saveDesign(){
 let _czGroup = "vis";
 function czGrp(g){ _czGroup = g; return ""; }
 const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
-const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "new_badges", "profanity_filter", "image_filter"];
+const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "new_badges", "profanity_filter", "image_filter"];
 const CZ_NOTIF_KEYS = ["push_ann", "push_mag", "push_pers", "push_media", "push_cond"];
 function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(CZ_NOTIF_KEYS.includes(k)) return "notif"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
 async function saveVisGroup(g){
@@ -2983,6 +3069,9 @@ function vCustomize(){
     ${czPermRow("condol_comments_open", "تعليقات التعزية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("media_react", "تفاعلات الصور والفيديو (أقسام الوسائط)")}
     ${czPermRow("media_comments_open", "تعليقات الصور والفيديو", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("page_posts", "النشر في الصفحات الشخصية للأعضاء", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
+    ${czPermRow("page_react", "تفاعلات منشورات الصفحات الشخصية")}
+    ${czPermRow("page_comments_open", "تعليقات منشورات الصفحات الشخصية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("new_badges", "علامات «جديد» على الأقسام عند نشر محتوى جديد")}
     ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
     ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
