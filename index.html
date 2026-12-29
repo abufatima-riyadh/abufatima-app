@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-110";
+const APP_VERSION = "2026-12-29-111";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id]
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs, messages] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -357,9 +357,10 @@ async function loadAll(){
     q(sb.from("member_post_reactions").select("*")).catch(() => []),
     q(sb.from("member_post_comments").select("*").order("created_at")).catch(() => []),
     q(sb.from("comment_reactions").select("*")).catch(() => []),
-    q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => [])
+    q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => []),
+    q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs, messages};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -416,10 +417,10 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", messages: "الرسائل", chat: "محادثة", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
-const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
+const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "messages", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
 function orderKeys(){
   const known = [...SEC_ORDER_DEFAULT, ...(DB.custom || []).map(cs => "cs_" + cs.id)];
   const saved = setting("sec_order", "").split(",").map(x => x.trim()).filter(x => known.includes(x));
@@ -562,7 +563,7 @@ function render(){
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
     members: vMembers, memberDetail: vMemberDetail, memberPage: vMemberPage, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
-    expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings, notifs: vNotifs,
+    expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings, notifs: vNotifs, messages: vMessages, chat: vChat,
     customize: vCustomize
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
@@ -673,6 +674,7 @@ function homeFeedHTML(){
       ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "hfwho_" + p.id, true) : ""}
       ${mpCommentsBox(p)}
       ${minePost ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+      ${postShareRowHTML("mp", p.id)}
     </div>`;
   }).join("");
 }
@@ -697,6 +699,7 @@ function vHome(){
   if(!me){ _T("login", () => tile("login", "🔑", "تسجيل دخول العضو")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
   _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
   _T("notifs", () => (me || isAdminSession()) && vis("notifs_visible") ? tile("notifs", "🔔", "الإشعارات", notifUnreadCount() || "") : "");
+  _T("messages", () => (me || isAdminSession()) && vis("messages_visible") ? tile("messages", "✉️", "الرسائل", unreadMsgCount() || "") : "");
   _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
   _T("paid", () => isAdminSession() || (me && me.status === "active" && vis("paid_visible")) ? tile("paid", "✅", "المسددون") : "");
   _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
@@ -1324,6 +1327,7 @@ function vMagazineDetail(){
     <b style="font-size:20px">${esc(p.title || "بدون عنوان")}</b>
     <div class="mut" style="margin:4px 0 8px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
     <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
+    ${postShareRowHTML("mag", p.id)}
     ${(admin || mine) ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('mag','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delMagazine('${p.id}')">حذف</button></div>` : ""}
     ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
   </div>
@@ -1466,6 +1470,50 @@ function notifyInteract(ownerId, title, body){
   if(me && ownerId === me.id) return;
   recordNotif(title, body, "interact", ownerId);
 }
+let _shareOpen = "";
+function toggleShareMenu(k){ _shareOpen = _shareOpen === k ? "" : k; render(); }
+function postObj(kind, id){ return kind === "mag" ? (DB.magazine || []).find(x => x.id === id) : (DB.memberPosts || []).find(x => x.id === id); }
+function postTextOf(kind, id){ const p = postObj(kind, id); if(!p) return ""; return kind === "mag" ? ((p.title ? p.title + "\n" : "") + (p.body || "")) : (p.body || ""); }
+function postAuthorOf(kind, id){ const p = postObj(kind, id); if(!p) return ""; if(kind === "mag") return p.author_name || "إدارة اللجنة"; const a = memberById(p.member_id); return a ? a.name : ""; }
+function postPhotoOf(kind, id){ const p = postObj(kind, id); if(!p) return null; if(kind === "mag"){ const ph = magPhotos(p)[0]; return ph ? {url: ph.url, path: ph.path} : null; } return p.photo_url ? {url: p.photo_url, path: p.photo_path} : null; }
+function fallbackCopy(txt){ try{ const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }catch(e){} }
+function copyPost(kind, id, btn){
+  const txt = postTextOf(kind, id); if(!txt) return;
+  const done = () => { if(btn){ const o = btn.textContent; btn.textContent = "✓ تم النسخ"; setTimeout(() => { btn.textContent = o; }, 1500); } };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done).catch(() => { fallbackCopy(txt); done(); }); }
+  else { fallbackCopy(txt); done(); }
+}
+function shareOutside(kind, id){
+  const txt = postTextOf(kind, id); if(!txt) return;
+  if(navigator.share){ navigator.share({title: "رابطة أبناء أبو فاطمة بالرياض", text: txt}).catch(() => {}); }
+  else copyPost(kind, id, null);
+}
+async function repostPost(kind, id){
+  if(!canInteract()){ alert("المشاركة متاحة للأعضاء النشطين فقط"); return; }
+  const me = currentMember(); if(!me) return;
+  if(setting("page_posts", "1") === "0"){ alert("النشر في الصفحات مقفل من الإدارة حالياً"); return; }
+  const txt = postTextOf(kind, id); const ph = postPhotoOf(kind, id);
+  if(!txt && !ph) return;
+  const author = postAuthorOf(kind, id);
+  try{
+    await q(sb.from("member_posts").insert({member_id: me.id, body: ("🔁 مشاركة من " + author + (txt ? ":\n" + txt : "")), photo_url: ph ? ph.url : null, photo_path: ph ? ph.path : null}));
+    const src = postObj(kind, id);
+    if(src) notifyInteract(kind === "mag" ? (src.member_id || adminAccountId()) : src.member_id, "🔁 مشاركة لمنشورك", me.name + " شارك منشورك في صفحته");
+    _shareOpen = ""; await loadAll(); render(); alert("تمت المشاركة — المنشور ظهر في صفحتك وفي الرئيسية");
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function postShareRowHTML(kind, id){
+  const key = kind + "_" + id;
+  const canShare = canInteract() && setting("page_posts", "1") !== "0";
+  return `<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap">
+    ${canShare ? `<button class="btn small" onclick="toggleShareMenu('${key}')">🔁 مشاركة</button>` : ""}
+    <button class="btn small" onclick="copyPost('${kind}', '${id}', this)">📋 نسخ المنشور</button>
+  </div>
+  ${_shareOpen === key ? `<div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap">
+    <button class="btn small primary" onclick="repostPost('${kind}', '${id}')">🔁 مشاركة في صفحتي</button>
+    <button class="btn small" onclick="shareOutside('${kind}', '${id}')">📤 مشاركة خارج التطبيق</button>
+  </div>` : ""}`;
+}
 function ownerOfG(kind, id){
   if(kind === "cond"){ const c = (DB.condol || []).find(x => x.id === id); return c ? c.member_id : null; }
   return adminAccountId();
@@ -1579,7 +1627,7 @@ function vDismissed(){
       <div class="row">
         <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : `<br><button class="btn small" onclick="go('memberPage','${m.id}')">الملف</button>`}</div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
   </div>`;
 }
@@ -1597,7 +1645,7 @@ function pubMemberRow(m, withClass, i){
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-left:6px">` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span></div>
+        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-left:6px">` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span></div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
         <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'} ${memberStatusPill(m)}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
         ${withClass && isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
@@ -1745,7 +1793,7 @@ async function delMpPost(id){
   if(!confirm("حذف المنشور؟")) return;
   try{
     const p = (DB.memberPosts || []).find(x => x.id === id);
-    if(p && p.photo_path){ try{ await sb.storage.from("media").remove([p.photo_path]); }catch(e){} }
+    if(p && p.photo_path && !(DB.memberPosts || []).some(x => x.id !== id && x.photo_path === p.photo_path)){ try{ await sb.storage.from("media").remove([p.photo_path]); }catch(e){} }
     await q(sb.from("member_posts").delete().eq("id", id));
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
@@ -1771,6 +1819,7 @@ function mpWallHTML(m, mine){
     ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
     ${mpCommentsBox(p)}
     ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+    ${postShareRowHTML("mp", p.id)}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
 }
 async function setPageOpt(memberId, key, val){
@@ -1791,6 +1840,73 @@ function pageSettingsCardHTML(m, isOwner){
     <div class="row" style="margin-top:6px"><span>إظهار الصفحة للأعضاء</span><button class="btn small ${m.page_visible !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_visible', ${m.page_visible !== false ? "false" : "true"})">${m.page_visible !== false ? "ظاهرة" : "خاصة"}</button></div>
     ${!admin ? `<div class="mut" style="font-size:12.5px; margin-top:6px">الإدارة عندها الصلاحية تعدّل أي إعداد هنا وتقفل أو تفتح أي صفحة.</div>` : ""}
   </div>`;
+}
+function myIdForChat(){ const me = currentMember(); if(me) return me.id; return adminAccountId(); }
+function unreadMsgCount(){ const myId = myIdForChat(); if(!myId) return 0; return (DB.messages || []).filter(m => m.recipient_id === myId && !m.read_at).length; }
+function msgMemberListHTML(qtxt){
+  const myId = myIdForChat();
+  const q = (qtxt || "").trim();
+  let ms = (DB.members || []).filter(m => m.id !== myId && (m.is_admin_account || m.status === "active"));
+  if(q) ms = ms.filter(m => m.name.includes(q));
+  return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}${esc(m.name)}</span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
+}
+function filterMsgMembers(v){ const el = document.getElementById("msg_members"); if(el) el.innerHTML = msgMemberListHTML(v); }
+function vMessages(){
+  const me = currentMember(); const admin = isAdminSession();
+  if(!me && !admin){ go("login"); return; }
+  const myId = myIdForChat();
+  const convs = {};
+  (DB.messages || []).forEach(m => {
+    if(m.sender_id !== myId && m.recipient_id !== myId) return;
+    const pid = m.sender_id === myId ? m.recipient_id : m.sender_id;
+    if(!convs[pid]) convs[pid] = {last: m, unread: 0};
+    if(new Date(m.created_at) > new Date(convs[pid].last.created_at)) convs[pid].last = m;
+    if(m.recipient_id === myId && !m.read_at) convs[pid].unread++;
+  });
+  const list = Object.keys(convs).map(pid => ({partner: memberById(pid), last: convs[pid].last, unread: convs[pid].unread})).filter(c => c.partner).sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">✉️ ${secTitle("messages")}</h2>
+  <div class="card">
+    <b>✉️ رسالة جديدة</b>
+    <input class="inp" id="msg_search" placeholder="ابحث باسم العضو…" oninput="filterMsgMembers(this.value)">
+    <div id="msg_members" style="margin-top:8px">${msgMemberListHTML("")}</div>
+  </div>
+  ${list.length ? list.map(c => `<div class="card" style="cursor:pointer" onclick="go('chat', '${c.partner.id}')">
+    <div class="row"><b>${esc(c.partner.name)}</b>${c.unread ? `<span class="pill warn">${c.unread} جديد</span>` : ""}<span class="mut" style="font-size:12px">${fmtDateTime(c.last.created_at)}</span></div>
+    <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${c.last.sender_id === myId ? "أنت: " : ""}${esc(c.last.body)}</div>
+  </div>`).join("") : `<div class="card"><div class="empty">ما عندك محادثات لسه — ابدأ رسالة جديدة من القائمة فوق أو من صفحة أي عضو.</div></div>`}`;
+}
+function vChat(){
+  const partner = memberById(viewArg);
+  const me = currentMember(); const admin = isAdminSession();
+  if(!partner || (!me && !admin)){ go("messages"); return; }
+  const myId = myIdForChat();
+  if(partner.id === myId){ go("messages"); return; }
+  const thread = (DB.messages || []).filter(m => (m.sender_id === myId && m.recipient_id === partner.id) || (m.sender_id === partner.id && m.recipient_id === myId)).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const unread = thread.filter(m => m.recipient_id === myId && !m.read_at);
+  if(unread.length){ const nowIso = new Date().toISOString(); unread.forEach(m => m.read_at = nowIso); try{ sb.from("messages").update({read_at: nowIso}).eq("recipient_id", myId).eq("sender_id", partner.id).is("read_at", null).then(() => {}, () => {}); }catch(e){} }
+  $app.innerHTML = headHTML() + backBtn("messages") + `
+  <h2 class="sec">✉️ ${esc(partner.name)}</h2>
+  ${thread.length ? thread.map(m => m.sender_id === myId
+    ? `<div style="display:flex; margin:6px 0"><div style="background:#14532d; border:1px solid var(--line); border-radius:14px; padding:8px 12px; max-width:84%"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}${m.read_at ? " · ✓✓ مقروءة" : ""}</div></div></div>`
+    : `<div style="display:flex; justify-content:flex-end; margin:6px 0"><div class="card" style="border-radius:14px; padding:8px 12px; max-width:84%; margin:0"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}</div></div></div>`).join("")
+  : `<div class="card"><div class="empty">ابدأ المحادثة — اكتب رسالتك تحت.</div></div>`}
+  ${(canInteract() || admin) ? `<div class="card">
+    <textarea class="inp" id="chat_body" rows="2" placeholder="اكتب رسالتك…"></textarea>
+    ${msgHTML("chat_msg")}
+    <button class="btn primary block" onclick="sendMessage('${partner.id}')">إرسال ✉️</button>
+  </div>` : `<div class="card"><div class="empty">المراسلة متاحة للأعضاء النشطين فقط</div></div>`}`;
+}
+async function sendMessage(partnerId){
+  const me = currentMember(); const myId = myIdForChat(); if(!myId) return;
+  const body = (document.getElementById("chat_body").value || "").trim();
+  if(!body) return showMsg("chat_msg", "اكتب الرسالة أولاً");
+  if(badWordHit(body)) return showMsg("chat_msg", CLEAN_MSG);
+  try{
+    await q(sb.from("messages").insert({sender_id: myId, recipient_id: partnerId, body}));
+    recordNotif("✉️ رسالة جديدة", (me ? me.name : "إدارة اللجنة") + ": " + body.slice(0, 120), "message", partnerId);
+    await loadAll(); go("chat", partnerId);
+  }catch(e){ showMsg("chat_msg", "حدث خطأ: " + e.message); }
 }
 function vMemberPage(){
   const m = memberById(viewArg);
@@ -1815,6 +1931,7 @@ function vMemberPage(){
     ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="الصورة الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
     <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(m.name)}</div>
     <div style="margin-top:5px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
+    ${!mine && (me || isAdminSession()) ? `<div style="margin-top:10px"><button class="btn small primary" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>` : ""}
     ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
   </div>
   ${pageSettingsCardHTML(m, mine)}
@@ -2433,6 +2550,7 @@ function vMyRecord(){
   </div>
   ${mpWallHTML(me, true)}
   ${pageSettingsCardHTML(me, true)}
+  <div class="card"><div class="row"><b>✉️ رسائلي</b><button class="btn small primary" onclick="go('messages')">فتح الرسائل${unreadMsgCount() ? " (" + unreadMsgCount() + " جديد)" : ""}</button></div><div class="mut" style="font-size:12.5px; margin-top:4px">تواصل خاص بينك وبين أي عضو أو الإدارة.</div></div>
   ${setting("profile_edit", "1") !== "0" ? `
   <div class="card">
     <b>📝 ملفي الشخصي</b>
@@ -2547,7 +2665,7 @@ function memberRowHTML(m, i){
   return `
   <div class="row" data-srch="${esc(m.name)} ${esc(m.phone || "")}">
     <div>
-      <div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${esc(m.name)}
+      <div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span>
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
         ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? '<span class="pill ok">عائد</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
@@ -3293,6 +3411,7 @@ function vCustomize(){
     ${czPermRow("profile_edit", "تعديل الملف الشخصي في «الصفحة الشخصية» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("notifs_visible", "قسم الإشعارات")}
+    ${czPermRow("messages_visible", "قسم الرسائل")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
     ${czPermRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
