@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-71";
+const APP_VERSION = "2026-12-29-72";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -444,10 +444,12 @@ function aggregates(){
   const totalExp  = DB.expenses.filter(e => inYear(e.spent_at)).reduce((a,e) => a + (+e.amount||0), 0);
   const obRow = (DB.opening || []).find(o => String(o.year) === yr);
   const opening = obRow ? (+obRow.amount || 0) : 0;
+  const openingYear = obRow ? obRow.year : null;
   return {
     count: ms.length,
     balance: opening + totalPaid - totalExp,
     opening,
+    openingYear,
     expenses: totalExp,
     active: ms.filter(m => m.status === "active").length,
     inactive: ms.filter(m => m.status === "dismissed" && m.tag !== "final_exit").length,
@@ -622,6 +624,7 @@ function vHome(){
   ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
+    ${a.opening ? `<div class="sub" style="margin-top:4px; font-size:13px">يشمل مبلغ ${sar(a.opening)} رصيداً مرحلاً من سنة ${a.openingYear - 1}</div>` : ""}
     ${setting("balance_note", "") ? `<div class="sub" style="margin-top:6px; font-size:15px; color:var(--accent)">${esc(setting("balance_note", ""))}</div>` : ""}
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>
@@ -2493,10 +2496,10 @@ function vBalance(){
   const ed = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">💰 ${secTitle("balance", "الرصيد المرحل")}</h2>
-  <div class="card"><p class="mut" style="margin:0">كل سنة ليها سجل رصيد مرحل براهو: المبلغ الجاي من السنة القبلها. سجل السنة الحالية (${yr}) هو البيدخل في رصيد اللجنة في الرئيسية، وسجلات السنين الفاتت محفوظة كأرشيف تقدر ترجع ليهو في أي وقت.</p></div>
+  <div class="card"><p class="mut" style="margin:0">كل سنة ليها سجل رصيد مرحل براهو. السنة هنا هي <b>السنة البيدخل فيها الرصيد</b>: يعني الرصيد الجاي من 2026 بيتسجل بسنة 2027، لأنه بيبدأ مع 2027 وبيظهر تلقائياً في شريط الرصيد في الرئيسية بسطر صغير «رصيد مرحل من سنة 2026». سجل السنة الحالية هو البيدخل في رصيد اللجنة، وسجلات السنين الفاتت محفوظة كأرشيف.</p></div>
   <div class="card">
     <b>${ed ? "تعديل رصيد سنة " + ed.year : "إضافة رصيد مرحل جديد"}</b>
-    <label class="f">السنة</label><input class="inp" id="ob_year" type="number" value="${ed ? ed.year : yr}">
+    <label class="f">السنة البيدخل فيها الرصيد (السنة الجديدة)</label><input class="inp" id="ob_year" type="number" value="${ed ? ed.year : yr}">
     <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${ed ? esc(String(ed.amount)) : ""}" placeholder="مثال: 1500">
     <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" value="${ed ? esc(ed.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
     ${msgHTML("ob_msg")}
@@ -2505,7 +2508,7 @@ function vBalance(){
   </div>
   ${list.length ? list.map(o => `
   <div class="card">
-    <div class="row"><div><div class="nm">رصيد سنة ${o.year}${String(o.year) === String(yr) ? " — يُستخدم حالياً في الرصيد ✅" : ""}</div><div class="dt">${esc(o.note || "")}</div></div><b>${sar(+o.amount || 0)}</b></div>
+    <div class="row"><div><div class="nm">رصيد بداية سنة ${o.year} (مرحل من ${o.year - 1})${String(o.year) === String(yr) ? " — يُستخدم حالياً في الرصيد ✅" : ""}</div><div class="dt">${esc(o.note || "")}</div></div><b>${sar(+o.amount || 0)}</b></div>
     <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
     <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
   </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
