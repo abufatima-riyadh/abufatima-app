@@ -291,7 +291,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-123";
+const APP_VERSION = "2026-12-29-124";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -452,7 +452,7 @@ function applyDesign(){
   applyStatusColors();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", messages: "الرسائل", chat: "محادثة", archive: "المحذوفات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {sections: "الأقسام", uisettings: "إعدادات الواجهة", feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", messages: "الرسائل", chat: "محادثة", archive: "المحذوفات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
 const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "messages", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
@@ -599,18 +599,18 @@ function render(){
     members: vMembers, memberDetail: vMemberDetail, memberPage: vMemberPage, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings, notifs: vNotifs, messages: vMessages, chat: vChat, archive: vArchive,
-    customize: vCustomize
+    customize: vCustomize, sections: vSections, uisettings: vUiSettings
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
-  if(dismissedBlocked() && !["home", "myrecord", "warnings", "notifs", "login", "register"].includes(view)){
+  if(dismissedBlocked() && !["home", "myrecord", "warnings", "notifs", "sections", "login", "register"].includes(view)){
     $app.innerHTML = headHTML() + backBtn() + `
   <div class="card" style="margin-top:14px"><div class="empty">🔒 هذا القسم متاح للأعضاء النشطين فقط — حسابك مفصول حالياً.<br>تقدر تشوف سجلك الشخصي من «الصفحة الشخصية» وخطابات الإنذار الموجهة ليك من «الإنذارات». ولأي استفسار تواصل مع اللجنة.</div></div>`;
     return;
   }
   (V[view] || vHome)();
   updateTabbar();
-  if(view === "home" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
+  if(view === "myrecord" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
 }
 function logout(){ if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return; setSession(null); go("home"); }
 function renderSetupNotice(){
@@ -717,11 +717,6 @@ function homeFeedHTML(){
     </div>`;
   }).join("");
 }
-function goSections(){
-  const el = document.getElementById("homeSections");
-  if(view !== "home"){ go("home"); setTimeout(() => { const e2 = document.getElementById("homeSections"); if(e2) e2.scrollIntoView({behavior:"smooth"}); }, 90); }
-  else if(el) el.scrollIntoView({behavior:"smooth"});
-}
 function updateTabbar(){
   const bar = document.getElementById("tabbar");
   if(!bar) return;
@@ -735,21 +730,25 @@ function updateTabbar(){
   const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
   bar.innerHTML =
     item("🏠", "الرئيسية", "go('home')", view === "home", 0) +
-    item("🗂️", "الأقسام", "goSections()", !["home", "notifs", "messages", "chat", "myrecord"].includes(view), 0) +
+    item("🗂️", "الأقسام", "go('sections')", !["home", "notifs", "messages", "chat", "myrecord"].includes(view), 0) +
     item("🔔", "الإشعارات", "go('notifs')", view === "notifs", nN) +
     (!blocked ? item("✉️", "الرسائل", "go('messages')", ["messages", "chat"].includes(view), nM) : "") +
     item("👤", "صفحتي", "go('myrecord')", view === "myrecord", 0);
   bar.style.display = "flex";
   document.body.classList.add("hasbar");
 }
-function vHome(){
-  const a = aggregates();
+function toggleNums(){
+  const g = document.getElementById("numsGrid"); const c = document.getElementById("numsChev");
+  if(!g) return;
+  const open = g.style.display !== "none";
+  g.style.display = open ? "none" : "grid";
+  if(c) c.textContent = open ? "▸" : "▾";
+}
+function tileGridHTML(){
   const me = currentMember();
+  const _blockedHome = dismissedBlocked();
   const unread = unreadAnnCount();
   const pendingReq = isAdminSession() ? DB.requests.filter(r => r.status === "pending").length : 0;
-  const latest = (DB.announcements || []).find(a => !a.deleted_at);
-  const _blockedHome = dismissedBlocked();
-  const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
   let tileN = 0;
   const tile = (v, ic, label, badge) => `
     <button class="htile" onclick="go('${v}')">
@@ -783,11 +782,48 @@ function vHome(){
   const _ord = orderKeys();
   _tiles.sort((x, y) => _ord.indexOf(x.key) - _ord.indexOf(y.key));
   const tilesHTML = _tiles.filter(t => !_blockedHome || ["myrecord", "warnings", "notifs"].includes(t.key)).map(t => t.fn()).filter(Boolean).join("\n");
+  let html = `<div class="hgrid">${tilesHTML}</div>`;
+  if(isAdminSession()){
+    html += `<h2 class="sec">الإدارة</h2><div class="hgrid">
+    ${tile("members", "👥", "إدارة الأعضاء")}
+    ${tile("uisettings", "🎨", "إعدادات الواجهة")}
+    ${tile("unpaid", "⏳", "غير المسددون")}
+    ${tile("search", "🔍", "بحث")}
+    ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
+    ${tile("appusers", "📲", "مستخدمو التطبيق", auNewCount() || "")}
+    ${tile("archive", "🗑️", "المحذوفات", deletedCount() || "")}
+    ${tile("expenses", "💸", "المصاريف")}
+    ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
+    ${tile("warnings", "⚠️", "الإنذارات")}
+    ${tile("customize", "⚙️", "الضبط والتعديلات")}
+    </div>`;
+  }
+  return html;
+}
+function vSections(){
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🗂️ ${secTitle("sections", "الأقسام")}</h2>
+  ${tileGridHTML()}`;
+}
+function vHome(){
+  const a = aggregates();
+  const me = currentMember();
+  const unread = unreadAnnCount();
+  const pendingReq = isAdminSession() ? DB.requests.filter(r => r.status === "pending").length : 0;
+  const latest = (DB.announcements || []).find(a => !a.deleted_at);
+  const _blockedHome = dismissedBlocked();
+  const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
+
   $app.innerHTML = headHTML() + `
   ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:190px; object-fit:cover; display:block">${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
+  </div>` : ""}
+  ${me && !me.is_admin_account ? `<div class="card" style="text-align:center; cursor:pointer" onclick="go('myrecord')">
+    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" style="width:84px; height:84px; border-radius:50%; object-fit:cover; border:3px solid var(--gold)">` : `<div style="width:84px; height:84px; border-radius:50%; margin:0 auto; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:34px; font-weight:800; color:var(--gold)">${esc((me.name || "؟").trim().charAt(0))}</div>`}
+    <div style="font-weight:800; font-size:17px; margin-top:8px">${esc(me.name)}</div>
+    <div class="mut" style="font-size:13px">اضغط هنا للدخول إلى صفحتك الشخصية</div>
   </div>` : ""}
   ${vis("welcome_visible") ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
     <div style="font-size:18px; font-weight:800">👋 أهلاً وسهلاً بيكم</div>
@@ -817,8 +853,8 @@ function vHome(){
     <div class="mut" style="font-size:14px">${esc((latest.body || "").slice(0, 140))}${(latest.body || "").length > 140 ? "…" : ""}</div>
     <button class="btn small gold" style="margin-top:8px" onclick="go('announcements')">عرض المناسبات والأخبار</button>
   </div>` : ""}
-  ${showNums ? `<h2 class="sec">أرقام اللجنة</h2>
-  <div class="grid2">
+  ${showNums ? `<div class="card" style="cursor:pointer; display:flex; align-items:center; gap:10px" onclick="toggleNums()"><b style="flex:1; font-size:16.5px">📊 أرقام اللجنة</b><span id="numsChev">▸</span></div>
+  <div class="grid2" id="numsGrid" style="display:none">
     <div class="stat"><div class="n">${a.count}</div><div class="l">عدد الأعضاء</div></div>
     <div class="stat"><div class="n">${sar(a.balance)}</div><div class="l">رصيد اللجنة</div></div>
     <div class="stat"><div class="n">${a.active}</div><div class="l">الأعضاء النشطون</div></div>
@@ -830,8 +866,6 @@ function vHome(){
     <div class="stat"><div class="n">${a.unpaidCount}</div><div class="l">غير المسددين</div></div>
   </div>
   </div>` : ""}
-  <h2 class="sec">الأقسام</h2>
-  <div class="hgrid" id="homeSections">${tilesHTML}</div>
   ${(me || isAdminSession()) && !_blockedHome ? pinnedHomeHTML() : ""}
   ${(me || isAdminSession()) && !_blockedHome && setting("home_feed", "1") !== "0" ? homeFeedHTML() : ""}
   ${(me || isAdminSession()) && vis("search_visible") && !_blockedHome ? `<div class="card">
@@ -845,21 +879,7 @@ function vHome(){
     <button class="btn" onclick="copyAppLink()">📋 نسخ الرابط</button>
     <div id="appLinkMsg"></div>
   </div>
-  ${isAdminSession() ? `
-    <h2 class="sec">الإدارة</h2>
-    <div class="hgrid">
-    ${tile("members", "👥", "إدارة الأعضاء")}
-    ${tile("unpaid", "⏳", "غير المسددون")}
-    ${tile("search", "🔍", "بحث")}
-    ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
-    ${tile("appusers", "📲", "مستخدمو التطبيق", auNewCount() || "")}
-    ${tile("archive", "🗑️", "المحذوفات", deletedCount() || "")}
-    ${tile("expenses", "💸", "المصاريف")}
-    ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
-    ${tile("warnings", "⚠️", "الإنذارات")}
-    ${tile("customize", "⚙️", "الضبط والتعديلات")}
-    </div>
-  ` : ""}
+
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
 }
 
@@ -3588,28 +3608,19 @@ async function saveTitles(){
     await loadAll(); _czEdit.titles = false; _czSavedAt.titles = Date.now(); showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
   }catch(e){ showMsg("tt_msg", "حدث خطأ: " + e.message); }
 }
-function vCustomize(){
+function vUiSettings(){
   if(!guardAdmin()) return;
   const dst = czDesignState();
   const edT = _czEdit.texts ? "" : "disabled";
   const edD = _czEdit.design ? "" : "disabled";
-  const edV = _czEdit.vis ? "" : "disabled";
-  const edO = _czEdit.order ? "" : "disabled";
   const edTi = _czEdit.titles ? "" : "disabled";
-  const edN = _czEdit.notify ? "" : "disabled";
-  const edR = _formLock.rename ? "disabled" : "";
-  const edOb = _formLock.ob ? "disabled" : "";
-  const obYr = new Date().getFullYear();
-  const obList = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
-  const obEd = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
-  const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')" ${edD}><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
   const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')" ${edD}>${label}</button>`;
   const anb = (v, label) => `<button class="btn small ${dst.anim === v ? "gold" : ""}" data-cz="anim" data-v="${v}" onclick="czPick('anim','${v}')" ${edD}>${label}</button>`;
   const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')" ${edD}>${label}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">⚙️ الضبط والتعديلات</h2>
-  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. البطاقات المحفوظة بتظهر «✅ تم الحفظ» وخاناتها مقفولة — اضغط «✏️ تعديل» تحتها عشان تفتحها وتعدّل، وبعدين «حفظ» من جديد. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
+  <h2 class="sec">🎨 ${secTitle("uisettings", "إعدادات الواجهة")}</h2>
+  <div class="card"><p class="mut" style="margin:0">هنا تعديل شكل التطبيق ونصوصه بس: الألوان والخلفية والغلاف وأسماء الأقسام وترتيبها وعناصر الرئيسية. أي تعديل ما بيتحفظ إلا بزر «حفظ» في بطاقتو. وباقي التحكمات (الإظهار والإخفاء والتفاعلات والبيانات) في «⚙️ الضبط والتعديلات».</p></div>
   <h2 class="sec">النصوص والعناوين</h2>
   <div class="card">
     <label class="f">اسم التطبيق (بيظهر فوق)</label><input class="inp" id="cz_name" ${edT} value="${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}">
@@ -3666,6 +3677,45 @@ function vCustomize(){
     ${czPermRow("yearbar_visible", "شريط السنة")}
     ${czSaveBtnHTML("home_el", "saveVisGroup('home_el')", "حفظ")}
   </div>
+  <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في صفحة الأقسام عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
+    <div id="cz_order_list">${czOrderListHTML()}</div>
+    ${msgHTML("cz_order_msg")}
+    ${czSaveBtnHTML("order", "saveOrder()", "حفظ الترتيب")}
+  </div>
+  <h2 class="sec">أسماء الأقسام</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">غيّر اسم أي قسم والاسم الجديد بيظهر في صفحة الأقسام وفي عنوان القسم نفسه عند كل الأعضاء. لو خليت الخانة فاضية بيرجع الاسم الأصلي.</p>
+    ${Object.keys(SEC_TITLES).map(k => `<label class="f">${SEC_TITLES[k]}</label><input class="inp" id="tt_${k}" ${edTi} value="${esc(secTitle(k))}">`).join("")}
+    ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" ${edTi} value="${esc(cs.title)}">`).join("")}
+    ${msgHTML("tt_msg")}
+    ${czSaveBtnHTML("titles", "saveTitles()", "حفظ الأسماء")}
+  </div>
+`;
+}
+function vCustomize(){
+  if(!guardAdmin()) return;
+  const dst = czDesignState();
+  const edT = _czEdit.texts ? "" : "disabled";
+  const edD = _czEdit.design ? "" : "disabled";
+  const edV = _czEdit.vis ? "" : "disabled";
+  const edO = _czEdit.order ? "" : "disabled";
+  const edTi = _czEdit.titles ? "" : "disabled";
+  const edN = _czEdit.notify ? "" : "disabled";
+  const edR = _formLock.rename ? "disabled" : "";
+  const edOb = _formLock.ob ? "disabled" : "";
+  const obYr = new Date().getFullYear();
+  const obList = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
+  const obEd = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
+  const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')" ${edD}><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
+  const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')" ${edD}>${label}</button>`;
+  const anb = (v, label) => `<button class="btn small ${dst.anim === v ? "gold" : ""}" data-cz="anim" data-v="${v}" onclick="czPick('anim','${v}')" ${edD}>${label}</button>`;
+  const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')" ${edD}>${label}</button>`;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">⚙️ الضبط والتعديلات</h2>
+  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تتحكم في تشغيل التطبيق وصلاحياته وبياناته (وتصميم الواجهة ونصوصها في قسم «🎨 إعدادات الواجهة») — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. البطاقات المحفوظة بتظهر «✅ تم الحفظ» وخاناتها مقفولة — اضغط «✏️ تعديل» تحتها عشان تفتحها وتعدّل، وبعدين «حفظ» من جديد. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
   <h2 class="sec">إظهار وإخفاء الأقسام</h2>
   <div class="card">
     ${czGrp("vis")}${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
@@ -3735,21 +3785,6 @@ function vCustomize(){
     <div class="hint">فحص الصور بيشتغل بالذكاء الاصطناعي داخل جوال العضو نفسه أول مرة بيحتاج إنترنت لتحميل نموذج الفحص، والفيديو بيتفحص من لقطة من وسطو. الفحص مساعد وما بيغني عن متابعة الإدارة.</div>
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
     ${czSaveBtnHTML("inter", "saveVisGroup('inter')", "حفظ")}
-  </div>
-  <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
-  <div class="card">
-    <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في الصفحة الرئيسية عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
-    <div id="cz_order_list">${czOrderListHTML()}</div>
-    ${msgHTML("cz_order_msg")}
-    ${czSaveBtnHTML("order", "saveOrder()", "حفظ الترتيب")}
-  </div>
-  <h2 class="sec">أسماء الأقسام</h2>
-  <div class="card">
-    <p class="mut" style="margin-top:0">غيّر اسم أي قسم والاسم الجديد بيظهر في الرئيسية وفي عنوان القسم نفسه عند كل الأعضاء. لو خليت الخانة فاضية بيرجع الاسم الأصلي.</p>
-    ${Object.keys(SEC_TITLES).map(k => `<label class="f">${SEC_TITLES[k]}</label><input class="inp" id="tt_${k}" ${edTi} value="${esc(secTitle(k))}">`).join("")}
-    ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" ${edTi} value="${esc(cs.title)}">`).join("")}
-    ${msgHTML("tt_msg")}
-    ${czSaveBtnHTML("titles", "saveTitles()", "حفظ الأسماء")}
   </div>
   <h2 class="sec">تعديل اسم عضو</h2>
   <div class="card">
