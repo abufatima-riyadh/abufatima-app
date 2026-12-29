@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-116";
+const APP_VERSION = "2026-12-29-117";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -2079,7 +2079,7 @@ function vChat(){
   const unread = thread.filter(m => m.recipient_id === myId && !m.read_at);
   if(unread.length){ const nowIso = new Date().toISOString(); unread.forEach(m => m.read_at = nowIso); try{ sb.from("messages").update({read_at: nowIso}).eq("recipient_id", myId).eq("sender_id", partner.id).is("read_at", null).then(() => {}, () => {}); }catch(e){} }
   $app.innerHTML = headHTML() + backBtn("messages") + `
-  <h2 class="sec">✉️ ${esc(partner.name)}</h2>
+  <h2 class="sec">✉️ <span onclick="go('memberPage','${partner.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(partner.name)}</span></h2>
   ${thread.length ? thread.map(m => m.sender_id === myId
     ? `<div style="display:flex; margin:6px 0"><div style="background:#14532d; border:1px solid var(--line); border-radius:14px; padding:8px 12px; max-width:84%"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}${m.read_at ? " · ✓✓ مقروءة" : ""}</div></div></div>`
     : `<div style="display:flex; justify-content:flex-end; margin:6px 0"><div class="card" style="border-radius:14px; padding:8px 12px; max-width:84%; margin:0"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}</div></div></div>`).join("")
@@ -2141,7 +2141,7 @@ function homeSearch(inp){
   let out = "";
   const grp = (title, items) => { if(items.length) out += `<div class="mut" style="margin:12px 0 2px; font-weight:800">${title}</div>` + items.slice(0, 6).join(""); };
   const row = (onclick, main, sub) => `<div class="row" ${onclick ? `onclick="${onclick}" style="cursor:pointer"` : ""}><div><div class="nm">${main}</div>${sub ? `<div class="dt">${sub}</div>` : ""}</div>${onclick ? "<span>›</span>" : ""}</div>`;
-  grp("👥 الأعضاء", realMembers().filter(m => hit(m.name, m.phone)).map(m => row(isAdminSession() ? `go('memberDetail','${m.id}')` : "", esc(m.name), (m.status === "dismissed" ? "مفصول" : "نشط") + (m.phone ? " • " + esc(m.phone) : ""))));
+  grp("👥 الأعضاء", realMembers().filter(m => hit(m.name, m.phone)).map(m => row(`go('memberPage','${m.id}')`, esc(m.name), (m.status === "dismissed" ? "مفصول" : "نشط") + (m.phone ? " • " + esc(m.phone) : ""))));
   if(vis("announcements_visible")) grp("📣 المناسبات والأخبار", (DB.announcements || []).filter(a => !a.deleted_at && hit(a.title, a.body)).map(a => row(`go('announcements')`, esc(a.title || "مناسبة"), esc(fmtDate(a.created_at)))));
   if(activeOrAdmin && vis("magazine_visible")) grp("📰 مقالات المجلة", (DB.magazine || []).filter(p => (isAdminSession() || !p.deleted_at) && hit(p.title, p.body, p.author_name)).map(p => row(`go('magazinePost','${p.id}')`, esc(p.title || "مقال"), esc(p.author_name || ""))));
   if(activeOrAdmin && vis("personalities_visible")) grp("🌟 رموز وشخصيات", (DB.pers || []).filter(p => hit(p.name, p.article)).map(p => row(`go('personality','${p.id}')`, esc(p.name), "")));
