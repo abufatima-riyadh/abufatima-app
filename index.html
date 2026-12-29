@@ -298,7 +298,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-137";
+const APP_VERSION = "2026-12-29-138";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -460,10 +460,10 @@ function applyDesign(){
   applyStatusColors();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {sections: "الأقسام", uisettings: "إعدادات الواجهة", feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", messages: "الرسائل", chat: "محادثة", archive: "المحذوفات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {sections: "الأقسام", uisettings: "إعدادات الواجهة", feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", numbers: "أرقام اللجنة", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", messages: "الرسائل", chat: "محادثة", archive: "المحذوفات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
-const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "messages", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
+const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "messages", "login", "register", "announcements", "allmembers", "paid", "numbers", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
 function orderKeys(){
   const known = [...SEC_ORDER_DEFAULT, ...(DB.custom || []).map(cs => "cs_" + cs.id)];
   const saved = setting("sec_order", "").split(",").map(x => x.trim()).filter(x => known.includes(x));
@@ -602,7 +602,7 @@ function render(){
   if(!sb){ renderSetupNotice(); return; }
   if(!DB){ $app.innerHTML = headHTML() + `<div class="empty">جارٍ التحميل…</div>`; return; }
   const V = {
-    home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
+    home: vHome, numbers: vNumbers, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
     members: vMembers, memberDetail: vMemberDetail, memberPage: vMemberPage, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
@@ -793,6 +793,7 @@ function tileGridHTML(){
   _T("messages", () => (me || isAdminSession()) && vis("messages_visible") ? tile("messages", "✉️", "الرسائل", unreadMsgCount() || "") : "");
   _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
   _T("paid", () => isAdminSession() || (me && me.status === "active" && vis("paid_visible")) ? tile("paid", "✅", "المسددون") : "");
+  _T("numbers", () => isAdminSession() || vis("numbers_visible") ? tile("numbers", "📊", secTitle("numbers")) : "");
   _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
   _T("unemployed", () => isAdminSession() || vis2("unemployed_visible", "tags_visible") ? tile("unemployed", "📋", "لا يعمل") : "");
   _T("finalexit", () => isAdminSession() || vis2("finalexit_visible", "tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : "");
@@ -826,6 +827,23 @@ function tileGridHTML(){
     </div>`;
   }
   return html;
+}
+function vNumbers(){
+  if(!isAdminSession() && !vis("numbers_visible")){ hiddenSectionHTML("أرقام اللجنة"); return; }
+  const a = aggregates();
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📊 ${secTitle("numbers")}</h2>
+  <div class="grid2">
+    <div class="stat"><div class="n">${a.count}</div><div class="l">عدد الأعضاء</div></div>
+    <div class="stat"><div class="n">${sar(a.balance)}</div><div class="l">رصيد اللجنة</div></div>
+    <div class="stat"><div class="n">${a.active}</div><div class="l">الأعضاء النشطون</div></div>
+    <div class="stat"><div class="n">${a.inactive}</div><div class="l">غير النشطين</div></div>
+    <div class="stat"><div class="n">${a.dismissed}</div><div class="l">المفصولون</div></div>
+    <div class="stat"><div class="n">${a.unemployed}</div><div class="l">لا يعمل</div></div>
+    <div class="stat"><div class="n">${a.finalExit}</div><div class="l">خروج نهائي</div></div>
+    <div class="stat"><div class="n">${a.paidCount}</div><div class="l">المسددون</div></div>
+    <div class="stat"><div class="n">${a.unpaidCount}</div><div class="l">غير المسددين</div></div>
+  </div>`;
 }
 function vSections(){
   $app.innerHTML = headHTML() + backBtn() + `
@@ -3804,7 +3822,7 @@ function vCustomize(){
   <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تتحكم في تشغيل التطبيق وصلاحياته وبياناته (وتصميم الواجهة ونصوصها في قسم «🎨 إعدادات الواجهة») — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. البطاقات المحفوظة بتظهر «✅ تم الحفظ» وخاناتها مقفولة — اضغط «✏️ تعديل» تحتها عشان تفتحها وتعدّل، وبعدين «حفظ» من جديد. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
   <h2 class="sec">إظهار وإخفاء الأقسام</h2>
   <div class="card">
-    ${czGrp("vis")}
+    ${czGrp("vis")}${czPermRow("numbers_visible", "قسم «أرقام اللجنة» في قائمة الأقسام")}
     ${czPermRow("announcements_visible", "المناسبات والأخبار")}
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
     ${czPermRow("paid_visible", "قسم المسددون (للنشطين والإدارة)")}
