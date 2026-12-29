@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-111";
+const APP_VERSION = "2026-12-29-112";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -663,6 +663,7 @@ function homeFeedHTML(){
   return `<h2 class="sec" style="margin-top:20px">📣 ${secTitle("feed")}</h2>` + bar + posts.map(p => {
     const a = memberById(p.member_id);
     if(!a || a.page_locked || a.page_visible === false) return "";
+    if(p.deleted_at) return isAdminSession() ? mpDeletedHTML(p) : "";
     const minePost = isAdminSession() || (me && me.id === p.member_id);
     return `<div class="card">
       <div style="display:flex; align-items:center; gap:10px; cursor:pointer" onclick="go('memberPage', '${a.id}')">
@@ -1290,10 +1291,10 @@ function vMagazine(){
     ${msgHTML("mg_msg")}
     ${formSaveBtnHTML("mag_new", "saveMagazine(null)", "نشر في المجلة", "mg_btn")}
   </div>` : `<div class="card" style="cursor:pointer" onclick="toggleMagForm()"><div class="row"><div><div class="nm">➕ إضافة مقال أو موهبة جديدة</div><div class="dt">اضغط هنا لو عايز تنشر — والمنشورات تحت طوالي</div></div><span class="chev">‹</span></div></div>`) : (post.msg ? `<div class="card"><div class="empty">${post.msg}</div></div>` : "")}
-  ${list.length ? list.map((p, i) => { const ph = magPhotos(p); return `
+  ${list.length ? list.map((p, i) => { if(p.deleted_at && !isAdminSession()) return ""; const ph = magPhotos(p); return `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
     ${ph.length ? `<img src="${esc(ph[0].url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
-    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}${p.deleted_at ? " · 🗑️ محذوف" : ""}</span></span>
     <span class="chev">‹</span>
   </button>`; }).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
 }
@@ -1303,6 +1304,7 @@ function vMagazineDetail(){
   if(!p){ go("magazine"); return; }
   const admin = isAdminSession();
   const me = currentMember();
+  if(p.deleted_at && !admin){ $app.innerHTML = headHTML() + backBtn("magazine") + `<div class="card"><div class="empty">هذا المقال محذوف وغير متاح.</div></div>`; return; }
   const mine = !!(me && p.member_id && p.member_id === me.id);
   const banned = p.member_id ? magBannedList().includes(p.member_id) : false;
   const photos = magPhotos(p);
@@ -1328,6 +1330,7 @@ function vMagazineDetail(){
     <div class="mut" style="margin:4px 0 8px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
     <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
     ${postShareRowHTML("mag", p.id)}
+    ${p.deleted_at && admin ? `<div style="margin-top:10px; border:1px dashed #b91c1c; border-radius:10px; padding:8px"><b>🗑️ مقال محذوف</b> <span class="mut">${fmtDateTime(p.deleted_at)}${p.deleted_by ? " · حذف: " + esc(p.deleted_by) : ""}</span><div style="display:flex; gap:6px; margin-top:6px"><button class="btn small" onclick="restoreMagPost('${p.id}')">↩️ استرجاع</button><button class="btn small danger" onclick="purgeMagPost('${p.id}')">حذف نهائي</button></div></div>` : ""}
     ${(admin || mine) ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('mag','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delMagazine('${p.id}')">حذف</button></div>` : ""}
     ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
   </div>
@@ -1410,11 +1413,21 @@ async function saveMagazine(id){
   }
 }
 async function delMagazine(id){
-  if(!confirm("حذف هذا المقال نهائياً؟")) return;
+  if(!confirm("حذف هذا المقال؟ (حيتحفظ عند الإدارة بعلامة محذوف)")) return;
+  const me = currentMember();
+  await q(sb.from("magazine_posts").update({deleted_at: new Date().toISOString(), deleted_by: isAdminSession() && (!me || me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : "")}).eq("id", id));
+  editing = {};
+  await loadAll(); go("magazine");
+}
+async function restoreMagPost(id){
+  try{ await q(sb.from("magazine_posts").update({deleted_at: null, deleted_by: null}).eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function purgeMagPost(id){
+  if(!confirm("حذف نهائي؟ ما حيتشاف تاني حتى عند الإدارة.")) return;
   const p = (DB.magazine || []).find(x => x.id === id);
   await q(sb.from("magazine_posts").delete().eq("id", id));
   if(p){ const paths = magPhotos(p).map(x => x.path).filter(Boolean); if(paths.length) await sb.storage.from("media").remove(paths); }
-  editing = {};
   await loadAll(); go("magazine");
 }
 
@@ -1492,6 +1505,7 @@ async function repostPost(kind, id){
   if(!canInteract()){ alert("المشاركة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember(); if(!me) return;
   if(setting("page_posts", "1") === "0"){ alert("النشر في الصفحات مقفل من الإدارة حالياً"); return; }
+  const _src0 = postObj(kind, id); if(_src0 && _src0.deleted_at){ alert("المنشور محذوف"); return; }
   const txt = postTextOf(kind, id); const ph = postPhotoOf(kind, id);
   if(!txt && !ph) return;
   const author = postAuthorOf(kind, id);
@@ -1503,6 +1517,7 @@ async function repostPost(kind, id){
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function postShareRowHTML(kind, id){
+  const _po = postObj(kind, id); if(_po && _po.deleted_at) return "";
   const key = kind + "_" + id;
   const canShare = canInteract() && setting("page_posts", "1") !== "0";
   return `<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap">
@@ -1789,8 +1804,31 @@ async function saveMpPost(){
     await loadAll(); _mpFormOpen = false; render();
   }catch(e){ showMsg("mp_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
 }
+function mpDeletedHTML(p){
+  return `<div class="card" style="opacity:.8; border:1px dashed #b91c1c">
+    <div class="row"><b>🗑️ منشور محذوف</b><span class="mut" style="font-size:12px">${fmtDateTime(p.deleted_at)}${p.deleted_by ? " · حذف: " + esc(p.deleted_by) : ""}</span></div>
+    ${p.body ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc(p.body)}</div>` : ""}
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%; border-radius:12px; margin-top:8px" alt="">` : ""}
+    <div style="display:flex; gap:6px; margin-top:8px">
+      <button class="btn small" onclick="restoreMpPost('${p.id}')">↩️ استرجاع</button>
+      <button class="btn small danger" onclick="purgeMpPost('${p.id}')">حذف نهائي</button>
+    </div>
+  </div>`;
+}
 async function delMpPost(id){
-  if(!confirm("حذف المنشور؟")) return;
+  if(!confirm("حذف المنشور؟ (حيتحفظ عند الإدارة بعلامة محذوف)")) return;
+  try{
+    const me = currentMember();
+    await q(sb.from("member_posts").update({deleted_at: new Date().toISOString(), deleted_by: isAdminSession() && (!me || me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : "")}).eq("id", id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function restoreMpPost(id){
+  try{ await q(sb.from("member_posts").update({deleted_at: null, deleted_by: null}).eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function purgeMpPost(id){
+  if(!confirm("حذف نهائي؟ ما حيتشاف تاني حتى عند الإدارة.")) return;
   try{
     const p = (DB.memberPosts || []).find(x => x.id === id);
     if(p && p.photo_path && !(DB.memberPosts || []).some(x => x.id !== id && x.photo_path === p.photo_path)){ try{ await sb.storage.from("media").remove([p.photo_path]); }catch(e){} }
@@ -1812,7 +1850,7 @@ function mpWallHTML(m, mine){
     <button class="btn primary block" id="mp_btn" onclick="saveMpPost()">نشر</button>
     <button class="btn block" onclick="toggleMpForm()">إغلاق</button>
   </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="toggleMpForm()">➕ أضف منشوراً في صفحتك</button>`) : ""}
-  ${posts.length ? posts.map(p => `<div class="card">
+  ${posts.length ? posts.map(p => p.deleted_at ? (isAdminSession() ? mpDeletedHTML(p) : "") : `<div class="card">
     <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
     ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
@@ -1950,7 +1988,7 @@ function homeSearch(inp){
   const row = (onclick, main, sub) => `<div class="row" ${onclick ? `onclick="${onclick}" style="cursor:pointer"` : ""}><div><div class="nm">${main}</div>${sub ? `<div class="dt">${sub}</div>` : ""}</div>${onclick ? "<span>›</span>" : ""}</div>`;
   grp("👥 الأعضاء", realMembers().filter(m => hit(m.name, m.phone)).map(m => row(isAdminSession() ? `go('memberDetail','${m.id}')` : "", esc(m.name), (m.status === "dismissed" ? "مفصول" : "نشط") + (m.phone ? " • " + esc(m.phone) : ""))));
   if(vis("announcements_visible")) grp("📣 المناسبات والأخبار", (DB.announcements || []).filter(a => hit(a.title, a.body)).map(a => row(`go('announcements')`, esc(a.title || "مناسبة"), esc(fmtDate(a.created_at)))));
-  if(activeOrAdmin && vis("magazine_visible")) grp("📰 مقالات المجلة", (DB.magazine || []).filter(p => hit(p.title, p.body, p.author_name)).map(p => row(`go('magazinePost','${p.id}')`, esc(p.title || "مقال"), esc(p.author_name || ""))));
+  if(activeOrAdmin && vis("magazine_visible")) grp("📰 مقالات المجلة", (DB.magazine || []).filter(p => (isAdminSession() || !p.deleted_at) && hit(p.title, p.body, p.author_name)).map(p => row(`go('magazinePost','${p.id}')`, esc(p.title || "مقال"), esc(p.author_name || ""))));
   if(activeOrAdmin && vis("personalities_visible")) grp("🌟 رموز وشخصيات", (DB.pers || []).filter(p => hit(p.name, p.article)).map(p => row(`go('personality','${p.id}')`, esc(p.name), "")));
   if(vis("condolences_visible")) grp("🕊️ التعزية", (DB.condol || []).filter(c => hit(c.deceased_name, c.body, c.author_name)).map(c => row(`go('condolences')`, "تعزية — " + esc(c.deceased_name || ""), esc(c.author_name || ""))));
   grp("⚠️ الإنذارات", (DB.warnings || []).filter(w => (isAdminSession() || (me && w.member_id === me.id)) && hit(w.title, w.body)).map(w => row(`go('warnings')`, esc(w.title || "إنذار"), esc(fmtDate(w.created_at)))));
