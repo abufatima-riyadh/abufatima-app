@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-83";
+const APP_VERSION = "2026-12-29-84";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -322,7 +322,7 @@ let DB = null;          // لقطة البيانات: members/dues/payments/expe
 let view = "home";
 let viewArg = null;
 let editing = {};       // وضع التعديل للإدارة: {expense|contrib|ann|due|pay: id}
-function startEdit(kind, id){ editing = {[kind]: id}; render(); }
+function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id] = false; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
@@ -822,16 +822,17 @@ function persGuard(){
 function vPersonalities(){
   if(!persGuard()) return;
   const admin = isAdminSession();
+  const lkP = _formLock.pers_new ? "disabled" : "";
   const list = (DB.pers || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   ${admin ? `<div class="card">
     <b>إضافة شخصية مهمة</b>
-    <label class="f">اسم الشخصية</label><input class="inp" id="ps_name">
-    <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="8"></textarea>
-    <label class="f">صورتها</label><input class="inp" id="ps_photo" type="file" accept="image/*">
+    <label class="f">اسم الشخصية</label><input class="inp" id="ps_name" ${lkP}>
+    <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="8" ${lkP}></textarea>
+    <label class="f">صورتها</label><input class="inp" id="ps_photo" type="file" accept="image/*" ${lkP}>
     ${msgHTML("ps_msg")}
-    <button class="btn primary block" id="ps_btn" onclick="savePersonality(null)">نشر الشخصية</button>
+    ${formSaveBtnHTML("pers_new", "savePersonality(null)", "نشر الشخصية", "ps_btn")}
   </div>` : ""}
   ${list.length ? list.map((p, i) => `
   <button class="tile" style="width:100%" onclick="go('personality','${p.id}')">
@@ -850,14 +851,15 @@ function vPersonalityDetail(){
   const pMine = new Set((DB.persReacts || []).filter(r => r.personality_id === p.id && me && r.member_id === me.id).map(r => r.emoji));
   const pComments = (DB.persComments || []).filter(c => c.personality_id === p.id);
   const canPComment = admin || (me && me.status === "active" && !me.is_admin_account && setting("pers_comments_open", "1") !== "0");
+  const lkP = _formLock["pers_" + p.id] ? "disabled" : "";
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   ${editing.pers === p.id ? `<div class="card">
-    <label class="f">اسم الشخصية</label><input class="inp" id="ps_name" value="${esc(p.name)}">
-    <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="10">${esc(p.article || "")}</textarea>
-    <label class="f">صورة جديدة (اختياري — اتركها فارغة للإبقاء على الحالية)</label><input class="inp" id="ps_photo" type="file" accept="image/*">
+    <label class="f">اسم الشخصية</label><input class="inp" id="ps_name" ${lkP} value="${esc(p.name)}">
+    <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="10" ${lkP}>${esc(p.article || "")}</textarea>
+    <label class="f">صورة جديدة (اختياري — اتركها فارغة للإبقاء على الحالية)</label><input class="inp" id="ps_photo" type="file" accept="image/*" ${lkP}>
     ${msgHTML("ps_msg")}
-    <button class="btn primary block" id="ps_btn" onclick="savePersonality('${p.id}')">حفظ التعديل</button>
+    ${formSaveBtnHTML("pers_" + p.id, "savePersonality('" + p.id + "')", "حفظ التعديل", "ps_btn")}
     <button class="btn block" onclick="cancelEdit()">إلغاء</button>
   </div>` : `<div class="card">
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%; border-radius:12px; margin-bottom:12px" alt="">` : ""}
@@ -906,6 +908,7 @@ async function savePersonality(id){
     }else{
       await q(sb.from("personalities").insert({name, article, photo_url, photo_path}));
     }
+    _formLock[id ? "pers_" + id : "pers_new"] = true;
     await loadAll(); render();
   }catch(e){
     showMsg("ps_msg", "حدث خطأ: " + e.message);
@@ -1090,7 +1093,7 @@ async function filesAreClean(files, msgId){
   }
   return true;
 }
-async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); alert("اتحفظت الكلمات الإضافية ✅"); }
+async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); _czEdit.vis = false; render(); }
 const INTERACT = {
   ann:  {ct: "announcement_comments", fk: "announcement_id", ck: "annComments"},
   cond: {rt: "condolence_reactions", ct: "condolence_comments", fk: "condolence_id", rk: "condReacts", ck: "condComments"},
@@ -1182,6 +1185,7 @@ function vMagazine(){
   if(!magGuard()) return;
   const admin = isAdminSession();
   const post = canPostMagazine();
+  const lkM = _formLock.mag_new ? "disabled" : "";
   const list = (DB.magazine || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 ${secTitle("magazine")}</h2>
@@ -1190,11 +1194,11 @@ function vMagazine(){
   <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
   ${post.ok ? `<div class="card">
     <b>أضف مقالاً أو موهبة جديدة</b>
-    <label class="f">العنوان</label><input class="inp" id="mg_title">
-    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="7"></textarea>
-    <label class="f">الصور (اختياري — تقدر تختار أكتر من صورة)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
+    <label class="f">العنوان</label><input class="inp" id="mg_title" ${lkM}>
+    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="7" ${lkM}></textarea>
+    <label class="f">الصور (اختياري — تقدر تختار أكتر من صورة)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple ${lkM}>
     ${msgHTML("mg_msg")}
-    <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر في المجلة</button>
+    ${formSaveBtnHTML("mag_new", "saveMagazine(null)", "نشر في المجلة", "mg_btn")}
   </div>` : (post.msg ? `<div class="card"><div class="empty">${post.msg}</div></div>` : "")}
   ${list.length ? list.map((p, i) => { const ph = magPhotos(p); return `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
@@ -1213,18 +1217,19 @@ function vMagazineDetail(){
   const banned = p.member_id ? magBannedList().includes(p.member_id) : false;
   const photos = magPhotos(p);
   const counts = reactCounts(p.id);
+  const lkM = _formLock["mag_" + p.id] ? "disabled" : "";
   const myReacts = new Set((DB.magReacts || []).filter(r => r.post_id === p.id && me && r.member_id === me.id).map(r => r.emoji));
   const comments = (DB.magComments || []).filter(c => c.post_id === p.id);
   const canComment = admin || (me && me.status === "active" && !me.is_admin_account && vis("magazine_open") && setting("magazine_comments_open", "1") !== "0" && !magBannedList().includes(me.id));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   ${editing.mag === p.id ? `<div class="card">
-    <label class="f">العنوان</label><input class="inp" id="mg_title" value="${esc(p.title || "")}">
-    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="10">${esc(p.body || "")}</textarea>
+    <label class="f">العنوان</label><input class="inp" id="mg_title" ${lkM} value="${esc(p.title || "")}">
+    <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="10" ${lkM}>${esc(p.body || "")}</textarea>
     ${photos.length ? `<label class="f">الصور الحالية (${photos.length}) — احذف أي صورة من هنا</label><div style="display:flex; gap:8px; flex-wrap:wrap">${photos.map((ph, ix) => `<span style="position:relative; display:inline-block"><img src="${esc(ph.url)}" style="width:74px; height:74px; object-fit:cover; border-radius:10px" alt=""><button class="btn small danger" style="position:absolute; top:4px; inset-inline-start:4px; padding:2px 8px" onclick="delMagPhoto('${p.id}', ${ix})">✕</button></span>`).join("")}</div>` : ""}
-    <label class="f">إضافة صور (تقدر تختار أكتر من صورة — بتتضاف للصور الحالية)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
+    <label class="f">إضافة صور (تقدر تختار أكتر من صورة — بتتضاف للصور الحالية)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple ${lkM}>
     ${msgHTML("mg_msg")}
-    <button class="btn primary block" id="mg_btn" onclick="saveMagazine('${p.id}')">حفظ التعديل</button>
+    ${formSaveBtnHTML("mag_" + p.id, "saveMagazine('" + p.id + "')", "حفظ التعديل", "mg_btn")}
     <button class="btn block" onclick="cancelEdit()">إلغاء</button>
   </div>` : `<div class="card">
     ${photos.length ? `<img src="${esc(photos[0].url)}" style="width:100%; border-radius:12px; margin-bottom:${photos.length > 1 ? "8" : "12"}px" alt="">` : ""}
@@ -1303,6 +1308,7 @@ async function saveMagazine(id){
       }));
       await notifyMembersNewPost(title, authorName, me ? me.phone : null);
     }
+    _formLock[id ? "mag_" + id : "mag_new"] = true;
     await loadAll(); render();
   }catch(e){
     showMsg("mg_msg", "حدث خطأ: " + e.message);
@@ -1517,6 +1523,7 @@ function vContributions(){
   const a = aggregates();
   const admin = isAdminSession();
   const ed = (admin && editing.contrib) ? DB.contributions.find(c => c.id === editing.contrib) : null;
+  const lkC = _formLock[ed ? "contrib_" + ed.id : "contrib_new"] ? "disabled" : "";
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("contributions")}</h2>
   <div class="card balance-card" style="background:linear-gradient(135deg,#6b5410,#a8832a)">
@@ -1526,14 +1533,14 @@ function vContributions(){
   ${admin ? `
   <div class="card">
     <b>${ed ? "تعديل المساهمة / التبرع" : "إضافة مساهمة / تبرع"}</b>
-    <label class="f">اسم المساهم / المتبرع</label><input class="inp" id="c_name" value="${ed ? esc(ed.contributor_name) : ""}">
+    <label class="f">اسم المساهم / المتبرع</label><input class="inp" id="c_name" ${lkC} value="${ed ? esc(ed.contributor_name) : ""}">
     <label class="f">النوع</label>
-    <select class="inp" id="c_type"><option value="contribution" ${ed && ed.type === "contribution" ? "selected" : ""}>مساهمة</option><option value="donation" ${ed && ed.type === "donation" ? "selected" : ""}>تبرع</option></select>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="c_amount" type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
-    <label class="f">التاريخ</label><input class="inp" id="c_date" type="date" value="${ed ? ed.given_at : todayISO()}">
-    <label class="f">ملاحظة</label><input class="inp" id="c_note" value="${ed ? esc(ed.note || "") : ""}">
+    <select class="inp" id="c_type" ${lkC}><option value="contribution" ${ed && ed.type === "contribution" ? "selected" : ""}>مساهمة</option><option value="donation" ${ed && ed.type === "donation" ? "selected" : ""}>تبرع</option></select>
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="c_amount" ${lkC} type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
+    <label class="f">التاريخ</label><input class="inp" id="c_date" ${lkC} type="date" value="${ed ? ed.given_at : todayISO()}">
+    <label class="f">ملاحظة</label><input class="inp" id="c_note" ${lkC} value="${ed ? esc(ed.note || "") : ""}">
     ${msgHTML("c_msg")}
-    <button class="btn primary block" onclick="addContribution()">${ed ? "حفظ التعديل" : "حفظ"}</button>
+    ${formSaveBtnHTML(ed ? "contrib_" + ed.id : "contrib_new", "addContribution()", ed ? "حفظ التعديل" : "حفظ")}
     ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
   <div class="card">
@@ -1558,8 +1565,10 @@ async function addContribution(){
       given_at: document.getElementById("c_date").value || todayISO(),
       note: document.getElementById("c_note").value.trim() || null
     };
+    const _lkC = editing.contrib ? "contrib_" + editing.contrib : "contrib_new";
     if(editing.contrib){ await q(sb.from("contributions").update(rec).eq("id", editing.contrib)); editing = {}; }
     else await q(sb.from("contributions").insert(rec));
+    _formLock[_lkC] = true;
     await loadAll(); render();
   }catch(e){ showMsg("c_msg", "حدث خطأ: " + e.message); }
 }
@@ -1576,16 +1585,17 @@ function vAnnouncements(){
   const meA = currentMember();
   markAnnRead();
   const ed = (admin && editing.ann) ? DB.announcements.find(a => a.id === editing.ann) : null;
+  const lkA = _formLock[ed ? "ann_" + ed.id : "ann_new"] ? "disabled" : "";
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("announcements")}</h2>
   <p class="mut">تصل المناسبات والأخبار للأعضاء كإشعارات داخل التطبيق: يظهر أحدث إعلان في الرئيسية، وتحمل البلاطة عدّاداً بالإعلانات الجديدة حتى فتح هذا القسم.</p>
   ${admin ? `
   <div class="card">
     <b>${ed ? "تعديل الإعلان" : "نشر مناسبة / خبر جديد"}</b>
-    <label class="f">العنوان</label><input class="inp" id="a_title" value="${ed ? esc(ed.title) : ""}">
-    <label class="f">التفاصيل</label><textarea class="inp" id="a_body">${ed ? esc(ed.body || "") : ""}</textarea>
+    <label class="f">العنوان</label><input class="inp" id="a_title" ${lkA} value="${ed ? esc(ed.title) : ""}">
+    <label class="f">التفاصيل</label><textarea class="inp" id="a_body" ${lkA}>${ed ? esc(ed.body || "") : ""}</textarea>
     ${msgHTML("a_msg")}
-    <button class="btn primary block" onclick="addAnnouncement()">${ed ? "حفظ التعديل" : "نشر"}</button>
+    ${formSaveBtnHTML(ed ? "ann_" + ed.id : "ann_new", "addAnnouncement()", ed ? "حفظ التعديل" : "نشر")}
     ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
   ${DB.announcements.length ? DB.announcements.map((a, i) => `
@@ -1604,9 +1614,11 @@ async function addAnnouncement(){
     const title = document.getElementById("a_title").value.trim();
     if(!title) return showMsg("a_msg", "أدخل عنوان الإعلان");
     if(badWordHit(title + " " + (document.getElementById("a_body").value || ""))) return showMsg("a_msg", CLEAN_MSG);
+    const _lkA = editing.ann ? "ann_" + editing.ann : "ann_new";
     const rec = {title, body: document.getElementById("a_body").value.trim() || null};
     if(editing.ann){ await q(sb.from("announcements").update(rec).eq("id", editing.ann)); editing = {}; }
     else { await q(sb.from("announcements").insert(rec)); localStorage.removeItem(LS.readAnn); }
+    _formLock[_lkA] = true;
     await loadAll(); render();
   }catch(e){ showMsg("a_msg", "حدث خطأ: " + e.message); }
 }
@@ -1800,6 +1812,7 @@ async function saveAdminNotifyPhone(){
   if(v && !/^0?5\d{8}$/.test(v)) return showMsg("anp_msg", "أدخل رقم جوال صحيح يبدأ بـ 05 — أو اتركه فارغاً لإيقاف إشعارات الإدارة");
   try{
     await q(sb.from("settings").upsert({key: "admin_notify_phone", value: v}));
+    _czEdit.notify = false;
     await loadAll(); render();
     showMsg("anp_msg", v ? "تمام ✅ اتحفظ الرقم — فعّل الإشعارات من الزر تحت على نفس الجهاز" : "تم إيقاف إشعارات الإدارة", true);
   }catch(e){ showMsg("anp_msg", "حدث خطأ: " + e.message); }
@@ -2135,6 +2148,9 @@ function vMemberDetail(){
   const myPays = DB.payments.filter(p => p.member_id === m.id);
   const edDue = editing.due ? myDues.find(d => d.id === editing.due) : null;
   const edPay = editing.pay ? myPays.find(p => p.id === editing.pay) : null;
+  const lkM = _formLock["member_" + m.id] ? "disabled" : "";
+  const lkD = _formLock[edDue ? "due_" + edDue.id : "due_" + m.id] ? "disabled" : "";
+  const lkPay = _formLock[edPay ? "pay_" + edPay.id : "pay_" + m.id] ? "disabled" : "";
   $app.innerHTML = headHTML() + backBtn("members") + `
   <h2 class="sec">${esc(m.name)} ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : `<span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط (مفصول)" : "نشط"}</span>`}</h2>
   <div class="card">
@@ -2147,11 +2163,11 @@ function vMemberDetail(){
   </div>
   <div class="card">
     <b>تعديل بيانات العضو</b>
-    <label class="f">الاسم</label><input class="inp" id="e_name" value="${esc(m.name)}">
-    <label class="f">رقم الجوال</label><input class="inp" id="e_phone" value="${esc(m.phone || "")}" inputmode="tel">
+    <label class="f">الاسم</label><input class="inp" id="e_name" ${lkM} value="${esc(m.name)}">
+    <label class="f">رقم الجوال</label><input class="inp" id="e_phone" ${lkM} value="${esc(m.phone || "")}" inputmode="tel">
     ${m.is_admin_account ? "" : `
     <label class="f">التصنيف</label>
-    <select class="inp" id="e_tag">
+    <select class="inp" id="e_tag" ${lkM}>
       <option value="" ${!m.tag ? "selected" : ""}>يعمل</option>
       <option value="unemployed" ${m.tag === "unemployed" ? "selected" : ""}>لا يعمل</option>
       <option value="final_exit" ${m.tag === "final_exit" ? "selected" : ""}>خروج نهائي</option>
@@ -2159,7 +2175,7 @@ function vMemberDetail(){
     </select>
     <div class="hint">«خروج نهائي» بيخلي العضو غير نشط وبيشيلو من المفصولين، و«عائد» بيرجعو نشط وبيشيلو من الخروج النهائي</div>`}
     ${msgHTML("e_msg")}
-    <button class="btn primary block" onclick="saveMember('${m.id}')">حفظ التعديل</button>
+    ${formSaveBtnHTML("member_" + m.id, "saveMember('" + m.id + "')", "حفظ التعديل")}
     ${m.is_admin_account ? "" : `
     <div style="display:flex; gap:8px; margin-top:10px">
       <button class="btn" style="flex:1" onclick="toggleStatus('${m.id}')">${m.status === "dismissed" ? "إعادة تفعيل (نشط)" : "تعليم كمفصول (غير نشط)"}</button>
@@ -2170,21 +2186,21 @@ function vMemberDetail(){
   ${m.is_admin_account ? "" : `
   <div class="card">
     <b>${edDue ? "تعديل اشتراك / مستحق" : "إضافة اشتراك / مستحق"}</b>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="d_amount" type="number" min="0" step="0.01" value="${edDue ? edDue.amount : ""}">
-    <label class="f">السنة</label><input class="inp" id="d_year" type="number" value="${edDue ? edDue.year : 2027}">
-    <label class="f">بيان</label><input class="inp" id="d_note" placeholder="اشتراك" value="${edDue ? esc(edDue.note || "") : ""}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="d_amount" ${lkD} type="number" min="0" step="0.01" value="${edDue ? edDue.amount : ""}">
+    <label class="f">السنة</label><input class="inp" id="d_year" ${lkD} type="number" value="${edDue ? edDue.year : 2027}">
+    <label class="f">بيان</label><input class="inp" id="d_note" ${lkD} placeholder="اشتراك" value="${edDue ? esc(edDue.note || "") : ""}">
     ${msgHTML("d_msg")}
-    <button class="btn block" onclick="addDue('${m.id}')">${edDue ? "حفظ التعديل" : "إضافة المستحق"}</button>
+    ${formSaveBtnHTML(edDue ? "due_" + edDue.id : "due_" + m.id, "addDue('" + m.id + "')", edDue ? "حفظ التعديل" : "إضافة المستحق", null, "btn block")}
     ${edDue ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
     ${myDues.map(d => `<div class="row"><span>اشتراك ${d.year}${d.note ? " — " + esc(d.note) : ""}</span><span><b class="money">${sar(d.amount)}</b> <button class="btn small" onclick="startEdit('due','${d.id}')">تعديل</button> <button class="btn small danger" onclick="delDue('${d.id}')">حذف</button></span></div>`).join("")}
   </div>
   <div class="card">
     <b>${edPay ? "تعديل دفعة (سداد)" : "إضافة دفعة (سداد)"}</b>
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="p_amount" type="number" min="0" step="0.01" value="${edPay ? edPay.amount : ""}">
-    <label class="f">تاريخ السداد</label><input class="inp" id="p_date" type="date" value="${edPay ? edPay.paid_at : todayISO()}">
-    <label class="f">وذلك مقابل (بيان السند)</label><input class="inp" id="p_note" placeholder="اشتراك 2027" value="${edPay ? esc(edPay.note || "") : ""}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="p_amount" ${lkPay} type="number" min="0" step="0.01" value="${edPay ? edPay.amount : ""}">
+    <label class="f">تاريخ السداد</label><input class="inp" id="p_date" ${lkPay} type="date" value="${edPay ? edPay.paid_at : todayISO()}">
+    <label class="f">وذلك مقابل (بيان السند)</label><input class="inp" id="p_note" ${lkPay} placeholder="اشتراك 2027" value="${edPay ? esc(edPay.note || "") : ""}">
     ${msgHTML("p_msg")}
-    <button class="btn gold block" onclick="addPayment('${m.id}')">${edPay ? "حفظ التعديل" : "تسجيل الدفعة"}</button>
+    ${formSaveBtnHTML(edPay ? "pay_" + edPay.id : "pay_" + m.id, "addPayment('" + m.id + "')", edPay ? "حفظ التعديل" : "تسجيل الدفعة", null, "btn gold block")}
     ${edPay ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
     ${myPays.map(p => `<div class="row"><div><div class="nm">${sar(p.amount)}</div><div class="dt">${fmtDate(p.paid_at)}${p.note ? " · " + esc(p.note) : ""} · سند رقم ${paymentSerial(p.id)}</div></div>
       <span><button class="btn small gold" onclick="showVoucher('${p.id}')">سند</button> <button class="btn small" onclick="startEdit('pay','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delPayment('${p.id}')">حذف</button></span></div>`).join("")}
@@ -2204,6 +2220,7 @@ async function saveMember(id){
       if(tag === "returned") upd.status = "active";
     }
     await q(sb.from("members").update(upd).eq("id", id));
+    _formLock["member_" + id] = true;
     await loadAll(); render();
   }catch(e){ showMsg("e_msg", "حدث خطأ: " + e.message); }
 }
@@ -2234,8 +2251,10 @@ async function addDue(mid){
     const amount = parseFloat(document.getElementById("d_amount").value);
     if(!(amount > 0)) return showMsg("d_msg", "أدخل مبلغاً صحيحاً");
     const rec = {amount, year: parseInt(document.getElementById("d_year").value) || 2027, note: document.getElementById("d_note").value.trim() || "اشتراك"};
+    const _lkD = editing.due ? "due_" + editing.due : "due_" + mid;
     if(editing.due){ await q(sb.from("dues").update(rec).eq("id", editing.due)); editing = {}; }
     else await q(sb.from("dues").insert({member_id: mid, ...rec}));
+    _formLock[_lkD] = true;
     await loadAll(); render();
   }catch(e){ showMsg("d_msg", "حدث خطأ: " + e.message); }
 }
@@ -2254,8 +2273,10 @@ async function addPayment(mid){
       paid_at: document.getElementById("p_date").value || todayISO(),
       note, year: note && /\d{4}/.test(note) ? parseInt(note.match(/\d{4}/)[0]) : new Date().getFullYear()
     };
+    const _lkPay = editing.pay ? "pay_" + editing.pay : "pay_" + mid;
     if(editing.pay){ await q(sb.from("payments").update(rec).eq("id", editing.pay)); editing = {}; }
     else await q(sb.from("payments").insert({member_id: mid, ...rec}));
+    _formLock[_lkPay] = true;
     await loadAll(); render();
   }catch(e){ showMsg("p_msg", "حدث خطأ: " + e.message); }
 }
@@ -2269,16 +2290,17 @@ async function delPayment(id){
 function vExpenses(){
   if(!guardAdmin()) return;
   const ed = editing.expense ? DB.expenses.find(e => e.id === editing.expense) : null;
+  const lkX = _formLock[ed ? "expense_" + ed.id : "expense_new"] ? "disabled" : "";
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("expenses")}</h2>
   <div class="card">
     <b>${ed ? "تعديل المصروف" : "إضافة مصروف"}</b>
-    <label class="f">البند</label><input class="inp" id="x_title" value="${ed ? esc(ed.title) : ""}">
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="x_amount" type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
-    <label class="f">التاريخ</label><input class="inp" id="x_date" type="date" value="${ed ? ed.spent_at : todayISO()}">
-    <label class="f">ملاحظة</label><input class="inp" id="x_note" value="${ed ? esc(ed.note || "") : ""}">
+    <label class="f">البند</label><input class="inp" id="x_title" ${lkX} value="${ed ? esc(ed.title) : ""}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="x_amount" ${lkX} type="number" min="0" step="0.01" value="${ed ? ed.amount : ""}">
+    <label class="f">التاريخ</label><input class="inp" id="x_date" ${lkX} type="date" value="${ed ? ed.spent_at : todayISO()}">
+    <label class="f">ملاحظة</label><input class="inp" id="x_note" ${lkX} value="${ed ? esc(ed.note || "") : ""}">
     ${msgHTML("x_msg")}
-    <button class="btn primary block" onclick="addExpense()">${ed ? "حفظ التعديل" : "حفظ المصروف"}</button>
+    ${formSaveBtnHTML(ed ? "expense_" + ed.id : "expense_new", "addExpense()", ed ? "حفظ التعديل" : "حفظ المصروف")}
     ${ed ? `<button class="btn block" onclick="cancelEdit()">إلغاء التعديل</button>` : ""}
   </div>
   <div class="card">
@@ -2295,8 +2317,10 @@ async function addExpense(){
     const amount = parseFloat(document.getElementById("x_amount").value);
     if(!title || !(amount > 0)) return showMsg("x_msg", "أدخل البند والمبلغ");
     const rec = {title, amount, spent_at: document.getElementById("x_date").value || todayISO(), note: document.getElementById("x_note").value.trim() || null};
+    const _lkX = editing.expense ? "expense_" + editing.expense : "expense_new";
     if(editing.expense){ await q(sb.from("expenses").update(rec).eq("id", editing.expense)); editing = {}; }
     else await q(sb.from("expenses").insert(rec));
+    _formLock[_lkX] = true;
     await loadAll(); render();
   }catch(e){ showMsg("x_msg", "حدث خطأ: " + e.message); }
 }
@@ -2488,16 +2512,18 @@ async function saveOpeningBalance(){
     if(_obEditId){ await q(sb.from("opening_balances").update({year: parseInt(yr, 10), amount: parseFloat(amt), note}).eq("id", _obEditId)); }
     else { await q(sb.from("opening_balances").insert({year: parseInt(yr, 10), amount: parseFloat(amt), note})); }
     _obEditId = null;
+    _formLock.ob = true;
     await loadAll(); render();
   }catch(e){ showMsg("ob_msg", String(e.message || "").includes("duplicate") ? "السنة دي مسجلة قبل كدا — عدّل سجلها من القائمة تحت بدل تضيف جديد" : "حدث خطأ: " + e.message); }
 }
 function editOpeningBalance(id){
   if(!(DB.opening || []).some(x => x.id === id)) return;
   _obEditId = id;
+  _formLock.ob = false;
   render();
   const y = document.getElementById("ob_year"); if(y) y.scrollIntoView({block: "center"});
 }
-function cancelObEdit(){ _obEditId = null; render(); }
+function cancelObEdit(){ _obEditId = null; _formLock.ob = false; render(); }
 async function delOpeningBalance(id, year){
   if(!confirm("حذف رصيد سنة " + year + " المرحل نهائياً؟")) return;
   try{ await q(sb.from("opening_balances").delete().eq("id", id)); if(_obEditId === id) _obEditId = null; await loadAll(); render(); }
@@ -2516,12 +2542,24 @@ async function saveTexts(){
     await setSetting("welcome_text", document.getElementById("cz_welcome").value.trim());
     await setSetting("notice_text", document.getElementById("cz_notice").value.trim());
     await setSetting("balance_note", document.getElementById("cz_balnote").value.trim());
-    showMsg("cz_msg", "اتحفظت النصوص ✅"); render();
+    showMsg("cz_msg", "اتحفظت النصوص ✅"); _czEdit.texts = false; render();
   }catch(e){ showMsg("cz_msg", "حدث خطأ: " + e.message); }
 }
 /* مسودات الضبط: لا شيء يُحفظ إلا بزر حفظ */
 let _czDesign = null;
 let _czVisDraft = {};
+let _czEdit = {};
+function czSaveBtnHTML(key, fn, label){
+  if(_czEdit[key]) return `<button class="btn primary block" data-czeditbtn="${key}" onclick="${fn}">${label}</button>`;
+  return `<button class="btn block" disabled>✅ تم الحفظ</button><button class="btn block" data-czeditbtn="${key}" style="margin-top:8px" onclick="czStartEdit('${key}')">✏️ تعديل</button>`;
+}
+function czStartEdit(key){ _czEdit[key] = true; render(); setTimeout(() => { const el = document.querySelector("[data-czeditbtn='" + key + "']"); if(el) el.scrollIntoView({block: "center"}); }, 80); }
+let _formLock = {};
+function formSaveBtnHTML(key, fn, label, btnId, cls){
+  if(_formLock[key]) return `<button class="btn block" disabled>✅ تم الحفظ</button><button class="btn block" style="margin-top:8px" onclick="formUnlock('${key}')">✏️ تعديل</button>`;
+  return `<button class="${cls || "btn primary block"}" ${btnId ? `id="${btnId}"` : ""} onclick="${fn}">${label}</button>`;
+}
+function formUnlock(key){ _formLock[key] = false; render(); }
 function czDesignState(){ if(!_czDesign) _czDesign = {theme: setting("theme", "green"), font: setting("font_scale", "1"), bg: setting("bg_style", "default"), anim: setting("anim", "on")}; return _czDesign; }
 function czPick(group, v){
   czDesignState()[group] = v;
@@ -2536,7 +2574,7 @@ async function saveDesign(){
     await setSetting("anim", d.anim);
     _czDesign = null;
     applyDesign();
-    showMsg("cz_design_msg", "اتحفظ التصميم ✅"); render();
+    showMsg("cz_design_msg", "اتحفظ التصميم ✅"); _czEdit.design = false; render();
   }catch(e){ showMsg("cz_design_msg", "حدث خطأ: " + e.message); }
 }
 function czVisState(key){ return (key in _czVisDraft) ? _czVisDraft[key] : vis(key); }
@@ -2555,17 +2593,18 @@ function czPermRow(key, label, w){
   const on = czVisState(key);
   const onTxt = w ? w[0] : "ظاهر", offTxt = w ? w[1] : "مخفي", btnOn = w ? w[2] : "إخفاء", btnOff = w ? w[3] : "إظهار";
   return `<div class="row" id="czrow_${key}" data-ontxt="${onTxt}" data-offtxt="${offTxt}" data-btnon="${btnOn}" data-btnoff="${btnOff}"><div><div class="nm">${label}</div><div class="dt">${on ? onTxt : offTxt}</div></div>
-  <button class="btn small ${on ? "" : "gold"}" onclick="czToggleVis('${key}')">${on ? btnOn : btnOff}</button></div>`;
+  <button class="btn small ${on ? "" : "gold"}" ${_czEdit.vis ? "" : "disabled"} onclick="czToggleVis('${key}')">${on ? btnOn : btnOff}</button></div>`;
 }
 function czPermRow2(k, l, label){
   const on = czVisState2(k, l);
   return `<div class="row" id="czrow_${k}"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
-  <button class="btn small ${on ? "" : "gold"}" onclick="czToggleVis2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
+  <button class="btn small ${on ? "" : "gold"}" ${_czEdit.vis ? "" : "disabled"} onclick="czToggleVis2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
 }
 async function saveVisChanges(){
   try{
     for(const k of Object.keys(_czVisDraft)) await setSetting(k, _czVisDraft[k] ? "1" : "0");
     _czVisDraft = {};
+    _czEdit.vis = false;
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
@@ -2578,7 +2617,7 @@ function czOrderLabel(k){
 }
 function czOrderListHTML(){
   const a = czOrderState();
-  return a.map((k, i) => `<div class="row"><div><div class="nm">${i + 1}. ${esc(czOrderLabel(k))}</div></div><span><button class="btn small" onclick="czMove('${k}', -1)" ${i === 0 ? "disabled" : ""}>⬆</button> <button class="btn small" onclick="czMove('${k}', 1)" ${i === a.length - 1 ? "disabled" : ""}>⬇</button></span></div>`).join("");
+  return a.map((k, i) => `<div class="row"><div><div class="nm">${i + 1}. ${esc(czOrderLabel(k))}</div></div><span><button class="btn small" onclick="czMove('${k}', -1)" ${i === 0 || !_czEdit.order ? "disabled" : ""}>⬆</button> <button class="btn small" onclick="czMove('${k}', 1)" ${i === a.length - 1 || !_czEdit.order ? "disabled" : ""}>⬇</button></span></div>`).join("");
 }
 function czMove(k, dir){
   const a = czOrderState(); const i = a.indexOf(k); const j = i + dir;
@@ -2588,7 +2627,7 @@ function czMove(k, dir){
   if(el) el.innerHTML = czOrderListHTML();
 }
 async function saveOrder(){
-  try{ await setSetting("sec_order", czOrderState().join(",")); _czOrder = null; showMsg("cz_order_msg", "اتحفظ الترتيب ✅"); }
+  try{ await setSetting("sec_order", czOrderState().join(",")); _czOrder = null; _czEdit.order = false; showMsg("cz_order_msg", "اتحفظ الترتيب ✅"); render(); }
   catch(e){ showMsg("cz_order_msg", "حدث خطأ: " + e.message); }
 }
 async function uploadBgImage(){
@@ -2658,6 +2697,7 @@ async function renameMemberQuick(){
     if(!id) return showMsg("rn_msg", "اختر العضو أولاً");
     if(!name) return showMsg("rn_msg", "اكتب الاسم الجديد");
     await q(sb.from("members").update({name}).eq("id", id));
+    _formLock.rename = true;
     await loadAll(); showMsg("rn_msg", "اتعدّل الاسم ✅"); render();
   }catch(e){ showMsg("rn_msg", "حدث خطأ: " + e.message); }
 }
@@ -2673,32 +2713,40 @@ async function saveTitles(){
         await q(sb.from("custom_sections").update({title: el.value.trim()}).eq("id", cs.id));
       }
     }
-    await loadAll(); showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
+    await loadAll(); _czEdit.titles = false; showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
   }catch(e){ showMsg("tt_msg", "حدث خطأ: " + e.message); }
 }
 function vCustomize(){
   if(!guardAdmin()) return;
   const dst = czDesignState();
+  const edT = _czEdit.texts ? "" : "disabled";
+  const edD = _czEdit.design ? "" : "disabled";
+  const edV = _czEdit.vis ? "" : "disabled";
+  const edO = _czEdit.order ? "" : "disabled";
+  const edTi = _czEdit.titles ? "" : "disabled";
+  const edN = _czEdit.notify ? "" : "disabled";
+  const edR = _formLock.rename ? "disabled" : "";
+  const edOb = _formLock.ob ? "disabled" : "";
   const obYr = new Date().getFullYear();
   const obList = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
   const obEd = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
   const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
-  const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
-  const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')">${label}</button>`;
-  const anb = (v, label) => `<button class="btn small ${dst.anim === v ? "gold" : ""}" data-cz="anim" data-v="${v}" onclick="czPick('anim','${v}')">${label}</button>`;
-  const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')">${label}</button>`;
+  const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')" ${edD}><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
+  const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')" ${edD}>${label}</button>`;
+  const anb = (v, label) => `<button class="btn small ${dst.anim === v ? "gold" : ""}" data-cz="anim" data-v="${v}" onclick="czPick('anim','${v}')" ${edD}>${label}</button>`;
+  const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')" ${edD}>${label}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">⚙️ الضبط والتعديلات</h2>
-  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
+  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. البطاقات المحفوظة بتظهر «✅ تم الحفظ» وخاناتها مقفولة — اضغط «✏️ تعديل» تحتها عشان تفتحها وتعدّل، وبعدين «حفظ» من جديد. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
   <h2 class="sec">النصوص والعناوين</h2>
   <div class="card">
-    <label class="f">اسم التطبيق (بيظهر فوق)</label><input class="inp" id="cz_name" value="${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}">
-    <label class="f">السطر التعريفي تحت الاسم</label><input class="inp" id="cz_tagline" value="${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}">
-    <label class="f">نص رسالة الترحيب في الرئيسية</label><textarea class="inp" id="cz_welcome" rows="3">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</textarea>
-    <label class="f">نص التنبيه تحت الترحيب</label><textarea class="inp" id="cz_notice" rows="3">${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}</textarea>
-    <label class="f">نص إضافي في شريط الرصيد (اختياري — يظهر تحت مبلغ الرصيد في الرئيسية)</label><textarea class="inp" id="cz_balnote" rows="2" placeholder="مثال: الرصيد بعد خصم مصاريف العيد">${esc(setting("balance_note", ""))}</textarea>
+    <label class="f">اسم التطبيق (بيظهر فوق)</label><input class="inp" id="cz_name" ${edT} value="${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}">
+    <label class="f">السطر التعريفي تحت الاسم</label><input class="inp" id="cz_tagline" ${edT} value="${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}">
+    <label class="f">نص رسالة الترحيب في الرئيسية</label><textarea class="inp" id="cz_welcome" ${edT} rows="3">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</textarea>
+    <label class="f">نص التنبيه تحت الترحيب</label><textarea class="inp" id="cz_notice" ${edT} rows="3">${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}</textarea>
+    <label class="f">نص إضافي في شريط الرصيد (اختياري — يظهر تحت مبلغ الرصيد في الرئيسية)</label><textarea class="inp" id="cz_balnote" ${edT} rows="2" placeholder="مثال: الرصيد بعد خصم مصاريف العيد">${esc(setting("balance_note", ""))}</textarea>
     ${msgHTML("cz_msg")}
-    <button class="btn primary block" onclick="saveTexts()">حفظ النصوص</button>
+    ${czSaveBtnHTML("texts", "saveTexts()", "حفظ النصوص")}
   </div>
   <h2 class="sec">تصميم الواجهة</h2>
   <div class="card">
@@ -2718,17 +2766,17 @@ function vCustomize(){
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
       ${bgb("default", "الافتراضية")}${bgb("solid", "سادة")}${bgb("navy", "كحلية")}${bgb("brown", "بنية")}${bgb("sand", "رملية")}${setting("bg_image", "") ? bgb("image", "صورة مرفوعة") : ""}
     </div>
-    <label class="f">أو ارفع صورة من عندك تكون خلفية</label><input class="inp" id="cz_bgfile" type="file" accept="image/*">
+    <label class="f">أو ارفع صورة من عندك تكون خلفية</label><input class="inp" id="cz_bgfile" ${edD} type="file" accept="image/*">
     ${msgHTML("cz_bgmsg")}
-    <button class="btn block" id="cz_bgbtn" onclick="uploadBgImage()">رفع الصورة وجعلها خلفية</button>
+    <button class="btn block" id="cz_bgbtn" ${edD} onclick="uploadBgImage()">رفع الصورة وجعلها خلفية</button>
     <b style="display:block; margin-top:16px">صورة الغلاف (أعلى الصفحة الرئيسية)</b>
     ${setting("cover_image", "") ? `<img src="${esc(setting("cover_image", ""))}" alt="الغلاف الحالي" style="width:100%; height:120px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<p class="mut">ما في صورة غلاف حالياً — ارفع صورة وبتظهر فوق في أول الرئيسية لكل الأعضاء.</p>`}
-    <label class="f">اختر صورة الغلاف</label><input class="inp" id="cz_coverfile" type="file" accept="image/*">
+    <label class="f">اختر صورة الغلاف</label><input class="inp" id="cz_coverfile" ${edD} type="file" accept="image/*">
     ${msgHTML("cz_covermsg")}
-    <button class="btn block" id="cz_coverbtn" onclick="uploadCoverImage()">رفع صورة الغلاف</button>
-    ${setting("cover_image", "") ? `<button class="btn block danger" onclick="clearCoverImage()">حذف صورة الغلاف الحالية</button>` : ""}
+    <button class="btn block" id="cz_coverbtn" ${edD} onclick="uploadCoverImage()">رفع صورة الغلاف</button>
+    ${setting("cover_image", "") ? `<button class="btn block danger" ${edD} onclick="clearCoverImage()">حذف صورة الغلاف الحالية</button>` : ""}
     ${msgHTML("cz_design_msg")}
-    <button class="btn primary block" onclick="saveDesign()">حفظ التصميم</button>
+    ${czSaveBtnHTML("design", "saveDesign()", "حفظ التصميم")}
   </div>
   <h2 class="sec">عناصر الصفحة الرئيسية</h2>
   <div class="card">
@@ -2737,7 +2785,7 @@ function vCustomize(){
     ${czPermRow("welcome_visible", "بطاقة الترحيب")}
     ${czPermRow("notice_visible", "سطر التنبيه تحت الترحيب")}
     ${czPermRow("yearbar_visible", "شريط السنة")}
-    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
+    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
   </div>
   <h2 class="sec">إظهار وإخفاء الأقسام</h2>
   <div class="card">
@@ -2757,17 +2805,17 @@ function vCustomize(){
     ${czPermRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
     ${czPermRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     ${czPermRow("magazine_open", "نشر الأعضاء في مجلة أشكانية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
-    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
+    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
   </div>
   <h2 class="sec">الرصيد المرحل (حسب السنة)</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">كل سنة ليها سجل براهو. السنة هنا هي <b>السنة البيدخل فيها الرصيد</b>: الرصيد الجاي من 2026 بيتسجل بسنة 2027، وبيظهر تلقائياً في شريط الرصيد في الرئيسية بسطر صغير «رصيد مرحل من سنة 2026». سجل السنة الحالية هو البيدخل في رصيد اللجنة.</p>
     <b>${obEd ? "تعديل رصيد سنة " + obEd.year : "إضافة رصيد مرحل جديد"}</b>
-    <label class="f">السنة البيدخل فيها الرصيد (السنة الجديدة)</label><input class="inp" id="ob_year" type="number" value="${obEd ? obEd.year : obYr}">
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${obEd ? esc(String(obEd.amount)) : ""}" placeholder="مثال: 1500">
-    <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" value="${obEd ? esc(obEd.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
+    <label class="f">السنة البيدخل فيها الرصيد (السنة الجديدة)</label><input class="inp" id="ob_year" ${edOb} type="number" value="${obEd ? obEd.year : obYr}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" ${edOb} type="number" step="0.01" value="${obEd ? esc(String(obEd.amount)) : ""}" placeholder="مثال: 1500">
+    <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" ${edOb} value="${obEd ? esc(obEd.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
     ${msgHTML("ob_msg")}
-    <button class="btn primary block" onclick="saveOpeningBalance()">${obEd ? "حفظ التعديل" : "➕ إضافة الرصيد"}</button>
+    ${formSaveBtnHTML("ob", "saveOpeningBalance()", obEd ? "حفظ التعديل" : "➕ إضافة الرصيد")}
     ${obEd ? `<button class="btn block" onclick="cancelObEdit()">إلغاء التعديل</button>` : ""}
   </div>
   ${obList.length ? obList.map(o => `
@@ -2792,34 +2840,34 @@ function vCustomize(){
     ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
     ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
     <label class="f">كلمات إضافية للحظر (كل كلمة أو عبارة في سطر — بتتضاف لقائمة جاهزة)</label>
-    <textarea class="inp" id="cz_badwords" rows="3" placeholder="كلمة إضافية…">${esc(setting("bad_words", ""))}</textarea>
-    <button class="btn block" style="margin-top:8px" onclick="saveBadWords()">حفظ الكلمات الإضافية</button>
+    <textarea class="inp" id="cz_badwords" ${edV} rows="3" placeholder="كلمة إضافية…">${esc(setting("bad_words", ""))}</textarea>
+    ${_czEdit.vis ? `<button class="btn block" style="margin-top:8px" onclick="saveBadWords()">حفظ الكلمات الإضافية</button>` : ""}
     <div class="hint">فحص الصور بيشتغل بالذكاء الاصطناعي داخل جوال العضو نفسه أول مرة بيحتاج إنترنت لتحميل نموذج الفحص، والفيديو بيتفحص من لقطة من وسطو. الفحص مساعد وما بيغني عن متابعة الإدارة.</div>
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
-    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
+    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
   </div>
   <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في الصفحة الرئيسية عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
     <div id="cz_order_list">${czOrderListHTML()}</div>
     ${msgHTML("cz_order_msg")}
-    <button class="btn primary block" onclick="saveOrder()">حفظ الترتيب</button>
+    ${czSaveBtnHTML("order", "saveOrder()", "حفظ الترتيب")}
   </div>
   <h2 class="sec">أسماء الأقسام</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">غيّر اسم أي قسم والاسم الجديد بيظهر في الرئيسية وفي عنوان القسم نفسه عند كل الأعضاء. لو خليت الخانة فاضية بيرجع الاسم الأصلي.</p>
-    ${Object.keys(SEC_TITLES).map(k => `<label class="f">${SEC_TITLES[k]}</label><input class="inp" id="tt_${k}" value="${esc(secTitle(k))}">`).join("")}
-    ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" value="${esc(cs.title)}">`).join("")}
+    ${Object.keys(SEC_TITLES).map(k => `<label class="f">${SEC_TITLES[k]}</label><input class="inp" id="tt_${k}" ${edTi} value="${esc(secTitle(k))}">`).join("")}
+    ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" ${edTi} value="${esc(cs.title)}">`).join("")}
     ${msgHTML("tt_msg")}
-    <button class="btn primary block" onclick="saveTitles()">حفظ الأسماء</button>
+    ${czSaveBtnHTML("titles", "saveTitles()", "حفظ الأسماء")}
   </div>
   <h2 class="sec">تعديل اسم عضو</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">اختر العضو من القائمة وعدّل اسمو من هنا مباشرة — ونفس التعديل موجود كمان في «إدارة الأعضاء» داخل صفحة أي عضو.</p>
-    <label class="f">العضو</label><select class="inp" id="rn_member" onchange="pickRenameMember()">${rnList.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
-    <label class="f">الاسم</label><input class="inp" id="rn_name" value="${esc(rnList[0] ? rnList[0].name : "")}">
+    <label class="f">العضو</label><select class="inp" id="rn_member" ${edR} onchange="pickRenameMember()">${rnList.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
+    <label class="f">الاسم</label><input class="inp" id="rn_name" ${edR} value="${esc(rnList[0] ? rnList[0].name : "")}">
     ${msgHTML("rn_msg")}
-    <button class="btn primary block" onclick="renameMemberQuick()">حفظ الاسم الجديد</button>
+    ${formSaveBtnHTML("rename", "renameMemberQuick()", "حفظ الاسم الجديد")}
   </div>
   <h2 class="sec">إضافة وحذف الأقسام</h2>
   <div class="card">
@@ -2831,18 +2879,18 @@ function vCustomize(){
     <button class="btn primary block" onclick="addCustomSection()">➕ إضافة القسم</button>
     ${(DB.custom || []).length ? `<div style="margin-top:14px"><b>الأقسام المضافة:</b></div>` + (DB.custom || []).map(cs => `
     <div class="row" id="czrow_cs_${cs.id}_visible"><div><div class="nm">${esc(cs.icon || "📌")} ${esc(cs.title)}</div><div class="dt">${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "ظاهر" : "مخفي"}</div></div>
-    <span><button class="btn small ${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="czToggleVis2('cs_${cs.id}_visible','media_visible')">${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
+    <span><button class="btn small ${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="czToggleVis2('cs_${cs.id}_visible','media_visible')" ${edV}>${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
     <button class="btn small danger" onclick="delCustomSection('${cs.id}', '${esc(cs.title)}')">حذف</button></span></div>`).join("") : ""}
-    <button class="btn primary block" style="margin-top:10px" onclick="saveVisChanges()">حفظ</button>
+    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
     <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
   </div>
   <h2 class="sec">إشعارات الإدارة</h2>
   <div class="card">
     <b>إشعار طلبات تسجيل الدخول الجديدة</b>
     <p class="mut">الرقم المسجل هنا بيوصلو إشعار فوري بأي طلب تسجيل دخول جديد. اكتب الرقم واحفظه، وبعدها فعّل الإشعارات من الزر على نفس الجهاز البتصلو الإشعارات.</p>
-    <label class="f">رقم جوال إشعارات الإدارة</label><input class="inp" id="anp_phone" inputmode="tel" value="${esc(setting("admin_notify_phone", ""))}" placeholder="05xxxxxxxx">
+    <label class="f">رقم جوال إشعارات الإدارة</label><input class="inp" id="anp_phone" ${edN} inputmode="tel" value="${esc(setting("admin_notify_phone", ""))}" placeholder="05xxxxxxxx">
     ${msgHTML("anp_msg")}
-    <button class="btn primary block" onclick="saveAdminNotifyPhone()">حفظ الرقم</button>
+    ${czSaveBtnHTML("notify", "saveAdminNotifyPhone()", "حفظ الرقم")}
     <p class="mut" id="push_state">جارٍ فحص حالة الإشعارات…</p>
     <button class="btn block" id="push_btn" onclick="enablePush(document.getElementById('anp_phone').value.trim(), 'anp_msg')">🔔 تفعيل إشعارات الإدارة على الجهاز دا</button>
   </div>
