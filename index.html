@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-72";
+const APP_VERSION = "2026-12-29-73";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -391,7 +391,7 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", balance: "الرصيد المرحل", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
 const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
@@ -533,7 +533,7 @@ function render(){
     members: vMembers, memberDetail: vMemberDetail, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
-    balance: vBalance, customize: vCustomize
+    customize: vCustomize
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
@@ -668,7 +668,6 @@ function vHome(){
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
-    ${tile("balance", "💰", "الرصيد المرحل")}
     ${tile("customize", "⚙️", "الضبط والتعديلات")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
@@ -2156,7 +2155,7 @@ function editOpeningBalance(id){
   if(!(DB.opening || []).some(x => x.id === id)) return;
   _obEditId = id;
   render();
-  window.scrollTo(0, 0);
+  const y = document.getElementById("ob_year"); if(y) y.scrollIntoView({block: "center"});
 }
 function cancelObEdit(){ _obEditId = null; render(); }
 async function delOpeningBalance(id, year){
@@ -2340,6 +2339,9 @@ async function saveTitles(){
 function vCustomize(){
   if(!guardAdmin()) return;
   const dst = czDesignState();
+  const obYr = new Date().getFullYear();
+  const obList = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
+  const obEd = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
   const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
   const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')">${label}</button>`;
@@ -2416,6 +2418,23 @@ function vCustomize(){
     ${czPermRow("magazine_open", "نشر الأعضاء في مجلة أشكانية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
+  <h2 class="sec">الرصيد المرحل (حسب السنة)</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">كل سنة ليها سجل براهو. السنة هنا هي <b>السنة البيدخل فيها الرصيد</b>: الرصيد الجاي من 2026 بيتسجل بسنة 2027، وبيظهر تلقائياً في شريط الرصيد في الرئيسية بسطر صغير «رصيد مرحل من سنة 2026». سجل السنة الحالية هو البيدخل في رصيد اللجنة.</p>
+    <b>${obEd ? "تعديل رصيد سنة " + obEd.year : "إضافة رصيد مرحل جديد"}</b>
+    <label class="f">السنة البيدخل فيها الرصيد (السنة الجديدة)</label><input class="inp" id="ob_year" type="number" value="${obEd ? obEd.year : obYr}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${obEd ? esc(String(obEd.amount)) : ""}" placeholder="مثال: 1500">
+    <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" value="${obEd ? esc(obEd.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
+    ${msgHTML("ob_msg")}
+    <button class="btn primary block" onclick="saveOpeningBalance()">${obEd ? "حفظ التعديل" : "➕ إضافة الرصيد"}</button>
+    ${obEd ? `<button class="btn block" onclick="cancelObEdit()">إلغاء التعديل</button>` : ""}
+  </div>
+  ${obList.length ? obList.map(o => `
+  <div class="card">
+    <div class="row"><div><div class="nm">رصيد بداية سنة ${o.year} (مرحل من ${o.year - 1})${String(o.year) === String(obYr) ? " — يُستخدم حالياً في الرصيد ✅" : ""}</div><div class="dt">${esc(o.note || "")}</div></div><b>${sar(+o.amount || 0)}</b></div>
+    <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
+    <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
+  </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
   <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في الصفحة الرئيسية عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
@@ -2488,31 +2507,6 @@ function vCustomize(){
     <button class="btn block" onclick="importJSON()">استعادة النسخة</button>
   </div>`;
   refreshPushState();
-}
-function vBalance(){
-  if(!guardAdmin()) return;
-  const yr = new Date().getFullYear();
-  const list = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
-  const ed = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">💰 ${secTitle("balance", "الرصيد المرحل")}</h2>
-  <div class="card"><p class="mut" style="margin:0">كل سنة ليها سجل رصيد مرحل براهو. السنة هنا هي <b>السنة البيدخل فيها الرصيد</b>: يعني الرصيد الجاي من 2026 بيتسجل بسنة 2027، لأنه بيبدأ مع 2027 وبيظهر تلقائياً في شريط الرصيد في الرئيسية بسطر صغير «رصيد مرحل من سنة 2026». سجل السنة الحالية هو البيدخل في رصيد اللجنة، وسجلات السنين الفاتت محفوظة كأرشيف.</p></div>
-  <div class="card">
-    <b>${ed ? "تعديل رصيد سنة " + ed.year : "إضافة رصيد مرحل جديد"}</b>
-    <label class="f">السنة البيدخل فيها الرصيد (السنة الجديدة)</label><input class="inp" id="ob_year" type="number" value="${ed ? ed.year : yr}">
-    <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${ed ? esc(String(ed.amount)) : ""}" placeholder="مثال: 1500">
-    <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" value="${ed ? esc(ed.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
-    ${msgHTML("ob_msg")}
-    <button class="btn primary block" onclick="saveOpeningBalance()">${ed ? "حفظ التعديل" : "➕ إضافة الرصيد"}</button>
-    ${ed ? `<button class="btn block" onclick="cancelObEdit()">إلغاء التعديل</button>` : ""}
-  </div>
-  ${list.length ? list.map(o => `
-  <div class="card">
-    <div class="row"><div><div class="nm">رصيد بداية سنة ${o.year} (مرحل من ${o.year - 1})${String(o.year) === String(yr) ? " — يُستخدم حالياً في الرصيد ✅" : ""}</div><div class="dt">${esc(o.note || "")}</div></div><b>${sar(+o.amount || 0)}</b></div>
-    <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
-    <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
-  </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
-  <div class="card"><p class="mut" style="margin:0">رصيد اللجنة في الرئيسية = رصيد السنة الحالية المرحل + مدفوعات السنة الحالية − مصاريف السنة الحالية. القسم دا للإدارة فقط.</p></div>`;
 }
 function exportJSON(){
   const payload = {app: "abufatima-committee", exported_at: new Date().toISOString(), ...DB};
