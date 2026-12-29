@@ -138,6 +138,22 @@ textarea.inp{min-height:84px; resize:vertical}
 .voucher .sigs{display:flex; justify-content:space-between; margin-top:34px; font-weight:700; font-size:14.5px}
 .voucher .sigs .sig{text-align:center}
 .voucher .sigs .sigline{border-bottom:1.5px solid #12315e; width:150px; margin-top:26px}
+.hgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:4px 0 8px}
+.htile{position:relative; background:linear-gradient(180deg, var(--card2), var(--card)); border:1px solid rgba(217,180,91,.38); border-radius:18px; padding:13px 5px 10px; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; color:var(--txt); font-family:inherit; box-shadow:0 3px 10px rgba(0,0,0,.25); width:100%}
+.htile .ic{font-size:23px; width:50px; height:50px; border:1.5px solid var(--gold); border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(217,180,91,.10)}
+.htile .grow{font-size:12.8px; font-weight:700; text-align:center; line-height:1.35}
+.htile .tnum{position:absolute; top:6px; inset-inline-start:9px; font-size:11px; color:var(--gold); font-weight:800; min-width:0}
+.htile .badge{position:absolute; top:6px; inset-inline-end:6px; background:#d8402e; color:#fff; font-size:10.5px; font-weight:800; border-radius:9px; padding:1px 7px}
+.htile .badge.newb{position:static; background:var(--gold); color:#231a05}
+.balance-card{border:1.5px solid var(--gold); box-shadow:0 8px 22px rgba(0,0,0,.35); position:relative; overflow:hidden}
+.balance-card::after{content:""; position:absolute; inset:0; background:radial-gradient(circle at 85% 12%, rgba(217,180,91,.28), transparent 55%); pointer-events:none}
+.balance-card .amt{color:#ffe9a8; text-shadow:0 2px 10px rgba(0,0,0,.3)}
+#tabbar{position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom, 0px) + 8px); z-index:300; background:rgba(13,36,23,.95); border:1px solid rgba(217,180,91,.55); border-radius:22px; padding:5px; box-shadow:0 10px 26px rgba(0,0,0,.45)}
+#tabbar button{flex:1; background:none; border:0; color:#b9cabd; font-family:inherit; font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 0 5px; cursor:pointer; position:relative; border-radius:16px}
+#tabbar button .ti{font-size:21px; line-height:1.15}
+#tabbar button.on{background:rgba(217,180,91,.20); color:#fff}
+#tabbar .bdg{position:absolute; top:2px; inset-inline-start:calc(50% - 2px); background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
+body.hasbar #app{padding-bottom:96px}
 @media (max-width:480px){ .balance-card .amt{font-size:28px} .apphead h1{font-size:19px} }
 html.noanim *, html.noanim *::before, html.noanim *::after { transition: none !important; animation: none !important; }
 html.noanim .tile:hover { transform: none; }
@@ -145,6 +161,7 @@ html.noanim .tile:hover { transform: none; }
 </head>
 <body>
 <div class="wrap" id="app"><!-- تُبنى الواجهة بالجافاسكربت --></div>
+<nav id="tabbar" style="display:none"></nav>
 <div id="voucherPrint"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -274,7 +291,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-122";
+const APP_VERSION = "2026-12-29-123";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -592,6 +609,7 @@ function render(){
     return;
   }
   (V[view] || vHome)();
+  updateTabbar();
   if(view === "home" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
 }
 function logout(){ if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return; setSession(null); go("home"); }
@@ -699,6 +717,31 @@ function homeFeedHTML(){
     </div>`;
   }).join("");
 }
+function goSections(){
+  const el = document.getElementById("homeSections");
+  if(view !== "home"){ go("home"); setTimeout(() => { const e2 = document.getElementById("homeSections"); if(e2) e2.scrollIntoView({behavior:"smooth"}); }, 90); }
+  else if(el) el.scrollIntoView({behavior:"smooth"});
+}
+function updateTabbar(){
+  const bar = document.getElementById("tabbar");
+  if(!bar) return;
+  const me = currentMember(); const admin = isAdminSession();
+  const show = !!((me || admin) && !["login", "register"].includes(view));
+  if(!show){ bar.style.display = "none"; document.body.classList.remove("hasbar"); return; }
+  const blocked = dismissedBlocked();
+  let nN = 0, nM = 0;
+  try { nN = notifUnreadCount() || 0; } catch(e){}
+  try { nM = unreadMsgCount() || 0; } catch(e){}
+  const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
+  bar.innerHTML =
+    item("🏠", "الرئيسية", "go('home')", view === "home", 0) +
+    item("🗂️", "الأقسام", "goSections()", !["home", "notifs", "messages", "chat", "myrecord"].includes(view), 0) +
+    item("🔔", "الإشعارات", "go('notifs')", view === "notifs", nN) +
+    (!blocked ? item("✉️", "الرسائل", "go('messages')", ["messages", "chat"].includes(view), nM) : "") +
+    item("👤", "صفحتي", "go('myrecord')", view === "myrecord", 0);
+  bar.style.display = "flex";
+  document.body.classList.add("hasbar");
+}
 function vHome(){
   const a = aggregates();
   const me = currentMember();
@@ -709,9 +752,10 @@ function vHome(){
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
   let tileN = 0;
   const tile = (v, ic, label, badge) => `
-    <button class="tile" onclick="go('${v}')">
-      <span class="tnum">${++tileN}</span><span class="grow">${secTitle(v, label)}</span><span class="ic">${ic}</span>
-      ${badge ? `<span class="badge">${badge}</span>` : ""}${hasNew(v) ? `<span class="badge">جديد</span>` : ""}<span class="chev">‹</span>
+    <button class="htile" onclick="go('${v}')">
+      <span class="tnum">${++tileN}</span>${badge ? `<span class="badge">${badge}</span>` : ""}
+      <span class="ic">${ic}</span><span class="grow">${secTitle(v, label)}</span>
+      ${hasNew(v) ? `<span class="badge newb">جديد</span>` : ""}
     </button>`;
   const _tiles = [];
   const _T = (key, fn) => { _tiles.push({key, fn}); };
@@ -787,7 +831,7 @@ function vHome(){
   </div>
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
-  ${tilesHTML}
+  <div class="hgrid" id="homeSections">${tilesHTML}</div>
   ${(me || isAdminSession()) && !_blockedHome ? pinnedHomeHTML() : ""}
   ${(me || isAdminSession()) && !_blockedHome && setting("home_feed", "1") !== "0" ? homeFeedHTML() : ""}
   ${(me || isAdminSession()) && vis("search_visible") && !_blockedHome ? `<div class="card">
@@ -803,6 +847,7 @@ function vHome(){
   </div>
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
+    <div class="hgrid">
     ${tile("members", "👥", "إدارة الأعضاء")}
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
@@ -813,6 +858,7 @@ function vHome(){
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
     ${tile("customize", "⚙️", "الضبط والتعديلات")}
+    </div>
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
 }
