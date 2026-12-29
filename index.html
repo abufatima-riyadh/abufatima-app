@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-113";
+const APP_VERSION = "2026-12-29-114";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -675,6 +675,8 @@ function homeFeedHTML(){
       ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "hfwho_" + p.id, true) : ""}
       ${mpCommentsBox(p)}
       ${minePost ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+      ${isAdminSession() && setting("home_pin", "") === p.id ? `<button class="btn small" style="margin-top:8px" onclick="unpinHomePost()">📌 مثبّت في الرئيسية — إلغاء</button>` : ""}
+      ${isAdminSession() && setting("home_pin", "") !== p.id ? `<button class="btn small" style="margin-top:8px" onclick="pinHomePost('${p.id}')">📌 تثبيت في الرئيسية</button>` : ""}
       ${postShareRowHTML("mp", p.id)}
     </div>`;
   }).join("");
@@ -768,6 +770,7 @@ function vHome(){
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
   ${tilesHTML}
+  ${(me || isAdminSession()) && !_blockedHome ? pinnedHomeHTML() : ""}
   ${(me || isAdminSession()) && !_blockedHome && setting("home_feed", "1") !== "0" ? homeFeedHTML() : ""}
   ${(me || isAdminSession()) && vis("search_visible") && !_blockedHome ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن أي شي: عضو، مقال، مناسبة، شخصية، تعزية…" oninput="homeSearch(this)">
@@ -1807,6 +1810,40 @@ async function saveMpPost(){
     await loadAll(); _mpFormOpen = false; render();
   }catch(e){ showMsg("mp_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
 }
+async function togglePinMp(id){
+  try{
+    const p = (DB.memberPosts || []).find(x => x.id === id); if(!p) return;
+    if(p.pinned_at){ await q(sb.from("member_posts").update({pinned_at: null}).eq("id", id)); }
+    else{
+      await sb.from("member_posts").update({pinned_at: null}).eq("member_id", p.member_id).not("pinned_at", "is", null);
+      await q(sb.from("member_posts").update({pinned_at: new Date().toISOString()}).eq("id", id));
+    }
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function pinHomePost(id){ try{ await setSetting("home_pin", id); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function unpinHomePost(){ try{ await setSetting("home_pin", ""); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+function pinnedHomeHTML(){
+  const pid = setting("home_pin", "");
+  if(!pid) return "";
+  const p = (DB.memberPosts || []).find(x => x.id === pid);
+  if(!p || p.deleted_at) return "";
+  const a = memberById(p.member_id);
+  if(!a || a.page_locked || a.page_visible === false) return "";
+  return `<h2 class="sec" style="margin-top:20px">📌 منشور مثبّت</h2>
+  <div class="card" style="border:1.5px solid var(--go)">
+    <div class="row">
+      <span style="display:flex; align-items:center; gap:8px; cursor:pointer" onclick="go('memberPage','${a.id}')">${a.photo_url ? `<img src="${esc(a.photo_url)}" style="width:40px; height:40px; border-radius:50%; object-fit:cover" alt="">` : ""}<b>${esc(a.name)}</b></span>
+      <span class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</span>
+    </div>
+    ${p.body ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc(p.body)}</div>` : ""}
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%; border-radius:12px; margin-top:8px" alt="">` : ""}
+    ${mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "pinwho_" + p.id, true) : ""}
+    ${mpCommentsBox(p)}
+    ${postShareRowHTML("mp", p.id)}
+    ${isAdminSession() ? `<button class="btn small" style="margin-top:8px" onclick="unpinHomePost()">📌 إلغاء التثبيت من الرئيسية</button>` : ""}
+  </div>`;
+}
 async function softDelRow(table, id){
   const me = currentMember();
   const byName = isAdminSession() && (!me || me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : "");
@@ -1880,7 +1917,7 @@ let _mpFormOpen = false;
 function toggleMpForm(){ _mpFormOpen = !_mpFormOpen; render(); }
 function mpWallHTML(m, mine){
   const me2 = currentMember();
-  const posts = (DB.memberPosts || []).filter(p => p.member_id === m.id);
+  const posts = (DB.memberPosts || []).filter(p => p.member_id === m.id).slice().sort((a, b) => (b.pinned_at ? 1 : 0) - (a.pinned_at ? 1 : 0));
   const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active"));
   return `${canPost ? (_mpFormOpen ? `<div class="card">
     <b>✍️ انشر في صفحتك</b>
@@ -1891,12 +1928,13 @@ function mpWallHTML(m, mine){
     <button class="btn block" onclick="toggleMpForm()">إغلاق</button>
   </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="toggleMpForm()">➕ أضف منشوراً في صفحتك</button>`) : ""}
   ${posts.length ? posts.map(p => p.deleted_at ? "" : `<div class="card">
-    <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
+    <div class="mut" style="font-size:13px">${p.pinned_at ? "📌 مثبّت · " : ""}${fmtDateTime(p.created_at)}</div>
     ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
     ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
     ${mpCommentsBox(p)}
     ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+    ${(mine || isAdminSession()) ? `<button class="btn small" style="margin-top:8px" onclick="togglePinMp('${p.id}')">${p.pinned_at ? "📌 إلغاء التثبيت" : "📌 تثبيت في صفحتي"}</button>` : ""}
     ${postShareRowHTML("mp", p.id)}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
 }
