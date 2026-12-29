@@ -151,13 +151,14 @@ textarea.inp{min-height:84px; resize:vertical}
 #topbar{ position:fixed; top:0; left:0; right:0; z-index:300; display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top) + 8px) 14px 8px; background:#0c1f16; border-bottom:1px solid var(--line); transform:translateY(-110%); transition:transform .25s ease; }
 #topbar img{ width:36px; height:36px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover; }
 #topbar span{ font-weight:800; font-size:15.5px; color:var(--txt); }
+#homehead{position:fixed; top:calc(env(safe-area-inset-top, 0px) + 52px); left:0; right:0; max-width:560px; margin:0 auto; z-index:290; padding:8px 10px 10px; background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%); display:none}
 #tabbar{position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom, 0px) + 8px); z-index:300; background:rgba(13,36,23,.95); border:1px solid rgba(217,180,91,.55); border-radius:22px; padding:5px; box-shadow:0 10px 26px rgba(0,0,0,.45)}
 #tabbar button{flex:1; background:none; border:0; color:#b9cabd; font-family:inherit; font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 0 5px; cursor:pointer; position:relative; border-radius:16px}
 #tabbar button .ti{font-size:21px; line-height:1.15}
 #tabbar button.on{background:rgba(217,180,91,.20); color:#fff}
 #tabbar .bdg{position:absolute; top:2px; inset-inline-start:calc(50% - 2px); background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
 body.hasbar #app{padding-bottom:96px}
-body.hastop #app{padding-top:calc(env(safe-area-inset-top, 0px) + 62px)}
+
 @media (max-width:480px){ .balance-card .amt{font-size:28px} .apphead h1{font-size:19px} }
 html.noanim *, html.noanim *::before, html.noanim *::after { transition: none !important; animation: none !important; }
 html.noanim .tile:hover { transform: none; }
@@ -166,6 +167,7 @@ html.noanim .tile:hover { transform: none; }
 <body>
 <div class="wrap" id="app"><!-- تُبنى الواجهة بالجافاسكربت --></div>
 <div id="topbar"></div>
+<div id="homehead"></div>
 <nav id="tabbar" style="display:none"></nav>
 <div id="voucherPrint"></div>
 
@@ -296,7 +298,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-132";
+const APP_VERSION = "2026-12-29-133";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -342,6 +344,7 @@ function lockSave(key, info){
 /* ================= حالة التطبيق ================= */
 let DB = null;          // لقطة البيانات: members/dues/payments/expenses/contributions/announcements/complaints/requests
 let view = "home";
+let _homeHead = "";
 let viewArg = null;
 let editing = {};       // وضع التعديل للإدارة: {expense|contrib|ann|due|pay: id}
 function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id] = false; render(); }
@@ -595,6 +598,7 @@ function showMsg(id, text, ok){
 function backBtn(v){ return `<button class="backlink" onclick="goBack()">→ رجوع</button><div style="height:48px"></div>`; }
 
 function render(){
+  syncHomeHead();
   if(!sb){ renderSetupNotice(); return; }
   if(!DB){ $app.innerHTML = headHTML() + `<div class="empty">جارٍ التحميل…</div>`; return; }
   const V = {
@@ -616,7 +620,7 @@ function render(){
   (V[view] || vHome)();
   updateTabbar();
   updateTopbar();
-  if(view === "myrecord" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
+  syncHomeHead();
 }
 function logout(){ if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return; setSession(null); go("home"); }
 function renderSetupNotice(){
@@ -722,6 +726,13 @@ function homeFeedHTML(){
       ${postShareRowHTML("mp", p.id)}
     </div>`;
   }).join("");
+}
+function syncHomeHead(){
+  const hh = document.getElementById("homehead"); if(!hh) return;
+  if(view !== "home"){ hh.style.display = "none"; hh.innerHTML = ""; $app.style.paddingTop = ""; return; }
+  hh.innerHTML = _homeHead; hh.style.display = "block";
+  const tb = document.getElementById("topbar");
+  $app.style.paddingTop = ((tb ? tb.offsetHeight : 0) + hh.offsetHeight) + "px";
 }
 function updateTopbar(){
   const tb = document.getElementById("topbar"); if(!tb) return;
@@ -836,7 +847,7 @@ function vHome(){
   const _blockedHome = dismissedBlocked();
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
 
-  $app.innerHTML = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
+  _homeHead = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
   ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:235px; object-fit:cover; object-position:center 22%; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
@@ -855,8 +866,10 @@ function vHome(){
       <button class="btn block" style="text-align:start" onclick="goMyCard('pgSetCard')">⚙️ إعدادات صفحتي</button>
       <button class="btn block" style="text-align:start" onclick="goMyCard('pinCard')">🔑 تغيير الرقم السري</button>
       <button class="btn block" style="text-align:start" onclick="goMyCard('pushCard')">🔔 إشعارات التطبيق</button>
+      <button class="btn block" style="text-align:start; color:#ff9c8f" onclick="logout()">🚪 تسجيل الخروج</button>
     </div>
-  </div>` : ""}
+  </div>` : ""}`;
+  $app.innerHTML = `
   ${vis("welcome_visible") ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
     <div style="font-size:18px; font-weight:800">👋 أهلاً وسهلاً بيكم</div>
     <div style="margin-top:4px">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</div>
