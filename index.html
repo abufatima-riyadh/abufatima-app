@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-103";
+const APP_VERSION = "2026-12-29-104";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -415,7 +415,7 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
 const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
@@ -619,6 +619,27 @@ function hasNew(key){
   if(!seen) return true;
   return latestTime(items) > new Date(seen).getTime();
 }
+function homeFeedHTML(){
+  const me = currentMember();
+  const posts = (DB.memberPosts || []).slice(0, 20);
+  if(!posts.length) return "";
+  return `<h2 class="sec" style="margin-top:20px">📣 ${secTitle("feed")}</h2>` + posts.map(p => {
+    const a = memberById(p.member_id);
+    if(!a) return "";
+    const minePost = isAdminSession() || (me && me.id === p.member_id);
+    return `<div class="card">
+      <div style="display:flex; align-items:center; gap:10px; cursor:pointer" onclick="go('memberPage', '${a.id}')">
+        ${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:40px; height:40px; border-radius:50%; object-fit:cover">` : ""}
+        <div><b>${esc(a.name)}</b><div class="mut" style="font-size:12.5px">${fmtDateTime(p.created_at)}</div></div>
+      </div>
+      ${p.body ? `<div style="white-space:pre-wrap; margin-top:8px">${esc(p.body)}</div>` : ""}
+      ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
+      ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "hfwho_" + p.id, true) : ""}
+      ${mpCommentsBox(p)}
+      ${minePost ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+    </div>`;
+  }).join("");
+}
 function vHome(){
   const a = aggregates();
   const me = currentMember();
@@ -706,6 +727,7 @@ function vHome(){
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
   ${tilesHTML}
+  ${(me || isAdminSession()) && !_blockedHome && setting("home_feed", "1") !== "0" ? homeFeedHTML() : ""}
   ${(me || isAdminSession()) && vis("search_visible") && !_blockedHome ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن أي شي: عضو، مقال، مناسبة، شخصية، تعزية…" oninput="homeSearch(this)">
     <div id="homeSearchResults"></div>
@@ -1509,9 +1531,9 @@ const CREACT = {
   med:  {table: "media_comments", fk: "media_id", db: "medComments"},
   mp:   {table: "member_post_comments", fk: "post_id", db: "mpComments"}
 };
-function whoListHTML(reactions, authorId, key){
+function whoListHTML(reactions, authorId, key, forAll){
   const me = currentMember();
-  if(!(isAdminSession() || (me && authorId && me.id === authorId))) return "";
+  if(!forAll && !(isAdminSession() || (me && authorId && me.id === authorId))) return "";
   if(!reactions || !reactions.length) return "";
   return `<div style="margin-top:8px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${reactions.length})</button>
   <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span><span>${esc(rm ? rm.name : "إدارة اللجنة")}</span></div>`; }).join("")}</div></div>`;
@@ -3126,6 +3148,7 @@ function vCustomize(){
     ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا صفحتهم الشخصية وإنذاراتهم")}
     ${czPermRow("block_dismissed_page", "حظر الصفحة الشخصية عن العضو المفصول نفسه لحد ما يرجع نشط")}
     ${czPermRow("block_dismissed_login", "منع العضو المفصول من تسجيل الدخول أصلاً — مع إشعار اعتذار من الرابطة")}
+    ${czPermRow("home_feed", "منشورات الأعضاء في الصفحة الرئيسية (الكل يقرأ ويتفاعل ويعلّق — والتحكم لصاحب المنشور والإدارة)")}
     ${czPermRow("profile_edit", "تعديل الملف الشخصي في «الصفحة الشخصية» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
