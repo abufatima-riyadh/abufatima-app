@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-69";
+const APP_VERSION = "2026-12-29-70";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -390,7 +390,7 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", tools: "أدوات الإدارة", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", balance: "الرصيد المرحل", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
 const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
@@ -529,7 +529,7 @@ function render(){
     members: vMembers, memberDetail: vMemberDetail, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
-    tools: vTools, customize: vCustomize
+    balance: vBalance, customize: vCustomize
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
@@ -663,7 +663,7 @@ function vHome(){
     ${tile("expenses", "💸", "المصاريف")}
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
-    ${tile("tools", "🧰", "أدوات الإدارة")}
+    ${tile("balance", "💰", "الرصيد المرحل")}
     ${tile("customize", "⚙️", "الضبط والتعديلات")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
@@ -1745,7 +1745,7 @@ function vMembers(){
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${DB.members.filter(m => m.is_admin_account).map(memberRowHTML).join("")}
-    ${realMembers().length ? realMembers().map(memberRowHTML).join("") : `<div class="empty">لا يوجد أعضاء بعد — أضف عضواً أو استورد كشف الأعضاء من «أدوات الإدارة»</div>`}
+    ${realMembers().length ? realMembers().map(memberRowHTML).join("") : `<div class="empty">لا يوجد أعضاء بعد — أضف عضواً أو استورد كشف الأعضاء من «الضبط والتعديلات»</div>`}
   </div>`;
 }
 async function addMember(){
@@ -2433,32 +2433,6 @@ function vCustomize(){
     <button class="btn primary block" style="margin-top:10px" onclick="saveVisChanges()">حفظ</button>
     <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
   </div>
-  <div class="card"><p class="mut" style="margin:0">باقي أدوات الإدارة (الرصيد المرحل، رقم إشعارات الإدارة، النسخ الاحتياطي والاستيراد) موجودة في «🧰 أدوات الإدارة».</p></div>`;
-}
-function vTools(){
-  if(!guardAdmin()) return;
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">إدارة الأدوات — صلاحيات الإظهار</h2>
-  <div class="card">
-    <p class="mut">من هنا تتحكم الإدارة في إظهار الأقسام وإخفائها عن الأعضاء والزوار. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p>
-    ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
-    ${permRow("announcements_visible", "المناسبات والأخبار")}
-    ${permRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
-    ${permRow("dismissed_visible", "قائمة المفصولين")}
-    ${permRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
-    ${permRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
-    ${permRow("contributions_visible", "المساهمات والتبرعات")}
-    ${permRow("condolences_visible", "قسم التعزية")}
-    <div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح" : "مقفل"}</div></div>
-    <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div>
-    ${permRow2("honorees_visible", "media_visible", "تكريم الشخصيات")}
-    ${permRow2("achievements_visible", "media_visible", "إنجازات اللجنة")}
-    ${permRow2("village_visible", "media_visible", "مناظر ومناسبات القرية")}
-    ${permRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
-    ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
-    <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
-    <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
-  </div>
   <h2 class="sec">إشعارات الإدارة</h2>
   <div class="card">
     <b>إشعار طلبات تسجيل الدخول الجديدة</b>
@@ -2468,15 +2442,6 @@ function vTools(){
     <button class="btn primary block" onclick="saveAdminNotifyPhone()">حفظ الرقم</button>
     <p class="mut" id="push_state">جارٍ فحص حالة الإشعارات…</p>
     <button class="btn block" id="push_btn" onclick="enablePush(document.getElementById('anp_phone').value.trim(), 'anp_msg')">🔔 تفعيل إشعارات الإدارة على الجهاز دا</button>
-  </div>
-  <h2 class="sec">الرصيد المرحل</h2>
-  <div class="card">
-    <b>رصيد مرحل لبداية السنة</b>
-    <p class="mut">المبلغ المرحّل من السنة الماضية يدخل في رصيد اللجنة مباشرة. عدّله هنا مع تفاصيله (من أين جاء) وسيظهر في الرئيسية ضمن أرقام اللجنة.</p>
-    <label class="f">مبلغ الرصيد المرحل (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${esc(setting("opening_balance", "0"))}">
-    <label class="f">تفاصيل الرصيد المرحل</label><input class="inp" id="ob_note" value="${esc(setting("opening_balance_note", ""))}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
-    ${msgHTML("ob_msg")}
-    <button class="btn primary block" onclick="saveOpeningBalance()">حفظ الرصيد المرحل</button>
   </div>
   <h2 class="sec">النسخ الاحتياطي والاستيراد</h2>
   <div class="card">
@@ -2502,6 +2467,20 @@ function vTools(){
     <button class="btn block" onclick="importJSON()">استعادة النسخة</button>
   </div>`;
   refreshPushState();
+}
+function vBalance(){
+  if(!guardAdmin()) return;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">💰 ${secTitle("balance", "الرصيد المرحل")}</h2>
+  <div class="card">
+    <b>رصيد مرحل لبداية السنة</b>
+    <p class="mut">المبلغ المرحّل من السنة الماضية يدخل في رصيد اللجنة مباشرة. عدّله هنا مع تفاصيله (من أين جاء) وسيظهر في الرئيسية ضمن أرقام اللجنة.</p>
+    <label class="f">مبلغ الرصيد المرحل (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${esc(setting("opening_balance", "0"))}">
+    <label class="f">تفاصيل الرصيد المرحل</label><input class="inp" id="ob_note" value="${esc(setting("opening_balance_note", ""))}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
+    ${msgHTML("ob_msg")}
+    <button class="btn primary block" onclick="saveOpeningBalance()">حفظ الرصيد المرحل</button>
+  </div>
+  <div class="card"><p class="mut" style="margin:0">رصيد اللجنة في الرئيسية = الرصيد المرحل + مدفوعات السنة الحالية − مصاريف السنة الحالية. القسم دا للإدارة فقط.</p></div>`;
 }
 function exportJSON(){
   const payload = {app: "abufatima-committee", exported_at: new Date().toISOString(), ...DB};
