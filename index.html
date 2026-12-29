@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-94";
+const APP_VERSION = "2026-12-29-95";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1486,6 +1486,15 @@ function mpReactBar(p){
     return `<button class="btn small ${mine ? "gold" : ""}" onclick="toggleMpReact('${p.id}','${e}')">${e} ${counts[e] || ""}</button>`;
   }).join("")}</div>`;
 }
+function mpWhoHTML(p){
+  const me = currentMember();
+  if(!(isAdminSession() || (me && me.id === p.member_id))) return "";
+  const list = (DB.mpReacts || []).filter(r => r.post_id === p.id);
+  if(!list.length) return "";
+  const key = "who_" + p.id;
+  return `<div style="margin-top:6px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${list.length})</button>
+  <div id="cbox_${key}" style="display:none; margin-top:6px">${list.map(r => { const rm = memberById(r.member_id); return `<div class="row"><span style="font-size:17px">${r.emoji}</span><span>${esc(rm ? rm.name : "عضو")}</span></div>`; }).join("")}</div></div>`;
+}
 async function toggleMpReact(postId, emoji){
   const me = currentMember(); if(!me) return;
   try{
@@ -1575,7 +1584,7 @@ function vMemberPage(){
     <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
     ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
-    ${setting("page_react", "1") !== "0" ? mpReactBar(p) : ""}
+    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + mpWhoHTML(p) : ""}
     ${mpCommentsBox(p)}
     ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
