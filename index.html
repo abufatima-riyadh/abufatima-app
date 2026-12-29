@@ -139,6 +139,8 @@ textarea.inp{min-height:84px; resize:vertical}
 .voucher .sigs .sig{text-align:center}
 .voucher .sigs .sigline{border-bottom:1.5px solid #12315e; width:150px; margin-top:26px}
 @media (max-width:480px){ .balance-card .amt{font-size:28px} .apphead h1{font-size:19px} }
+html.noanim *, html.noanim *::before, html.noanim *::after { transition: none !important; animation: none !important; }
+html.noanim .tile:hover { transform: none; }
 </style>
 </head>
 <body>
@@ -272,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-67";
+const APP_VERSION = "2026-12-29-68";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -376,15 +378,28 @@ function applyBackground(){
   b.style.backgroundSize = ""; b.style.backgroundPosition = ""; b.style.backgroundAttachment = "";
   if(BG_STYLES[st]) b.style.background = BG_STYLES[st];
 }
+function applyAnim(){
+  const off = setting("anim", "on") === "off";
+  document.documentElement.classList.toggle("noanim", off);
+  try{ localStorage.setItem("appanim", off ? "off" : "on"); }catch(e){}
+}
 function applyDesign(){
   applyTheme(setting("theme", "green"));
   applyFontScale(setting("font_scale", "1"));
   applyBackground();
+  applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
 const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", tools: "أدوات الإدارة", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
-try{ const _t = localStorage.getItem("apptheme"); if(_t && THEMES[_t]) { const _tv = THEMES[_t]; THEME_VARS.forEach(v => { if(_tv[v]) document.documentElement.style.setProperty(v, _tv[v]); }); } const _f = parseFloat(localStorage.getItem("appfont")) || 1; if(_f > 1){ document.documentElement.style.fontSize = (16 * _f) + "px"; } }catch(e){}
+/* ===== ترتيب الأقسام في الرئيسية ===== */
+const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
+function orderKeys(){
+  const known = [...SEC_ORDER_DEFAULT, ...(DB.custom || []).map(cs => "cs_" + cs.id)];
+  const saved = setting("sec_order", "").split(",").map(x => x.trim()).filter(x => known.includes(x));
+  return [...saved, ...known.filter(k => !saved.includes(k))];
+}
+try{ const _t = localStorage.getItem("apptheme"); if(_t && THEMES[_t]) { const _tv = THEMES[_t]; THEME_VARS.forEach(v => { if(_tv[v]) document.documentElement.style.setProperty(v, _tv[v]); }); } const _f = parseFloat(localStorage.getItem("appfont")) || 1; if(_f > 1){ document.documentElement.style.fontSize = (16 * _f) + "px"; } if(localStorage.getItem("appanim") === "off") document.documentElement.classList.add("noanim"); }catch(e){}
 function vis(key){ return setting(key, "1") !== "0"; }
 async function toggleSetting(key){
   try{
@@ -562,6 +577,29 @@ function vHome(){
       <span class="tnum">${++tileN}</span><span class="grow">${secTitle(v, label)}</span><span class="ic">${ic}</span>
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
+  const _tiles = [];
+  const _T = (key, fn) => { _tiles.push({key, fn}); };
+  _T("myrecord", () => me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : "");
+  _T("warnings", () => me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : "");
+  if(!me){ _T("login", () => tile("login", "🔑", "دخول الأعضاء")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
+  _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
+  _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
+  _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
+  _T("unemployed", () => isAdminSession() || vis2("unemployed_visible", "tags_visible") ? tile("unemployed", "📋", "لا يعمل") : "");
+  _T("finalexit", () => isAdminSession() || vis2("finalexit_visible", "tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : "");
+  _T("contributions", () => isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : "");
+  _T("condolences", () => isAdminSession() || vis("condolences_visible") ? tile("condolences", "🕊️", "التعزية") : "");
+  if(!(me && me.status === "dismissed" && !me.is_admin_account)){
+    _T("honorees", () => isAdminSession() || vis2("honorees_visible", "media_visible") ? tile("honorees", "🏅", "تكريم الشخصيات") : "");
+    _T("achievements", () => isAdminSession() || vis2("achievements_visible", "media_visible") ? tile("achievements", "🏆", "إنجازات اللجنة") : "");
+    _T("village", () => isAdminSession() || vis2("village_visible", "media_visible") ? tile("village", "🏡", "مناظر ومناسبات القرية") : "");
+    _T("personalities", () => isAdminSession() || vis2("personalities_visible", "media_visible") ? tile("personalities", "🌟", "رموز وشخصيات") : "");
+    (DB.custom || []).filter(cs => isAdminSession() || vis2("cs_" + cs.id + "_visible", "media_visible")).forEach(cs => _T("cs_" + cs.id, () => tile("cs_" + cs.id, cs.icon || "📌", cs.title)));
+  }
+  _T("magazine", () => isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : "");
+  const _ord = orderKeys();
+  _tiles.sort((x, y) => _ord.indexOf(x.key) - _ord.indexOf(y.key));
+  const tilesHTML = _tiles.map(t => t.fn()).filter(Boolean).join("\n");
   $app.innerHTML = headHTML() + `
   ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:190px; object-fit:cover; display:block">${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
@@ -587,10 +625,6 @@ function vHome(){
   </div>` : ""}
   ${vis("yearbar_visible") ? `<div class="card" style="text-align:center; padding:8px 12px"><b style="font-size:17.5px">📅 سنة ${new Date().getFullYear()}</b></div>` : ""}
   ${!me ? pendingCardHTML() : ""}
-  ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
-    <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
-    <div id="homeSearchResults"></div>
-  </div>` : ""}
   ${latest && (isAdminSession() || vis("announcements_visible")) ? `
   <div class="card" style="border-color:var(--gold)">
     <div class="mut">📣 أحدث إعلان — ${fmtDateTime(latest.created_at)}</div>
@@ -612,19 +646,11 @@ function vHome(){
   </div>
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
-  ${me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : ""}
-  ${me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : ""}
-  ${!me ? tile("login", "🔑", "دخول الأعضاء") + tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)") : ""}
-  ${isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : ""}
-  ${isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : ""}
-  ${isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : ""}
-  ${isAdminSession() || vis2("unemployed_visible", "tags_visible") ? tile("unemployed", "📋", "لا يعمل") : ""}
-  ${isAdminSession() || vis2("finalexit_visible", "tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : ""}
-  ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
-  ${isAdminSession() || vis("condolences_visible") ? tile("condolences", "🕊️", "التعزية") : ""}
-  ${(me && me.status === "dismissed" && !me.is_admin_account) ? "" : (isAdminSession() || vis2("honorees_visible", "media_visible") ? tile("honorees", "🏅", "تكريم الشخصيات") : "") + (isAdminSession() || vis2("achievements_visible", "media_visible") ? tile("achievements", "🏆", "إنجازات اللجنة") : "") + (isAdminSession() || vis2("village_visible", "media_visible") ? tile("village", "🏡", "مناظر ومناسبات القرية") : "") + (isAdminSession() || vis2("personalities_visible", "media_visible") ? tile("personalities", "🌟", "رموز وشخصيات") : "")}
-  ${(me && me.status === "dismissed" && !me.is_admin_account) ? "" : (DB.custom || []).filter(cs => isAdminSession() || vis2("cs_" + cs.id + "_visible", "media_visible")).map(cs => tile("cs_" + cs.id, cs.icon || "📌", cs.title)).join("")}
-  ${isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : ""}
+  ${tilesHTML}
+  ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
+    <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
+    <div id="homeSearchResults"></div>
+  </div>` : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "إدارة الأعضاء")}
@@ -2134,7 +2160,7 @@ async function saveTexts(){
 /* مسودات الضبط: لا شيء يُحفظ إلا بزر حفظ */
 let _czDesign = null;
 let _czVisDraft = {};
-function czDesignState(){ if(!_czDesign) _czDesign = {theme: setting("theme", "green"), font: setting("font_scale", "1"), bg: setting("bg_style", "default")}; return _czDesign; }
+function czDesignState(){ if(!_czDesign) _czDesign = {theme: setting("theme", "green"), font: setting("font_scale", "1"), bg: setting("bg_style", "default"), anim: setting("anim", "on")}; return _czDesign; }
 function czPick(group, v){
   czDesignState()[group] = v;
   document.querySelectorAll('[data-cz="' + group + '"]').forEach(b => b.classList.toggle("gold", b.dataset.v === v));
@@ -2145,6 +2171,7 @@ async function saveDesign(){
     await setSetting("theme", d.theme);
     await setSetting("font_scale", d.font);
     await setSetting("bg_style", d.bg);
+    await setSetting("anim", d.anim);
     _czDesign = null;
     applyDesign();
     showMsg("cz_design_msg", "اتحفظ التصميم ✅"); render();
@@ -2179,6 +2206,28 @@ async function saveVisChanges(){
     _czVisDraft = {};
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+/* ترتيب الأقسام — مسودة لا تُحفظ إلا بزر حفظ الترتيب */
+let _czOrder = null;
+function czOrderState(){ if(!_czOrder) _czOrder = orderKeys(); return _czOrder; }
+function czOrderLabel(k){
+  if(k.startsWith("cs_")){ const cs = (DB.custom || []).find(c => "cs_" + c.id === k); return cs ? (cs.icon || "📌") + " " + cs.title : k; }
+  return secTitle(k);
+}
+function czOrderListHTML(){
+  const a = czOrderState();
+  return a.map((k, i) => `<div class="row"><div><div class="nm">${i + 1}. ${esc(czOrderLabel(k))}</div></div><span><button class="btn small" onclick="czMove('${k}', -1)" ${i === 0 ? "disabled" : ""}>⬆</button> <button class="btn small" onclick="czMove('${k}', 1)" ${i === a.length - 1 ? "disabled" : ""}>⬇</button></span></div>`).join("");
+}
+function czMove(k, dir){
+  const a = czOrderState(); const i = a.indexOf(k); const j = i + dir;
+  if(i < 0 || j < 0 || j >= a.length) return;
+  const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  const el = document.getElementById("cz_order_list");
+  if(el) el.innerHTML = czOrderListHTML();
+}
+async function saveOrder(){
+  try{ await setSetting("sec_order", czOrderState().join(",")); _czOrder = null; showMsg("cz_order_msg", "اتحفظ الترتيب ✅"); }
+  catch(e){ showMsg("cz_order_msg", "حدث خطأ: " + e.message); }
 }
 async function uploadBgImage(){
   const btn = document.getElementById("cz_bgbtn");
@@ -2271,6 +2320,7 @@ function vCustomize(){
   const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
   const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')">${label}</button>`;
+  const anb = (v, label) => `<button class="btn small ${dst.anim === v ? "gold" : ""}" data-cz="anim" data-v="${v}" onclick="czPick('anim','${v}')">${label}</button>`;
   const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')">${label}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">⚙️ الضبط والتعديلات</h2>
@@ -2293,6 +2343,10 @@ function vCustomize(){
     <b style="display:block; margin-top:14px">حجم الخط</b>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
       ${fsb("1", "عادي")}${fsb("1.15", "كبير")}${fsb("1.3", "أكبر")}
+    </div>
+    <b style="display:block; margin-top:14px">التحريك (حركة الأزرار والانتقالات)</b>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
+      ${anb("on", "التحريك يعمل")}${anb("off", "التحريك متوقف")}
     </div>
     <b style="display:block; margin-top:14px">خلفية التطبيق</b>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
@@ -2337,6 +2391,13 @@ function vCustomize(){
     ${czPermRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     ${czPermRow("magazine_open", "نشر الأعضاء في مجلة أشكانية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
+  </div>
+  <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في الصفحة الرئيسية عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
+    <div id="cz_order_list">${czOrderListHTML()}</div>
+    ${msgHTML("cz_order_msg")}
+    <button class="btn primary block" onclick="saveOrder()">حفظ الترتيب</button>
   </div>
   <h2 class="sec">أسماء الأقسام</h2>
   <div class="card">
