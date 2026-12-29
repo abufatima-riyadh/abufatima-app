@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-85";
+const APP_VERSION = "2026-12-29-86";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1093,7 +1093,7 @@ async function filesAreClean(files, msgId){
   }
   return true;
 }
-async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); _czEdit.vis = false; _czSavedAt.vis = Date.now(); render(); }
+async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); _czEdit.inter = false; _czSavedAt.inter = Date.now(); render(); }
 const INTERACT = {
   ann:  {ct: "announcement_comments", fk: "announcement_id", ck: "annComments"},
   cond: {rt: "condolence_reactions", ct: "condolence_comments", fk: "condolence_id", rk: "condReacts", ck: "condComments"},
@@ -2580,6 +2580,18 @@ async function saveDesign(){
     showMsg("cz_design_msg", "اتحفظ التصميم ✅"); _czEdit.design = false; _czSavedAt.design = Date.now(); render();
   }catch(e){ showMsg("cz_design_msg", "حدث خطأ: " + e.message); }
 }
+let _czGroup = "vis";
+function czGrp(g){ _czGroup = g; return ""; }
+const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
+const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "new_badges", "profanity_filter", "image_filter"];
+function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
+async function saveVisGroup(g){
+  try{
+    for(const k of Object.keys(_czVisDraft).filter(k => visGroupOf(k) === g)){ await setSetting(k, _czVisDraft[k] ? "1" : "0"); delete _czVisDraft[k]; }
+    _czEdit[g] = false; _czSavedAt[g] = Date.now();
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function czVisState(key){ return (key in _czVisDraft) ? _czVisDraft[key] : vis(key); }
 function czVisState2(k, l){ return (k in _czVisDraft) ? _czVisDraft[k] : vis2(k, l); }
 function czRefreshRow(id, on){
@@ -2596,20 +2608,12 @@ function czPermRow(key, label, w){
   const on = czVisState(key);
   const onTxt = w ? w[0] : "ظاهر", offTxt = w ? w[1] : "مخفي", btnOn = w ? w[2] : "إخفاء", btnOff = w ? w[3] : "إظهار";
   return `<div class="row" id="czrow_${key}" data-ontxt="${onTxt}" data-offtxt="${offTxt}" data-btnon="${btnOn}" data-btnoff="${btnOff}"><div><div class="nm">${label}</div><div class="dt">${on ? onTxt : offTxt}</div></div>
-  <button class="btn small ${on ? "" : "gold"}" ${_czEdit.vis ? "" : "disabled"} onclick="czToggleVis('${key}')">${on ? btnOn : btnOff}</button></div>`;
+  <button class="btn small ${on ? "" : "gold"}" ${_czEdit[_czGroup] ? "" : "disabled"} onclick="czToggleVis('${key}')">${on ? btnOn : btnOff}</button></div>`;
 }
 function czPermRow2(k, l, label){
   const on = czVisState2(k, l);
   return `<div class="row" id="czrow_${k}"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
-  <button class="btn small ${on ? "" : "gold"}" ${_czEdit.vis ? "" : "disabled"} onclick="czToggleVis2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
-}
-async function saveVisChanges(){
-  try{
-    for(const k of Object.keys(_czVisDraft)) await setSetting(k, _czVisDraft[k] ? "1" : "0");
-    _czVisDraft = {};
-    _czEdit.vis = false; _czSavedAt.vis = Date.now();
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
+  <button class="btn small ${on ? "" : "gold"}" ${_czEdit[_czGroup] ? "" : "disabled"} onclick="czToggleVis2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
 }
 /* ترتيب الأقسام — مسودة لا تُحفظ إلا بزر حفظ الترتيب */
 let _czOrder = null;
@@ -2783,16 +2787,16 @@ function vCustomize(){
   </div>
   <h2 class="sec">عناصر الصفحة الرئيسية</h2>
   <div class="card">
-    ${czPermRow("cover_visible", "صورة الغلاف في أعلى الرئيسية")}
+    ${czGrp("home_el")}${czPermRow("cover_visible", "صورة الغلاف في أعلى الرئيسية")}
     ${czPermRow("clock_visible", "الساعة والتاريخ (ميلادي وهجري)")}
     ${czPermRow("welcome_visible", "بطاقة الترحيب")}
     ${czPermRow("notice_visible", "سطر التنبيه تحت الترحيب")}
     ${czPermRow("yearbar_visible", "شريط السنة")}
-    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
+    ${czSaveBtnHTML("home_el", "saveVisGroup('home_el')", "حفظ")}
   </div>
   <h2 class="sec">إظهار وإخفاء الأقسام</h2>
   <div class="card">
-    ${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
+    ${czGrp("vis")}${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
     ${czPermRow("announcements_visible", "المناسبات والأخبار")}
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
@@ -2808,7 +2812,7 @@ function vCustomize(){
     ${czPermRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
     ${czPermRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     ${czPermRow("magazine_open", "نشر الأعضاء في مجلة أشكانية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
-    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
+    ${czSaveBtnHTML("vis", "saveVisGroup('vis')", "حفظ")}
   </div>
   <h2 class="sec">الرصيد المرحل (حسب السنة)</h2>
   <div class="card">
@@ -2829,7 +2833,7 @@ function vCustomize(){
   </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
   <h2 class="sec">تحكم التفاعلات والتعليقات</h2>
   <div class="card">
-    ${czPermRow("magazine_react", "تفاعلات مقالات المجلة (الإعجاب والوجوه)")}
+    ${czGrp("inter")}${czPermRow("magazine_react", "تفاعلات مقالات المجلة (الإعجاب والوجوه)")}
     ${czPermRow("magazine_comments_open", "تعليقات المجلة", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("pers_react", "تفاعلات رموز وشخصيات")}
     ${czPermRow("pers_comments_open", "تعليقات رموز وشخصيات", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
@@ -2843,11 +2847,11 @@ function vCustomize(){
     ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
     ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
     <label class="f">كلمات إضافية للحظر (كل كلمة أو عبارة في سطر — بتتضاف لقائمة جاهزة)</label>
-    <textarea class="inp" id="cz_badwords" ${edV} rows="3" placeholder="كلمة إضافية…">${esc(setting("bad_words", ""))}</textarea>
-    ${_czEdit.vis ? `<button class="btn block" style="margin-top:8px" onclick="saveBadWords()">حفظ الكلمات الإضافية</button>` : ""}
+    <textarea class="inp" id="cz_badwords" ${_czEdit.inter ? "" : "disabled"} rows="3" placeholder="كلمة إضافية…">${esc(setting("bad_words", ""))}</textarea>
+    ${_czEdit.inter ? `<button class="btn block" style="margin-top:8px" onclick="saveBadWords()">حفظ الكلمات الإضافية</button>` : ""}
     <div class="hint">فحص الصور بيشتغل بالذكاء الاصطناعي داخل جوال العضو نفسه أول مرة بيحتاج إنترنت لتحميل نموذج الفحص، والفيديو بيتفحص من لقطة من وسطو. الفحص مساعد وما بيغني عن متابعة الإدارة.</div>
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
-    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
+    ${czSaveBtnHTML("inter", "saveVisGroup('inter')", "حفظ")}
   </div>
   <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
   <div class="card">
@@ -2882,9 +2886,9 @@ function vCustomize(){
     <button class="btn primary block" onclick="addCustomSection()">➕ إضافة القسم</button>
     ${(DB.custom || []).length ? `<div style="margin-top:14px"><b>الأقسام المضافة:</b></div>` + (DB.custom || []).map(cs => `
     <div class="row" id="czrow_cs_${cs.id}_visible"><div><div class="nm">${esc(cs.icon || "📌")} ${esc(cs.title)}</div><div class="dt">${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "ظاهر" : "مخفي"}</div></div>
-    <span><button class="btn small ${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="czToggleVis2('cs_${cs.id}_visible','media_visible')" ${edV}>${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
+    <span><button class="btn small ${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="czToggleVis2('cs_${cs.id}_visible','media_visible')" ${_czEdit.secs ? "" : "disabled"}>${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
     <button class="btn small danger" onclick="delCustomSection('${cs.id}', '${esc(cs.title)}')">حذف</button></span></div>`).join("") : ""}
-    ${czSaveBtnHTML("vis", "saveVisChanges()", "حفظ")}
+    ${czSaveBtnHTML("secs", "saveVisGroup('secs')", "حفظ")}
     <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
   </div>
   <h2 class="sec">إشعارات الإدارة</h2>
