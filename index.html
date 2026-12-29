@@ -298,7 +298,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-135";
+const APP_VERSION = "2026-12-29-136";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -849,15 +849,15 @@ function vHome(){
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
 
   _homeHead = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
-  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:235px; object-fit:cover; object-position:center 22%; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
+  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:170px; object-fit:cover; object-position:center 22%; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
   </div>` : ""}
-  ${me && !me.is_admin_account ? `<div style="position:relative; z-index:5; display:flex; align-items:flex-end; gap:12px; ${vis("cover_visible") && setting("cover_image", "") ? "margin:-23px 12px 0;" : "margin:2px 12px 0;"}">
+  ${me && !me.is_admin_account ? `<div style="position:relative; z-index:5; display:flex; align-items:flex-end; gap:12px; ${vis("cover_visible") && setting("cover_image", "") ? "margin:-32px 12px 0;" : "margin:2px 12px 0;"}">
     <div style="cursor:pointer; display:flex; align-items:flex-end; gap:12px" onclick="go('myrecord')">
-      ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:var(--card2); box-shadow:0 6px 16px rgba(0,0,0,.35)">` : `<div style="width:46px; height:46px; flex:none; border-radius:50%; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:var(--gold); box-shadow:0 6px 16px rgba(0,0,0,.35)">${esc((me.name || "؟").trim().charAt(0))}</div>`}
-      <div style="padding-bottom:5px"><div style="font-weight:800; font-size:15px">${esc(me.name)}</div>
+      ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:var(--card2); box-shadow:0 6px 16px rgba(0,0,0,.35)">` : `<div style="width:64px; height:64px; flex:none; border-radius:50%; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:27px; font-weight:800; color:var(--gold); box-shadow:0 6px 16px rgba(0,0,0,.35)">${esc((me.name || "؟").trim().charAt(0))}</div>`}
+      <div style="padding-bottom:5px"><div style="font-weight:800; font-size:16.5px">${esc(me.name)}</div>
       <div class="mut" style="font-size:13px">اضغط هنا للدخول إلى صفحتك الشخصية</div></div>
     </div>
     <button class="btn small" style="margin-inline-start:auto; margin-bottom:8px; font-size:16px; padding:7px 13px" onclick="toggleMemberMenu()">☰</button>
@@ -871,8 +871,8 @@ function vHome(){
     </div>
   </div>` : ""}
   ${me && me.is_admin_account ? `<div style="position:relative; z-index:5; display:flex; align-items:center; gap:12px; margin:2px 12px 0">
-    <img src="${LOGO}" alt="" style="width:46px; height:46px; border-radius:50%; border:3px solid var(--gold); background:#fff; object-fit:cover">
-    <div><div style="font-weight:800; font-size:15px">${esc(me.name)}</div>
+    <img src="${LOGO}" alt="" style="width:56px; height:56px; border-radius:50%; border:3px solid var(--gold); background:#fff; object-fit:cover">
+    <div><div style="font-weight:800; font-size:16.5px">${esc(me.name)}</div>
     <div class="mut" style="font-size:13px">حساب إدارة التطبيق</div></div>
     <button class="btn small" style="margin-inline-start:auto; font-size:16px; padding:7px 13px" onclick="toggleAdminMenu()">☰</button>
     <div id="adminMenu" style="display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:130; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px; min-width:240px; box-shadow:0 14px 30px rgba(0,0,0,.45)">
