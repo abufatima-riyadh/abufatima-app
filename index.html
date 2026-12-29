@@ -148,6 +148,9 @@ textarea.inp{min-height:84px; resize:vertical}
 .balance-card{border:1.5px solid var(--gold); box-shadow:0 8px 22px rgba(0,0,0,.35); position:relative; overflow:hidden}
 .balance-card::after{content:""; position:absolute; inset:0; background:radial-gradient(circle at 85% 12%, rgba(217,180,91,.28), transparent 55%); pointer-events:none}
 .balance-card .amt{color:#ffe9a8; text-shadow:0 2px 10px rgba(0,0,0,.3)}
+#topbar{ position:fixed; top:0; left:0; right:0; z-index:300; display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top) + 8px) 14px 8px; background:rgba(10,26,18,.88); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--line); transform:translateY(-110%); transition:transform .25s ease; }
+#topbar img{ width:36px; height:36px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover; }
+#topbar span{ font-weight:800; font-size:15.5px; color:var(--txt); }
 #tabbar{position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom, 0px) + 8px); z-index:300; background:rgba(13,36,23,.95); border:1px solid rgba(217,180,91,.55); border-radius:22px; padding:5px; box-shadow:0 10px 26px rgba(0,0,0,.45)}
 #tabbar button{flex:1; background:none; border:0; color:#b9cabd; font-family:inherit; font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 0 5px; cursor:pointer; position:relative; border-radius:16px}
 #tabbar button .ti{font-size:21px; line-height:1.15}
@@ -161,6 +164,7 @@ html.noanim .tile:hover { transform: none; }
 </head>
 <body>
 <div class="wrap" id="app"><!-- تُبنى الواجهة بالجافاسكربت --></div>
+<div id="topbar"></div>
 <nav id="tabbar" style="display:none"></nav>
 <div id="voucherPrint"></div>
 
@@ -291,7 +295,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-126";
+const APP_VERSION = "2026-12-29-127";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -610,6 +614,7 @@ function render(){
   }
   (V[view] || vHome)();
   updateTabbar();
+  updateTopbar();
   if(view === "myrecord" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
 }
 function logout(){ if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return; setSession(null); go("home"); }
@@ -717,6 +722,13 @@ function homeFeedHTML(){
     </div>`;
   }).join("");
 }
+function updateTopbar(){
+  const tb = document.getElementById("topbar"); if(!tb) return;
+  const show = view === "home" && window.scrollY > 150;
+  if(show && !tb.dataset.built){ tb.dataset.built = "1"; tb.innerHTML = `<img src="${LOGO}" alt="شعار الرابطة"><span>${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</span>`; }
+  tb.style.transform = show ? "translateY(0)" : "translateY(-110%)";
+}
+window.addEventListener("scroll", () => { updateTopbar(); }, {passive: true});
 function updateTabbar(){
   const bar = document.getElementById("tabbar");
   if(!bar) return;
@@ -3290,6 +3302,13 @@ async function approveRequest(id){
     if(!m.phone) await q(sb.from("members").update({phone: r.phone}).eq("id", m.id));
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
     recordNotif("✅ تمت الموافقة على طلبك", "تمت الموافقة على طلب تسجيلك — افتح التطبيق وأنشئ رقمك السري للدخول", "approval", m.id);
+    try{
+      const aid = adminAccountId();
+      if(aid && aid !== m.id){
+        await sb.from("messages").insert({sender_id: aid, recipient_id: m.id, body: "👋 أهلاً وسهلاً بيك يا " + m.name + " في تطبيق رابطة أبناء أبو فاطمة بالرياض — نورتنا بانضمامك. هنا بتلقى صفحتك وسجلك وأخبار الرابطة ومنشورات الأعضاء، وتقدر تتواصل مع أهلك وأصحابك. أي استفسار أو مساعدة، لجنة الرابطة في خدمتك. — إدارة اللجنة"});
+        recordNotif("👋 أهلاً بيك في تطبيق الرابطة", "وصاتك رسالة ترحيبية من إدارة اللجنة — افتح قسم الرسائل", "welcome", m.id);
+      }
+    }catch(_){ }
     fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
       method: "POST",
       headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
