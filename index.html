@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-79";
+const APP_VERSION = "2026-12-29-80";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -509,7 +509,11 @@ function go(v, arg, isBack){
     if(v === "home"){ navStack.length = 0; }
     else if(v !== view || (arg ?? null) !== viewArg){ navStack.push({v: view, a: viewArg}); if(navStack.length > 50) navStack.shift(); }
   }
-  view = v; viewArg = arg ?? null; render();
+  view = v; viewArg = arg ?? null;
+  const _skMap = {magazinePost: "magazine", personality: "personalities"};
+  const _sk = _skMap[v] || v;
+  if(["magazine", "personalities", "condolences", "contributions", "warnings", "honorees", "achievements", "village"].includes(_sk) || (typeof _sk === "string" && _sk.startsWith("cs_"))) markSeen(_sk);
+  render();
   const y = isBack ? (scrollMem[view + "|" + (viewArg || "")] || 0) : 0;
   requestAnimationFrame(() => window.scrollTo(0, y));
 }
@@ -588,6 +592,23 @@ setInterval(() => {
   el.textContent = clockText();
   const h = document.getElementById("clockHijri"); if(h) h.textContent = hijriText();
 }, 1000);
+function seenMap(){ try{ return JSON.parse(localStorage.getItem("seenSections") || "{}"); }catch(e){ return {}; } }
+function markSeen(key){ try{ const m = seenMap(); m[key] = new Date().toISOString(); localStorage.setItem("seenSections", JSON.stringify(m)); }catch(e){} }
+function latestTime(arr){ let t = 0; (arr || []).forEach(x => { const v = new Date(x.created_at || 0).getTime(); if(v > t) t = v; }); return t; }
+function hasNew(key){
+  if(setting("new_badges", "1") === "0") return false;
+  let items = null;
+  if(key === "magazine") items = DB.magazine;
+  else if(key === "personalities") items = DB.pers;
+  else if(key === "condolences") items = DB.condol;
+  else if(key === "contributions") items = DB.contributions;
+  else if(key === "warnings"){ const me = currentMember(); items = me ? (DB.warnings || []).filter(w => w.member_id === me.id) : []; }
+  else if(key === "honorees" || key === "achievements" || key === "village" || (key && key.startsWith("cs_"))) items = (DB.media || []).filter(x => x.section === key);
+  if(!items || !items.length) return false;
+  const seen = seenMap()[key];
+  if(!seen) return true;
+  return latestTime(items) > new Date(seen).getTime();
+}
 function vHome(){
   const a = aggregates();
   const me = currentMember();
@@ -599,7 +620,7 @@ function vHome(){
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
       <span class="tnum">${++tileN}</span><span class="grow">${secTitle(v, label)}</span><span class="ic">${ic}</span>
-      ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
+      ${badge ? `<span class="badge">${badge}</span>` : ""}${hasNew(v) ? `<span class="badge">جديد</span>` : ""}<span class="chev">‹</span>
     </button>`;
   const _tiles = [];
   const _T = (key, fn) => { _tiles.push({key, fn}); };
@@ -2688,6 +2709,7 @@ function vCustomize(){
     ${czPermRow("condol_comments_open", "تعليقات التعزية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("media_react", "تفاعلات الصور والفيديو (أقسام الوسائط)")}
     ${czPermRow("media_comments_open", "تعليقات الصور والفيديو", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("new_badges", "علامات «جديد» على الأقسام عند نشر محتوى جديد")}
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
