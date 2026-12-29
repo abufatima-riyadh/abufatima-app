@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-70";
+const APP_VERSION = "2026-12-29-71";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -316,7 +316,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -331,9 +331,10 @@ async function loadAll(){
     q(sb.from("personalities").select("*").order("created_at")),
     q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false})),
     q(sb.from("condolences").select("*").order("created_at", {ascending:false})),
-    q(sb.from("custom_sections").select("*").order("created_at")).catch(() => [])
+    q(sb.from("custom_sections").select("*").order("created_at")).catch(() => []),
+    q(sb.from("opening_balances").select("*").order("year")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -441,7 +442,8 @@ function aggregates(){
   const inYear = (d) => !d || String(d).startsWith(yr + "-");
   const totalPaid = DB.payments.filter(p => inYear(p.paid_at)).reduce((a,p) => a + (+p.amount||0), 0);
   const totalExp  = DB.expenses.filter(e => inYear(e.spent_at)).reduce((a,e) => a + (+e.amount||0), 0);
-  const opening = parseFloat(setting("opening_balance", "0")) || 0;
+  const obRow = (DB.opening || []).find(o => String(o.year) === yr);
+  const opening = obRow ? (+obRow.amount || 0) : 0;
   return {
     count: ms.length,
     balance: opening + totalPaid - totalExp,
@@ -2133,15 +2135,31 @@ async function doneComplaint(id){
 }
 
 /* ================= الإدارة: النسخ الاحتياطي والاستيراد ================= */
+let _obEditId = null;
 async function saveOpeningBalance(){
   try{
+    const yr = document.getElementById("ob_year").value.trim();
     const amt = document.getElementById("ob_amount").value.trim();
     const note = document.getElementById("ob_note").value.trim();
+    if(!/^\d{4}$/.test(yr)) return showMsg("ob_msg", "اكتب السنة صح (مثال: 2027)");
     if(amt === "" || isNaN(parseFloat(amt))) return showMsg("ob_msg", "اكتب مبلغاً صحيحاً");
-    await q(sb.from("settings").upsert({key: "opening_balance", value: String(parseFloat(amt))}));
-    await q(sb.from("settings").upsert({key: "opening_balance_note", value: note}));
+    if(_obEditId){ await q(sb.from("opening_balances").update({year: parseInt(yr, 10), amount: parseFloat(amt), note}).eq("id", _obEditId)); }
+    else { await q(sb.from("opening_balances").insert({year: parseInt(yr, 10), amount: parseFloat(amt), note})); }
+    _obEditId = null;
     await loadAll(); render();
-  }catch(e){ showMsg("ob_msg", "حدث خطأ: " + e.message); }
+  }catch(e){ showMsg("ob_msg", String(e.message || "").includes("duplicate") ? "السنة دي مسجلة قبل كدا — عدّل سجلها من القائمة تحت بدل تضيف جديد" : "حدث خطأ: " + e.message); }
+}
+function editOpeningBalance(id){
+  if(!(DB.opening || []).some(x => x.id === id)) return;
+  _obEditId = id;
+  render();
+  window.scrollTo(0, 0);
+}
+function cancelObEdit(){ _obEditId = null; render(); }
+async function delOpeningBalance(id, year){
+  if(!confirm("حذف رصيد سنة " + year + " المرحل نهائياً؟")) return;
+  try{ await q(sb.from("opening_balances").delete().eq("id", id)); if(_obEditId === id) _obEditId = null; await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
 }
 /* ================= الضبط والتعديلات ================= */
 async function setSetting(k, v){
@@ -2470,17 +2488,28 @@ function vCustomize(){
 }
 function vBalance(){
   if(!guardAdmin()) return;
+  const yr = new Date().getFullYear();
+  const list = [...(DB.opening || [])].sort((x, y) => y.year - x.year);
+  const ed = _obEditId ? (DB.opening || []).find(x => x.id === _obEditId) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">💰 ${secTitle("balance", "الرصيد المرحل")}</h2>
+  <div class="card"><p class="mut" style="margin:0">كل سنة ليها سجل رصيد مرحل براهو: المبلغ الجاي من السنة القبلها. سجل السنة الحالية (${yr}) هو البيدخل في رصيد اللجنة في الرئيسية، وسجلات السنين الفاتت محفوظة كأرشيف تقدر ترجع ليهو في أي وقت.</p></div>
   <div class="card">
-    <b>رصيد مرحل لبداية السنة</b>
-    <p class="mut">المبلغ المرحّل من السنة الماضية يدخل في رصيد اللجنة مباشرة. عدّله هنا مع تفاصيله (من أين جاء) وسيظهر في الرئيسية ضمن أرقام اللجنة.</p>
-    <label class="f">مبلغ الرصيد المرحل (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${esc(setting("opening_balance", "0"))}">
-    <label class="f">تفاصيل الرصيد المرحل</label><input class="inp" id="ob_note" value="${esc(setting("opening_balance_note", ""))}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
+    <b>${ed ? "تعديل رصيد سنة " + ed.year : "إضافة رصيد مرحل جديد"}</b>
+    <label class="f">السنة</label><input class="inp" id="ob_year" type="number" value="${ed ? ed.year : yr}">
+    <label class="f">المبلغ (ريال)</label><input class="inp" id="ob_amount" type="number" step="0.01" value="${ed ? esc(String(ed.amount)) : ""}" placeholder="مثال: 1500">
+    <label class="f">التفاصيل (من أين جاء)</label><input class="inp" id="ob_note" value="${ed ? esc(ed.note || "") : ""}" placeholder="مثال: مرحل من 2026 — فائض اشتراكات ومساهمات">
     ${msgHTML("ob_msg")}
-    <button class="btn primary block" onclick="saveOpeningBalance()">حفظ الرصيد المرحل</button>
+    <button class="btn primary block" onclick="saveOpeningBalance()">${ed ? "حفظ التعديل" : "➕ إضافة الرصيد"}</button>
+    ${ed ? `<button class="btn block" onclick="cancelObEdit()">إلغاء التعديل</button>` : ""}
   </div>
-  <div class="card"><p class="mut" style="margin:0">رصيد اللجنة في الرئيسية = الرصيد المرحل + مدفوعات السنة الحالية − مصاريف السنة الحالية. القسم دا للإدارة فقط.</p></div>`;
+  ${list.length ? list.map(o => `
+  <div class="card">
+    <div class="row"><div><div class="nm">رصيد سنة ${o.year}${String(o.year) === String(yr) ? " — يُستخدم حالياً في الرصيد ✅" : ""}</div><div class="dt">${esc(o.note || "")}</div></div><b>${sar(+o.amount || 0)}</b></div>
+    <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
+    <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
+  </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
+  <div class="card"><p class="mut" style="margin:0">رصيد اللجنة في الرئيسية = رصيد السنة الحالية المرحل + مدفوعات السنة الحالية − مصاريف السنة الحالية. القسم دا للإدارة فقط.</p></div>`;
 }
 function exportJSON(){
   const payload = {app: "abufatima-committee", exported_at: new Date().toISOString(), ...DB};
