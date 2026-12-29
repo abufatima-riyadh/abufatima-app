@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-86";
+const APP_VERSION = "2026-12-29-87";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -562,7 +562,7 @@ function render(){
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
   (V[view] || vHome)();
-  if(getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
+  if(view === "home" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
 }
 function logout(){ if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return; setSession(null); go("home"); }
 function renderSetupNotice(){
