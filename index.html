@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-82";
+const APP_VERSION = "2026-12-29-83";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -535,7 +535,7 @@ function headHTML(){
     <span class="who">${me ? "مرحباً، " + esc(me.name) + (me.is_admin_account ? " (الإدارة)" : "") : "زائر"}</span>
     <span>
       ${view !== "home" ? `<button class="btn small" onclick="go('home')">الرئيسية</button>` : ""}
-      ${s ? "" : `<button class="btn small primary" onclick="go('login')">دخول الأعضاء</button>`}
+      ${s ? "" : `<button class="btn small primary" onclick="go('login')">تسجيل دخول العضو</button>`}
     </span>
   </div>`;
 }
@@ -626,7 +626,7 @@ function vHome(){
   const _T = (key, fn) => { _tiles.push({key, fn}); };
   _T("myrecord", () => me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : "");
   _T("warnings", () => me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : "");
-  if(!me){ _T("login", () => tile("login", "🔑", "دخول الأعضاء")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
+  if(!me){ _T("login", () => tile("login", "🔑", "تسجيل دخول العضو")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
   _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
   _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
   _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
@@ -1640,7 +1640,7 @@ async function submitRegister(){
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة");
     const m = findMemberByName(name);
     if(m){
-      if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «دخول الأعضاء» وأنشئ رقمك السري");
+      if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «تسجيل دخول العضو» وأنشئ رقمك السري");
       await q(sb.from("registration_requests").insert({name: m.name, phone}));
       notifyAdminNewRequest(m.name);
       localStorage.setItem("pendingReg", JSON.stringify({name: m.name, phone}));
@@ -1655,7 +1655,7 @@ async function submitRegister(){
       <div class="card" style="text-align:center">
         <div style="font-size:40px">⏳</div>
         <h3>طلبك تحت المراجعة</h3>
-        <p class="mut">ستقوم إدارة اللجنة بمراجعة طلبك. بعد الموافقة ارجع إلى «دخول الأعضاء» وأنشئ رقمك السري.</p>
+        <p class="mut">ستقوم إدارة اللجنة بمراجعة طلبك. بعد الموافقة ارجع إلى «تسجيل دخول العضو» وأنشئ رقمك السري.</p>
         <button class="btn gold block" onclick="enablePushPending()">🔔 فعّل إشعار الموافقة — يوصلك برا التطبيق</button>
         ${msgHTML("push_msg")}
         <button class="btn primary block" style="margin-top:8px" onclick="go('home')">الرئيسية</button>
@@ -1809,7 +1809,7 @@ async function saveAdminNotifyPhone(){
 function vLogin(){
   const notice = loginNotice; loginNotice = false;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">دخول الأعضاء</h2>
+  <h2 class="sec">تسجيل دخول العضو</h2>
   ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px">الزائر يقدر يشوف شكل التطبيق والبنود من الرئيسية بس، وفتح أي بند للأعضاء المسجلين بعد تسجيل الدخول. لو إنت عضو سجّل دخولك تحت، ولو ما سجلت لسه سجّل من زر «ليس لدي سجل — تسجيل جديد».</div></div>` : ""}
   ${pendingCardHTML()}
   <div class="card">
