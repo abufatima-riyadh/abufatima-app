@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-65";
+const APP_VERSION = "2026-12-29-66";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -339,7 +339,12 @@ const THEMES = {
   green: null,
   navy: {"--bg":"#0a1626","--bg2":"#0e1f38","--card":"#12283f","--card2":"#18334f","--line":"#274a6b","--accent":"#4da3ff","--accent2":"#2f7fd6"},
   burgundy: {"--bg":"#220d12","--bg2":"#2e1218","--card":"#38161e","--card2":"#47202a","--line":"#63323e","--accent":"#e56b7f","--accent2":"#c94f63"},
-  brown: {"--bg":"#1d150a","--bg2":"#291d0f","--card":"#332512","--card2":"#42301a","--line":"#5d4726","--accent":"#d9a45b","--accent2":"#bd8a3e"}
+  brown: {"--bg":"#1d150a","--bg2":"#291d0f","--card":"#332512","--card2":"#42301a","--line":"#5d4726","--accent":"#d9a45b","--accent2":"#bd8a3e"},
+  purple: {"--bg":"#150b24","--bg2":"#1d1032","--card":"#241640","--card2":"#2f1d52","--line":"#452a75","--accent":"#b388ff","--accent2":"#8e5bd6"},
+  teal: {"--bg":"#06201f","--bg2":"#08302c","--card":"#0b3a36","--card2":"#114842","--line":"#1d5c54","--accent":"#3fd0c9","--accent2":"#28a89f"},
+  slate: {"--bg":"#12151c","--bg2":"#181c26","--card":"#1f2431","--card2":"#282e40","--line":"#3a4157","--accent":"#8fa3c8","--accent2":"#6b82ab"},
+  olive: {"--bg":"#171a08","--bg2":"#21240d","--card":"#2a2f12","--card2":"#363d18","--line":"#4d5525","--accent":"#b5c65c","--accent2":"#97a83f"},
+  rose: {"--bg":"#22101a","--bg2":"#2e1522","--card":"#3a1a2b","--card2":"#482236","--line":"#66304c","--accent":"#ef7fae","--accent2":"#d6578c"}
 };
 const THEME_VARS = ["--bg","--bg2","--card","--card2","--line","--accent","--accent2"];
 function applyTheme(name){
@@ -2237,7 +2242,7 @@ function vCustomize(){
   <div class="card">
     <b>ألوان التطبيق</b>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
-      ${sw("green", "أخضر (الحالي)", "#35c26e")}${sw("navy", "كحلي", "#4da3ff")}${sw("burgundy", "عنابي", "#e56b7f")}${sw("brown", "بني ذهبي", "#d9a45b")}
+      ${sw("green", "أخضر (الحالي)", "#35c26e")}${sw("navy", "كحلي", "#4da3ff")}${sw("burgundy", "عنابي", "#e56b7f")}${sw("brown", "بني ذهبي", "#d9a45b")}${sw("purple", "بنفسجي", "#b388ff")}${sw("teal", "تركوازي", "#3fd0c9")}${sw("slate", "رصاصي", "#8fa3c8")}${sw("olive", "زيتوني", "#b5c65c")}${sw("rose", "وردي", "#ef7fae")}
     </div>
     <b style="display:block; margin-top:14px">حجم الخط</b>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
