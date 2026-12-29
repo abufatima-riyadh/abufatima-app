@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-61";
+const APP_VERSION = "2026-12-29-62";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -554,6 +554,7 @@ function vHome(){
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
+  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:180px; object-fit:cover; display:block"></div>` : ""}
   ${vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
@@ -2141,6 +2142,27 @@ async function uploadBgImage(){
     applyDesign(); render();
   }catch(e){ showMsg("cz_bgmsg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "رفع الصورة وجعلها خلفية"; } }
 }
+async function uploadCoverImage(){
+  const btn = document.getElementById("cz_coverbtn");
+  try{
+    const f = document.getElementById("cz_coverfile").files[0];
+    if(!f) return showMsg("cz_covermsg", "اختر صورة أولاً");
+    if(f.size > 48 * 1024 * 1024) return showMsg("cz_covermsg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+    btn.disabled = true; btn.textContent = "جارٍ الرفع…";
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = "covers/" + Date.now() + "." + ext;
+    const up = await sb.storage.from("media").upload(path, f, {upsert: false});
+    if(up.error) throw up.error;
+    const url = sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+    await setSetting("cover_image", url);
+    await setSetting("cover_visible", "1");
+    render();
+  }catch(e){ showMsg("cz_covermsg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "رفع صورة الغلاف"; } }
+}
+async function clearCoverImage(){
+  if(!confirm("حذف صورة الغلاف الحالية؟")) return;
+  try{ await setSetting("cover_image", ""); render(); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 async function addCustomSection(){
   try{
     const title = document.getElementById("cz_sec_title").value.trim();
@@ -2193,9 +2215,16 @@ function vCustomize(){
     <label class="f">أو ارفع صورة من عندك تكون خلفية</label><input class="inp" id="cz_bgfile" type="file" accept="image/*">
     ${msgHTML("cz_bgmsg")}
     <button class="btn block" id="cz_bgbtn" onclick="uploadBgImage()">رفع الصورة وجعلها خلفية</button>
+    <b style="display:block; margin-top:16px">صورة الغلاف (أعلى الصفحة الرئيسية)</b>
+    ${setting("cover_image", "") ? `<img src="${esc(setting("cover_image", ""))}" alt="الغلاف الحالي" style="width:100%; height:120px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<p class="mut">ما في صورة غلاف حالياً — ارفع صورة وبتظهر فوق في أول الرئيسية لكل الأعضاء.</p>`}
+    <label class="f">اختر صورة الغلاف</label><input class="inp" id="cz_coverfile" type="file" accept="image/*">
+    ${msgHTML("cz_covermsg")}
+    <button class="btn block" id="cz_coverbtn" onclick="uploadCoverImage()">رفع صورة الغلاف</button>
+    ${setting("cover_image", "") ? `<button class="btn block danger" onclick="clearCoverImage()">حذف صورة الغلاف الحالية</button>` : ""}
   </div>
   <h2 class="sec">عناصر الصفحة الرئيسية</h2>
   <div class="card">
+    ${permRow("cover_visible", "صورة الغلاف في أعلى الرئيسية")}
     ${permRow("clock_visible", "الساعة والتاريخ (ميلادي وهجري)")}
     ${permRow("welcome_visible", "بطاقة الترحيب")}
     ${permRow("notice_visible", "سطر التنبيه تحت الترحيب")}
