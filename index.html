@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-97";
+const APP_VERSION = "2026-12-29-98";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -415,7 +415,7 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
 const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
@@ -568,7 +568,7 @@ function render(){
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
   if(dismissedBlocked() && !["home", "myrecord", "warnings", "login", "register"].includes(view)){
     $app.innerHTML = headHTML() + backBtn() + `
-  <div class="card" style="margin-top:14px"><div class="empty">🔒 هذا القسم متاح للأعضاء النشطين فقط — حسابك مفصول حالياً.<br>تقدر تشوف سجلك الشخصي من «سجلي» وخطابات الإنذار الموجهة ليك من «الإنذارات». ولأي استفسار تواصل مع اللجنة.</div></div>`;
+  <div class="card" style="margin-top:14px"><div class="empty">🔒 هذا القسم متاح للأعضاء النشطين فقط — حسابك مفصول حالياً.<br>تقدر تشوف سجلك الشخصي من «الصفحة الشخصية» وخطابات الإنذار الموجهة ليك من «الإنذارات». ولأي استفسار تواصل مع اللجنة.</div></div>`;
     return;
   }
   (V[view] || vHome)();
@@ -635,7 +635,7 @@ function vHome(){
     </button>`;
   const _tiles = [];
   const _T = (key, fn) => { _tiles.push({key, fn}); };
-  _T("myrecord", () => me && !me.is_admin_account ? tile("myrecord", "🧾", "سجلي") : "");
+  _T("myrecord", () => me && !me.is_admin_account ? tile("myrecord", "🧾", "الصفحة الشخصية") : "");
   _T("warnings", () => me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : "");
   if(!me){ _T("login", () => tile("login", "🔑", "تسجيل دخول العضو")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
   _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
@@ -1585,6 +1585,7 @@ async function saveMpPost(){
   const btn = document.getElementById("mp_btn");
   try{
     const me = currentMember(); if(!me) return;
+    if(me.status === "dismissed" && setting("dismissed_post", "0") !== "1") return showMsg("mp_msg", "النشر في الصفحة متاح للأعضاء النشطين فقط");
     const body = document.getElementById("mp_body").value.trim();
     const f = document.getElementById("mp_photo").files[0];
     if(!body && !f) return showMsg("mp_msg", "اكتب شيئاً أو اختر صورة أولاً");
@@ -1617,7 +1618,7 @@ let _mpFormOpen = false;
 function toggleMpForm(){ _mpFormOpen = !_mpFormOpen; render(); }
 function mpWallHTML(m, mine){
   const me2 = currentMember();
-  const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active"));
+  const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active") || (me2 && m.status === "dismissed" && setting("dismissed_post", "0") === "1"));
   return `${canPost ? (_mpFormOpen ? `<div class="card">
     <b>✍️ انشر في صفحتك</b>
     <textarea class="inp" id="mp_body" rows="3" placeholder="اكتب منشوراً…"></textarea>
@@ -2215,7 +2216,7 @@ function vMyRecord(){
   const lkBio = _formLock["mybio"] ? "disabled" : "";
   if(!me){ go("login"); return; }
   if(me.is_admin_account){ go("home"); return; }
-  $app.innerHTML = headHTML() + `
+  $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
   <div class="card" style="text-align:center">
     ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="صورتي الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
@@ -2858,7 +2859,7 @@ async function saveDesign(){
 let _czGroup = "vis";
 function czGrp(g){ _czGroup = g; return ""; }
 const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
-const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "new_badges", "profanity_filter", "image_filter"];
+const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "dismissed_post", "new_badges", "profanity_filter", "image_filter"];
 const CZ_NOTIF_KEYS = ["push_ann", "push_mag", "push_pers", "push_media", "push_cond"];
 function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(CZ_NOTIF_KEYS.includes(k)) return "notif"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
 async function saveVisGroup(g){
@@ -3077,7 +3078,7 @@ function vCustomize(){
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
     ${czPermRow("paid_visible", "قسم المسددون (للنشطين والإدارة)")}
     ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا سجلهم الشخصي وإنذاراتهم")}
-    ${czPermRow("profile_edit", "تعديل الملف الشخصي في «سجلي» (الرقم السري والسيرة الذاتية والصورة)")}
+    ${czPermRow("profile_edit", "تعديل الملف الشخصي في «الصفحة الشخصية» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
@@ -3125,6 +3126,7 @@ function vCustomize(){
     ${czPermRow("page_posts", "النشر في الصفحات الشخصية للأعضاء", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
     ${czPermRow("page_react", "تفاعلات منشورات الصفحات الشخصية")}
     ${czPermRow("page_comments_open", "تعليقات منشورات الصفحات الشخصية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("dismissed_post", "نشر العضو المفصول في صفحته الشخصية", ["مسموح", "ممنوع", "منع النشر", "سماح النشر"])}
     ${czPermRow("new_badges", "علامات «جديد» على الأقسام عند نشر محتوى جديد")}
     ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
     ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
