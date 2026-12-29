@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-28-60";
+const APP_VERSION = "2026-12-29-61";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -314,7 +314,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -328,11 +328,55 @@ async function loadAll(){
     q(sb.from("warnings").select("*").order("created_at", {ascending:false})),
     q(sb.from("personalities").select("*").order("created_at")),
     q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false})),
-    q(sb.from("condolences").select("*").order("created_at", {ascending:false}))
+    q(sb.from("condolences").select("*").order("created_at", {ascending:false})),
+    q(sb.from("custom_sections").select("*").order("created_at")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
+/* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
+const THEMES = {
+  green: null,
+  navy: {"--bg":"#0a1626","--bg2":"#0e1f38","--card":"#12283f","--card2":"#18334f","--line":"#274a6b","--accent":"#4da3ff","--accent2":"#2f7fd6"},
+  burgundy: {"--bg":"#220d12","--bg2":"#2e1218","--card":"#38161e","--card2":"#47202a","--line":"#63323e","--accent":"#e56b7f","--accent2":"#c94f63"},
+  brown: {"--bg":"#1d150a","--bg2":"#291d0f","--card":"#332512","--card2":"#42301a","--line":"#5d4726","--accent":"#d9a45b","--accent2":"#bd8a3e"}
+};
+const THEME_VARS = ["--bg","--bg2","--card","--card2","--line","--accent","--accent2"];
+function applyTheme(name){
+  const t = THEMES[name] || null;
+  THEME_VARS.forEach(v => { if(t && t[v]) document.documentElement.style.setProperty(v, t[v]); else document.documentElement.style.removeProperty(v); });
+  try{ localStorage.setItem("apptheme", name || "green"); }catch(e){}
+}
+function applyFontScale(s){
+  const v = parseFloat(s) || 1;
+  try{ document.body.style.zoom = v > 1 ? String(v) : ""; }catch(e){}
+  document.documentElement.style.fontSize = (16 * v) + "px";
+  try{ localStorage.setItem("appfont", String(v)); }catch(e){}
+}
+const BG_STYLES = {
+  "default": "",
+  "solid": "var(--bg)",
+  "navy": "linear-gradient(180deg,#081426 0%,#0d2140 100%)",
+  "brown": "linear-gradient(180deg,#171006 0%,#2a1e0e 100%)",
+  "sand": "linear-gradient(180deg,#241a10 0%,#3a2c17 100%)"
+};
+function applyBackground(){
+  const st = setting("bg_style", "default");
+  const b = document.body; if(!b) return;
+  b.style.backgroundImage = ""; b.style.background = "";
+  if(st === "image"){
+    const u = setting("bg_image", "");
+    if(u){ b.style.backgroundImage = `linear-gradient(rgba(5,12,8,.84), rgba(5,12,8,.92)), url("${u}")`; b.style.backgroundSize = "cover"; b.style.backgroundPosition = "center"; b.style.backgroundAttachment = "fixed"; return; }
+  }
+  b.style.backgroundSize = ""; b.style.backgroundPosition = ""; b.style.backgroundAttachment = "";
+  if(BG_STYLES[st]) b.style.background = BG_STYLES[st];
+}
+function applyDesign(){
+  applyTheme(setting("theme", "green"));
+  applyFontScale(setting("font_scale", "1"));
+  applyBackground();
+}
+try{ const _t = localStorage.getItem("apptheme"); if(_t && THEMES[_t]) { const _tv = THEMES[_t]; THEME_VARS.forEach(v => { if(_tv[v]) document.documentElement.style.setProperty(v, _tv[v]); }); } const _f = parseFloat(localStorage.getItem("appfont")) || 1; if(_f > 1){ document.documentElement.style.fontSize = (16 * _f) + "px"; } }catch(e){}
 function vis(key){ return setting(key, "1") !== "0"; }
 async function toggleSetting(key){
   try{
@@ -433,8 +477,8 @@ function headHTML(){
   return `
   <div class="apphead">
     <img class="logo" src="${LOGO}" alt="شعار الرابطة">
-    <h1>رابطة أبناء أبو فاطمة بالرياض</h1>
-    <div class="tag">همة &nbsp;·&nbsp; تواصل &nbsp;·&nbsp; ترابط &nbsp;·&nbsp; ثقافة</div>
+    <h1>${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</h1>
+    <div class="tag">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div>
   </div>
   <div class="topbar">
     <span class="who">${me ? "مرحباً، " + esc(me.name) + (me.is_admin_account ? " (الإدارة)" : "") : "زائر"}</span>
@@ -462,8 +506,9 @@ function render(){
     members: vMembers, memberDetail: vMemberDetail, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
-    tools: vTools
+    tools: vTools, customize: vCustomize
   };
+  (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
   (V[view] || vHome)();
   if(getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">خروج</button>`; }
 }
@@ -509,15 +554,15 @@ function vHome(){
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
-  <div class="card" style="text-align:center; padding:10px 12px">
+  ${vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
-  </div>
-  <div class="card" style="border:1.5px solid var(--gold); text-align:center">
+  </div>` : ""}
+  ${vis("welcome_visible") ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
     <div style="font-size:18px; font-weight:800">👋 أهلاً وسهلاً بيكم</div>
-    <div style="margin-top:4px">نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم.</div>
-    ${new Date() < new Date("2027-01-01T00:00:00") ? `<div style="margin-top:8px; font-weight:700">📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027.</div>` : ""}
-  </div>
+    <div style="margin-top:4px">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</div>
+    ${vis("notice_visible") && setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027.") ? `<div style="margin-top:8px; font-weight:700">${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}</div>` : ""}
+  </div>` : ""}
   ${me && me.phone && !me.is_admin_account && pushNeedsSetup() ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
     <div style="font-weight:800; font-size:16.5px">🔔 تفعيل الإشعارات إجباري لكل الأعضاء</div>
     <div class="mut" style="margin:4px 0 8px">عشان توصلك تنبيهات اللجنة أول بأول — فعّل الإشعارات هسي، خطوة واحدة بس</div>
@@ -529,7 +574,8 @@ function vHome(){
     <div class="amt">${sar(a.balance)}</div>
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>
-  <div class="card" style="text-align:center; padding:8px 12px"><b style="font-size:17.5px">📅 سنة ${new Date().getFullYear()}</b></div>` : ""}
+  </div>` : ""}
+  ${vis("yearbar_visible") ? `<div class="card" style="text-align:center; padding:8px 12px"><b style="font-size:17.5px">📅 سنة ${new Date().getFullYear()}</b></div>` : ""}
   ${!me ? pendingCardHTML() : ""}
   ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
@@ -567,6 +613,7 @@ function vHome(){
   ${isAdminSession() || vis("contributions_visible") ? tile("contributions", "🤝", "المساهمات والتبرعات") : ""}
   ${isAdminSession() || vis("condolences_visible") ? tile("condolences", "🕊️", "التعزية") : ""}
   ${(me && me.status === "dismissed" && !me.is_admin_account) ? "" : (isAdminSession() || vis2("honorees_visible", "media_visible") ? tile("honorees", "🏅", "تكريم الشخصيات") : "") + (isAdminSession() || vis2("achievements_visible", "media_visible") ? tile("achievements", "🏆", "إنجازات اللجنة") : "") + (isAdminSession() || vis2("village_visible", "media_visible") ? tile("village", "🏡", "مناظر ومناسبات القرية") : "") + (isAdminSession() || vis2("personalities_visible", "media_visible") ? tile("personalities", "🌟", "رموز وشخصيات") : "")}
+  ${(me && me.status === "dismissed" && !me.is_admin_account) ? "" : (DB.custom || []).filter(cs => isAdminSession() || vis2("cs_" + cs.id + "_visible", "media_visible")).map(cs => tile("cs_" + cs.id, cs.icon || "📌", cs.title)).join("")}
   ${isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : ""}
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
@@ -580,6 +627,7 @@ function vHome(){
     ${tile("complaints", "✉️", "الشكاوى والملاحظات")}
     ${tile("warnings", "⚠️", "الإنذارات")}
     ${tile("tools", "🧰", "أدوات الإدارة")}
+    ${tile("customize", "⚙️", "الضبط والتعديلات")}
   ` : ""}
   <p class="mut" style="text-align:center; margin-top:22px">${esc(ASSOC)} — ص.ب ٣٣٧٠ الرياض ١١٤٧٠</p>`;
 }
@@ -2058,6 +2106,137 @@ async function saveOpeningBalance(){
     await loadAll(); render();
   }catch(e){ showMsg("ob_msg", "حدث خطأ: " + e.message); }
 }
+/* ================= الضبط والتعديلات ================= */
+async function setSetting(k, v){
+  await q(sb.from("settings").upsert({key: k, value: String(v)}));
+  const s = ((DB && DB.settings) || []).find(x => x.key === k);
+  if(s) s.value = String(v); else if(DB && DB.settings) DB.settings.push({key: k, value: String(v)});
+}
+async function saveTexts(){
+  try{
+    await setSetting("app_name", document.getElementById("cz_name").value.trim() || "رابطة أبناء أبو فاطمة بالرياض");
+    await setSetting("app_tagline", document.getElementById("cz_tagline").value.trim());
+    await setSetting("welcome_text", document.getElementById("cz_welcome").value.trim());
+    await setSetting("notice_text", document.getElementById("cz_notice").value.trim());
+    showMsg("cz_msg", "اتحفظت النصوص ✅"); render();
+  }catch(e){ showMsg("cz_msg", "حدث خطأ: " + e.message); }
+}
+async function setTheme(name){ try{ await setSetting("theme", name); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function setFontScale(v){ try{ await setSetting("font_scale", v); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function setBgStyle(v){ try{ await setSetting("bg_style", v); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function uploadBgImage(){
+  const btn = document.getElementById("cz_bgbtn");
+  try{
+    const f = document.getElementById("cz_bgfile").files[0];
+    if(!f) return showMsg("cz_bgmsg", "اختر صورة أولاً");
+    if(f.size > 48 * 1024 * 1024) return showMsg("cz_bgmsg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+    btn.disabled = true; btn.textContent = "جارٍ الرفع…";
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = "backgrounds/" + Date.now() + "." + ext;
+    const up = await sb.storage.from("media").upload(path, f, {upsert: false});
+    if(up.error) throw up.error;
+    const url = sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+    await setSetting("bg_image", url);
+    await setSetting("bg_style", "image");
+    applyDesign(); render();
+  }catch(e){ showMsg("cz_bgmsg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "رفع الصورة وجعلها خلفية"; } }
+}
+async function addCustomSection(){
+  try{
+    const title = document.getElementById("cz_sec_title").value.trim();
+    const icon = document.getElementById("cz_sec_icon").value.trim() || "📌";
+    if(!title) return showMsg("cz_secmsg", "اكتب اسم القسم أولاً");
+    await q(sb.from("custom_sections").insert({title, icon}));
+    await loadAll(); render();
+  }catch(e){ showMsg("cz_secmsg", "حدث خطأ: " + e.message); }
+}
+async function delCustomSection(id, title){
+  if(!confirm("حذف قسم «" + title + "» وكل الصور والفيديوهات الفيهو؟")) return;
+  try{
+    await q(sb.from("media_items").delete().eq("section", "cs_" + id));
+    await q(sb.from("custom_sections").delete().eq("id", id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function vCustomize(){
+  if(!guardAdmin()) return;
+  const th = setting("theme", "green"), fs = setting("font_scale", "1"), bg = setting("bg_style", "default");
+  const sw = (name, label, color) => `<button class="btn small ${th === name ? "gold" : ""}" onclick="setTheme('${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
+  const fsb = (v, label) => `<button class="btn small ${fs === v ? "gold" : ""}" onclick="setFontScale('${v}')">${label}</button>`;
+  const bgb = (v, label) => `<button class="btn small ${bg === v ? "gold" : ""}" onclick="setBgStyle('${v}')">${label}</button>`;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">⚙️ الضبط والتعديلات</h2>
+  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وكل تعديل بيظهر لكل الأعضاء طوالي. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
+  <h2 class="sec">النصوص والعناوين</h2>
+  <div class="card">
+    <label class="f">اسم التطبيق (بيظهر فوق)</label><input class="inp" id="cz_name" value="${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}">
+    <label class="f">السطر التعريفي تحت الاسم</label><input class="inp" id="cz_tagline" value="${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}">
+    <label class="f">نص رسالة الترحيب في الرئيسية</label><input class="inp" id="cz_welcome" value="${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}">
+    <label class="f">نص التنبيه تحت الترحيب</label><input class="inp" id="cz_notice" value="${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}">
+    ${msgHTML("cz_msg")}
+    <button class="btn primary block" onclick="saveTexts()">حفظ النصوص</button>
+  </div>
+  <h2 class="sec">تصميم الواجهة</h2>
+  <div class="card">
+    <b>ألوان التطبيق</b>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
+      ${sw("green", "أخضر (الحالي)", "#35c26e")}${sw("navy", "كحلي", "#4da3ff")}${sw("burgundy", "عنابي", "#e56b7f")}${sw("brown", "بني ذهبي", "#d9a45b")}
+    </div>
+    <b style="display:block; margin-top:14px">حجم الخط</b>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
+      ${fsb("1", "عادي")}${fsb("1.15", "كبير")}${fsb("1.3", "أكبر")}
+    </div>
+    <b style="display:block; margin-top:14px">خلفية التطبيق</b>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
+      ${bgb("default", "الافتراضية")}${bgb("solid", "سادة")}${bgb("navy", "كحلية")}${bgb("brown", "بنية")}${bgb("sand", "رملية")}${bg === "image" ? `<button class="btn small gold">صورة مرفوعة ✓</button>` : ""}
+    </div>
+    <label class="f">أو ارفع صورة من عندك تكون خلفية</label><input class="inp" id="cz_bgfile" type="file" accept="image/*">
+    ${msgHTML("cz_bgmsg")}
+    <button class="btn block" id="cz_bgbtn" onclick="uploadBgImage()">رفع الصورة وجعلها خلفية</button>
+  </div>
+  <h2 class="sec">عناصر الصفحة الرئيسية</h2>
+  <div class="card">
+    ${permRow("clock_visible", "الساعة والتاريخ (ميلادي وهجري)")}
+    ${permRow("welcome_visible", "بطاقة الترحيب")}
+    ${permRow("notice_visible", "سطر التنبيه تحت الترحيب")}
+    ${permRow("yearbar_visible", "شريط السنة")}
+  </div>
+  <h2 class="sec">إظهار وإخفاء الأقسام</h2>
+  <div class="card">
+    ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
+    ${permRow("announcements_visible", "المناسبات والأخبار")}
+    ${permRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
+    ${permRow("dismissed_visible", "قائمة المفصولين")}
+    ${permRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
+    ${permRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
+    ${permRow("contributions_visible", "المساهمات والتبرعات")}
+    ${permRow("condolences_visible", "قسم التعزية")}
+    <div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح" : "مقفل"}</div></div>
+    <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div>
+    ${permRow2("honorees_visible", "media_visible", "تكريم الشخصيات")}
+    ${permRow2("achievements_visible", "media_visible", "إنجازات اللجنة")}
+    ${permRow2("village_visible", "media_visible", "مناظر ومناسبات القرية")}
+    ${permRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
+    ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
+    <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
+    <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
+  </div>
+  <h2 class="sec">إضافة وحذف الأقسام</h2>
+  <div class="card">
+    <b>قسم جديد من الإدارة</b>
+    <p class="mut">القسم الجديد بيظهر في الرئيسية زي باقي الأقسام، وتقدر تنشر فيهو صور وفيديوهات من داخل القسم نفسه.</p>
+    <label class="f">اسم القسم</label><input class="inp" id="cz_sec_title" placeholder="مثال: مكتبة الرابطة">
+    <label class="f">رمز القسم (إيموجي)</label><input class="inp" id="cz_sec_icon" placeholder="مثال: 📚">
+    ${msgHTML("cz_secmsg")}
+    <button class="btn primary block" onclick="addCustomSection()">➕ إضافة القسم</button>
+    ${(DB.custom || []).length ? `<div style="margin-top:14px"><b>الأقسام المضافة:</b></div>` + (DB.custom || []).map(cs => `
+    <div class="row"><div><div class="nm">${esc(cs.icon || "📌")} ${esc(cs.title)}</div><div class="dt">${vis2("cs_" + cs.id + "_visible", "media_visible") ? "ظاهر" : "مخفي"}</div></div>
+    <span><button class="btn small ${vis2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="toggleSetting2('cs_${cs.id}_visible','media_visible')">${vis2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
+    <button class="btn small danger" onclick="delCustomSection('${cs.id}', '${esc(cs.title)}')">حذف</button></span></div>`).join("") : ""}
+    <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
+  </div>
+  <div class="card"><p class="mut" style="margin:0">باقي أدوات الإدارة (الرصيد المرحل، رقم إشعارات الإدارة، النسخ الاحتياطي والاستيراد) موجودة في «🧰 أدوات الإدارة».</p></div>`;
+}
 function vTools(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
@@ -2207,6 +2386,7 @@ document.addEventListener("touchend", e => {
   render();
   try{
     await loadAll();
+    applyDesign();
     const s = getSession();
     if(s && !memberById(s.memberId)) setSession(null);
     render();
