@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-117";
+const APP_VERSION = "2026-12-29-118";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1306,7 +1306,7 @@ function vMagazine(){
   ${list.length ? list.map((p, i) => { if(p.deleted_at) return ""; const ph = magPhotos(p); return `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
     ${ph.length ? `<img src="${esc(ph[0].url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
-    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}${p.deleted_at ? " · 🗑️ محذوف" : ""}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${p.member_id ? `<span onclick="event.stopPropagation(); go('memberPage','${p.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}${p.deleted_at ? " · 🗑️ محذوف" : ""}</span></span>
     <span class="chev">‹</span>
   </button>`; }).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
 }
@@ -2041,7 +2041,7 @@ function msgMemberListHTML(qtxt){
   const q = (qtxt || "").trim();
   let ms = (DB.members || []).filter(m => m.id !== myId && (m.is_admin_account || m.status === "active"));
   if(q) ms = ms.filter(m => m.name.includes(q));
-  return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}${esc(m.name)}</span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
+  return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span></span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
 }
 function filterMsgMembers(v){ const el = document.getElementById("msg_members"); if(el) el.innerHTML = msgMemberListHTML(v); }
 function vMessages(){
@@ -2065,7 +2065,7 @@ function vMessages(){
     <div id="msg_members" style="margin-top:8px">${msgMemberListHTML("")}</div>
   </div>
   ${list.length ? list.map(c => `<div class="card" style="cursor:pointer" onclick="go('chat', '${c.partner.id}')">
-    <div class="row"><b>${esc(c.partner.name)}</b>${c.unread ? `<span class="pill warn">${c.unread} جديد</span>` : ""}<span class="mut" style="font-size:12px">${fmtDateTime(c.last.created_at)}</span></div>
+    <div class="row"><b><span onclick="event.stopPropagation(); go('memberPage','${c.partner.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.partner.name)}</span></b>${c.unread ? `<span class="pill warn">${c.unread} جديد</span>` : ""}<span class="mut" style="font-size:12px">${fmtDateTime(c.last.created_at)}</span></div>
     <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${c.last.sender_id === myId ? "أنت: " : ""}${esc(c.last.body)}</div>
   </div>`).join("") : `<div class="card"><div class="empty">ما عندك محادثات لسه — ابدأ رسالة جديدة من القائمة فوق أو من صفحة أي عضو.</div></div>`}`;
 }
@@ -3163,7 +3163,7 @@ function vAppUsers(){
   try{ localStorage.setItem("auSeenIds", JSON.stringify(users.map(m => m.id))); }catch(e){}
   const row = m => `
     <div class="row">
-      <div><div class="nm">${esc(m.name)} ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
+      <div><div class="nm"><span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span> ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
       <div class="dt">📱 ${esc(m.phone || "بدون رقم مسجل")}${m.phone && _auSubs.has(m.phone) ? " · 🔔 مفعّل الإشعارات" : ""}</div></div>
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
@@ -3221,7 +3221,7 @@ function vWarnings(){
     const m = memberById(w.member_id);
     return `<div class="card" style="border:2px solid #b3543f">
       <b>📜 ${esc(w.title)}</b>
-      <div class="mut">${admin && m ? esc(m.name) + " — " : ""}${fmtDate(w.created_at)}</div>
+      <div class="mut">${admin && m ? `<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span> — ` : ""}${fmtDate(w.created_at)}</div>
       <p style="white-space:pre-wrap; line-height:1.9">${esc(w.body)}</p>
       ${admin ? `<button class="btn small danger" onclick="delWarning('${w.id}')">حذف الإنذار</button>` : ""}
     </div>`;
@@ -3282,7 +3282,7 @@ function vComplaints(){
       const hours = Math.floor((Date.now() - new Date(c.created_at).getTime()) / 3600000);
       const overdue = c.status !== "done" && hours >= 72;
       return `<div class="row">
-        <div><div class="nm">${esc(c.member_name || "عضو")}</div>
+        <div><div class="nm">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.member_name || "عضو")}</span>` : esc(c.member_name || "عضو")}</div>
         <div style="white-space:pre-wrap; font-size:14.5px">${esc(c.body)}</div>
         <div class="dt">${fmtDateTime(c.created_at)} · منذ ${hours} ساعة ${overdue ? '· <span style="color:#ff9c8f">تجاوزت مهلة 72 ساعة</span>' : ""}</div></div>
         <span class="pill ${c.status === "done" ? "ok" : overdue ? "bad" : "warn"}">${c.status === "done" ? "تم الرد" : "قيد المعالجة"}</span>
