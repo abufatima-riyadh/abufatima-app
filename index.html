@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-89";
+const APP_VERSION = "2026-12-29-90";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -414,7 +414,7 @@ function applyDesign(){
 const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
-const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
+const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
 function orderKeys(){
   const known = [...SEC_ORDER_DEFAULT, ...(DB.custom || []).map(cs => "cs_" + cs.id)];
   const saved = setting("sec_order", "").split(",").map(x => x.trim()).filter(x => known.includes(x));
@@ -422,6 +422,7 @@ function orderKeys(){
 }
 try{ const _t = localStorage.getItem("apptheme"); if(_t && THEMES[_t]) { const _tv = THEMES[_t]; THEME_VARS.forEach(v => { if(_tv[v]) document.documentElement.style.setProperty(v, _tv[v]); }); } const _f = parseFloat(localStorage.getItem("appfont")) || 1; if(_f > 1){ document.documentElement.style.fontSize = (16 * _f) + "px"; } if(localStorage.getItem("appanim") === "off") document.documentElement.classList.add("noanim"); }catch(e){}
 function vis(key){ return setting(key, "1") !== "0"; }
+function dismissedBlocked(){ const m = currentMember(); return setting("block_dismissed", "1") !== "0" && !!m && m.status === "dismissed" && !m.is_admin_account; }
 async function toggleSetting(key){
   try{
     await q(sb.from("settings").upsert({key, value: vis(key) ? "0" : "1"}));
@@ -561,6 +562,11 @@ function render(){
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
+  if(dismissedBlocked() && !["home", "myrecord", "warnings", "login", "register"].includes(view)){
+    $app.innerHTML = headHTML() + backBtn() + `
+  <div class="card" style="margin-top:14px"><div class="empty">🔒 هذا القسم متاح للأعضاء النشطين فقط — حسابك مفصول حالياً.<br>تقدر تشوف سجلك الشخصي من «سجلي» وخطابات الإنذار الموجهة ليك من «الإنذارات». ولأي استفسار تواصل مع اللجنة.</div></div>`;
+    return;
+  }
   (V[view] || vHome)();
   if(view === "home" && getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">تسجيل الخروج</button>`; }
 }
@@ -615,7 +621,8 @@ function vHome(){
   const unread = unreadAnnCount();
   const pendingReq = isAdminSession() ? DB.requests.filter(r => r.status === "pending").length : 0;
   const latest = DB.announcements[0];
-  const showNums = !!(me || isAdminSession() || vis("numbers_visible"));
+  const _blockedHome = dismissedBlocked();
+  const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
   let tileN = 0;
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
@@ -629,6 +636,7 @@ function vHome(){
   if(!me){ _T("login", () => tile("login", "🔑", "تسجيل دخول العضو")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
   _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
   _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
+  _T("paid", () => isAdminSession() || (me && me.status === "active" && vis("paid_visible")) ? tile("paid", "✅", "المسددون") : "");
   _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
   _T("unemployed", () => isAdminSession() || vis2("unemployed_visible", "tags_visible") ? tile("unemployed", "📋", "لا يعمل") : "");
   _T("finalexit", () => isAdminSession() || vis2("finalexit_visible", "tags_visible") ? tile("finalexit", "🚪", "خروج نهائي") : "");
@@ -644,7 +652,7 @@ function vHome(){
   _T("magazine", () => isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : "");
   const _ord = orderKeys();
   _tiles.sort((x, y) => _ord.indexOf(x.key) - _ord.indexOf(y.key));
-  const tilesHTML = _tiles.map(t => t.fn()).filter(Boolean).join("\n");
+  const tilesHTML = _tiles.filter(t => !_blockedHome || ["myrecord", "warnings"].includes(t.key)).map(t => t.fn()).filter(Boolean).join("\n");
   $app.innerHTML = headHTML() + `
   ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:190px; object-fit:cover; display:block">${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
@@ -672,7 +680,7 @@ function vHome(){
   </div>` : ""}
   ${vis("yearbar_visible") ? `<div class="card" style="text-align:center; padding:8px 12px"><b style="font-size:17.5px">📅 سنة ${new Date().getFullYear()}</b></div>` : ""}
   ${!me ? pendingCardHTML() : ""}
-  ${latest && (isAdminSession() || vis("announcements_visible")) ? `
+  ${latest && !_blockedHome && (isAdminSession() || vis("announcements_visible")) ? `
   <div class="card" style="border-color:var(--gold)">
     <div class="mut">📣 أحدث إعلان — ${fmtDateTime(latest.created_at)}</div>
     <div style="font-weight:800; margin:4px 0">${esc(latest.title)}</div>
@@ -694,7 +702,7 @@ function vHome(){
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
   ${tilesHTML}
-  ${(me || isAdminSession()) && vis("search_visible") ? `<div class="card">
+  ${(me || isAdminSession()) && vis("search_visible") && !_blockedHome ? `<div class="card">
     <input class="inp" placeholder="🔍 ابحث عن أي شي: عضو، مقال، مناسبة، شخصية، تعزية…" oninput="homeSearch(this)">
     <div id="homeSearchResults"></div>
   </div>` : ""}
@@ -708,7 +716,6 @@ function vHome(){
   ${isAdminSession() ? `
     <h2 class="sec">الإدارة</h2>
     ${tile("members", "👥", "إدارة الأعضاء")}
-    ${tile("paid", "✅", "المسددون")}
     ${tile("unpaid", "⏳", "غير المسددون")}
     ${tile("search", "🔍", "بحث")}
     ${tile("requests", "📱", "طلبات تسجيل الدخول", pendingReq || "")}
@@ -1409,13 +1416,15 @@ async function delCondolence(id){
 /* ================= الإدارة: المسددون وغير المسددين ================= */
 function isSettled(m){ const d = dueOf(m.id), p = paidOf(m.id); return d > 0 && p >= d; }
 function vPaid(){
-  if(!guardAdmin()) return;
+  const meP = currentMember();
+  if(!isAdminSession() && !vis("paid_visible")){ hiddenSectionHTML(secTitle("paid")); return; }
+  if(!isAdminSession() && !meP){ go("login"); return; }
   const list = realMembers().filter(isSettled);
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("paid")} (${list.length})</h2>
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
-    ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد مسددون بعد</div>`}
+    ${list.length ? list.map(m => isAdminSession() ? memberRowHTML(m) : pubMemberRow(m)).join("") : `<div class="empty">لا يوجد مسددون بعد</div>`}
   </div>`;
 }
 function vUnpaid(){
@@ -2821,6 +2830,8 @@ function vCustomize(){
     ${czGrp("vis")}${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
     ${czPermRow("announcements_visible", "المناسبات والأخبار")}
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
+    ${czPermRow("paid_visible", "قسم المسددون (للنشطين والإدارة)")}
+    ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا سجلهم الشخصي وإنذاراتهم")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
