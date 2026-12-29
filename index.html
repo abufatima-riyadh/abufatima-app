@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-115";
+const APP_VERSION = "2026-12-29-116";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -663,7 +663,7 @@ function homeFeedHTML(){
   return `<h2 class="sec" style="margin-top:20px">📣 ${secTitle("feed")}</h2>` + bar + posts.map(p => {
     const a = memberById(p.member_id);
     if(!a || a.page_locked || a.page_visible === false) return "";
-    if(p.deleted_at) return "";
+    if(p.deleted_at || p.id === setting("home_pin", "")) return "";
     const minePost = isAdminSession() || (me && me.id === p.member_id);
     return `<div class="card">
       <div style="display:flex; align-items:center; gap:10px; cursor:pointer" onclick="go('memberPage', '${a.id}')">
@@ -1339,7 +1339,7 @@ function vMagazineDetail(){
     ${photos.length ? `<img src="${esc(photos[0].url)}" style="width:100%; border-radius:12px; margin-bottom:${photos.length > 1 ? "8" : "12"}px" alt="">` : ""}
     ${photos.length > 1 ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px">${photos.slice(1).map(ph => `<img src="${esc(ph.url)}" style="width:100%; height:150px; object-fit:cover; border-radius:12px" alt="">`).join("")}</div>` : ""}
     <b style="font-size:20px">${esc(p.title || "بدون عنوان")}</b>
-    <div class="mut" style="margin:4px 0 8px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
+    <div class="mut" style="margin:4px 0 8px">✍️ ${p.member_id ? `<span onclick="go('memberPage','${p.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
     <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
     ${postShareRowHTML("mag", p.id)}
     ${p.deleted_at && admin ? `<div style="margin-top:10px; border:1px dashed #b91c1c; border-radius:10px; padding:8px"><b>🗑️ مقال محذوف</b> <span class="mut">${fmtDateTime(p.deleted_at)}${p.deleted_by ? " · حذف: " + esc(p.deleted_by) : ""}</span><div style="display:flex; gap:6px; margin-top:6px"><button class="btn small" onclick="restoreMagPost('${p.id}')">↩️ استرجاع</button><button class="btn small danger" onclick="purgeMagPost('${p.id}')">حذف نهائي</button></div></div>` : ""}
@@ -1463,7 +1463,7 @@ function vCondolences(){
   ${list.length ? list.map((c, i) => `
   <div class="card">
     <div style="font-weight:800"><span class="rnum">${i + 1}.</span>🕊️ تعزية — ${esc(c.deceased_name)}</div>
-    <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${esc(c.author_name || "")}</div>
+    <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.author_name || "")}</span>` : esc(c.author_name || "")}</div>
     <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
     ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
     ${setting("cond_react", "1") !== "0" ? gReactBar("cond", c.id, c.member_id) : ""}
@@ -1707,7 +1707,7 @@ function whoListHTML(reactions, authorId, key, forAll){
   if(!forAll && !(isAdminSession() || (me && authorId && me.id === authorId))) return "";
   if(!reactions || !reactions.length) return "";
   return `<div style="margin-top:8px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${reactions.length})</button>
-  <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span><span>${esc(rm ? rm.name : "إدارة اللجنة")}</span></div>`; }).join("")}</div></div>`;
+  <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span>${rm ? `<span onclick="go('memberPage','${rm.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(rm.name)}</span>` : "<span>إدارة اللجنة</span>"}</div>`; }).join("")}</div></div>`;
 }
 function cReactBar(kind, c, canReact){
   if(!canReact) return "";
@@ -1734,7 +1734,7 @@ function commentTreeHTML(kind, itemId, list, opts){
   list = (list || []).filter(c => !c.deleted_at);
   const byParent = {};
   list.forEach(c => { if(c.parent_id){ (byParent[c.parent_id] = byParent[c.parent_id] || []).push(c); } });
-  const one = (c, indent) => `<div class="row" style="align-items:flex-start; ${indent ? "margin-right:22px; border-right:2px solid var(--line); padding-right:8px" : ""}"><div style="flex:1"><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div>${cReactBar(kind, c, opts.canReact)}${opts.canComment ? `<button class="btn small" style="margin-top:4px" onclick="toggleCBox('r_${c.id}')">↩️ رد</button><div id="cbox_r_${c.id}" style="display:none; margin-top:6px"><textarea class="inp" id="rin_${c.id}" rows="2" placeholder="اكتب ردك هنا…"></textarea><div id="rm_${c.id}"></div><button class="btn primary small" onclick="addReplyG('${kind}', '${itemId}', '${c.id}')">نشر الرد</button></div>` : ""}</div>${opts.canDel(c) ? `<button class="btn small danger" onclick="${opts.delCall(c)}">حذف</button>` : ""}</div>${(byParent[c.id] || []).map(r => one(r, true)).join("")}`;
+  const one = (c, indent) => `<div class="row" style="align-items:flex-start; ${indent ? "margin-right:22px; border-right:2px solid var(--line); padding-right:8px" : ""}"><div style="flex:1"><div class="nm" style="font-size:14.5px">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.author_name || "عضو")}</span>` : esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div>${cReactBar(kind, c, opts.canReact)}${opts.canComment ? `<button class="btn small" style="margin-top:4px" onclick="toggleCBox('r_${c.id}')">↩️ رد</button><div id="cbox_r_${c.id}" style="display:none; margin-top:6px"><textarea class="inp" id="rin_${c.id}" rows="2" placeholder="اكتب ردك هنا…"></textarea><div id="rm_${c.id}"></div><button class="btn primary small" onclick="addReplyG('${kind}', '${itemId}', '${c.id}')">نشر الرد</button></div>` : ""}</div>${opts.canDel(c) ? `<button class="btn small danger" onclick="${opts.delCall(c)}">حذف</button>` : ""}</div>${(byParent[c.id] || []).map(r => one(r, true)).join("")}`;
   const tops = list.filter(c => !c.parent_id);
   return tops.length ? tops.map(c => one(c, false)).join("") : `<div class="empty">ما في تعليقات بعد</div>`;
 }
