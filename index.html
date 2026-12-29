@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-74";
+const APP_VERSION = "2026-12-29-75";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -663,8 +663,8 @@ function vHome(){
   </div>` : ""}
   <h2 class="sec">الأقسام</h2>
   ${tilesHTML}
-  ${(me || isAdminSession()) && (isAdminSession() || vis("allmembers_visible")) ? `<div class="card">
-    <input class="inp" placeholder="🔍 ابحث عن عضو بالاسم…" oninput="homeSearch(this)">
+  ${(me || isAdminSession()) && vis("search_visible") ? `<div class="card">
+    <input class="inp" placeholder="🔍 ابحث عن أي شي: عضو، مقال، مناسبة، شخصية، تعزية…" oninput="homeSearch(this)">
     <div id="homeSearchResults"></div>
   </div>` : ""}
   <div class="card" style="text-align:center">
@@ -1135,8 +1135,22 @@ function homeSearch(inp){
   if(!box) return;
   const qv = normKey(inp.value || "");
   if(qv.length < 2){ box.innerHTML = ""; return; }
-  const list = realMembers().filter(m => normKey(m.name).includes(qv)).slice(0, 30);
-  box.innerHTML = list.length ? list.map((m, i) => pubMemberRow(m, false, i)).join("") : `<div class="empty">ما في عضو بالاسم دا</div>`;
+  const hit = (...fs) => fs.some(f => normKey(f || "").includes(qv));
+  const me = currentMember();
+  const activeOrAdmin = isAdminSession() || (me && me.status === "active");
+  let out = "";
+  const grp = (title, items) => { if(items.length) out += `<div class="mut" style="margin:12px 0 2px; font-weight:800">${title}</div>` + items.slice(0, 6).join(""); };
+  const row = (onclick, main, sub) => `<div class="row" ${onclick ? `onclick="${onclick}" style="cursor:pointer"` : ""}><div><div class="nm">${main}</div>${sub ? `<div class="dt">${sub}</div>` : ""}</div>${onclick ? "<span>›</span>" : ""}</div>`;
+  grp("👥 الأعضاء", realMembers().filter(m => hit(m.name, m.phone)).map(m => row(isAdminSession() ? `go('memberDetail','${m.id}')` : "", esc(m.name), (m.status === "dismissed" ? "مفصول" : "نشط") + (m.phone ? " • " + esc(m.phone) : ""))));
+  if(vis("announcements_visible")) grp("📣 المناسبات والأخبار", (DB.announcements || []).filter(a => hit(a.title, a.body)).map(a => row(`go('announcements')`, esc(a.title || "مناسبة"), esc(fmtDate(a.created_at)))));
+  if(activeOrAdmin && vis("magazine_visible")) grp("📰 مقالات المجلة", (DB.magazine || []).filter(p => hit(p.title, p.body, p.author_name)).map(p => row(`go('magazinePost','${p.id}')`, esc(p.title || "مقال"), esc(p.author_name || ""))));
+  if(activeOrAdmin && vis("personalities_visible")) grp("🌟 رموز وشخصيات", (DB.pers || []).filter(p => hit(p.name, p.article)).map(p => row(`go('personality','${p.id}')`, esc(p.name), "")));
+  if(vis("condolences_visible")) grp("🕊️ التعزية", (DB.condol || []).filter(c => hit(c.deceased_name, c.body, c.author_name)).map(c => row(`go('condolences')`, "تعزية — " + esc(c.deceased_name || ""), esc(c.author_name || ""))));
+  grp("⚠️ الإنذارات", (DB.warnings || []).filter(w => (isAdminSession() || (me && w.member_id === me.id)) && hit(w.title, w.body)).map(w => row(`go('warnings')`, esc(w.title || "إنذار"), esc(fmtDate(w.created_at)))));
+  if(vis("contributions_visible")) grp("🤝 المساهمات والتبرعات", (DB.contributions || []).filter(c => hit(c.contributor_name, c.note)).map(c => row(`go('contributions')`, esc(c.contributor_name || "مساهمة"), c.amount ? sar(+c.amount || 0) : "")));
+  if(activeOrAdmin) grp("🖼️ الصور والفيديو", (DB.media || []).filter(x => x.title && hit(x.title)).map(x => row(`go('${x.section}')`, esc(x.title), esc(secTitle(x.section, (MEDIA_SECTIONS[x.section] || {}).title || "")))));
+  if(isAdminSession()) grp("💸 المصاريف", (DB.expenses || []).filter(e => hit(e.title, e.note)).map(e => row(`go('expenses')`, esc(e.title || "مصروف"), e.amount ? sar(+e.amount || 0) : "")));
+  box.innerHTML = out || `<div class="empty">ما في نتيجة لـ«${esc(inp.value.trim())}»</div>`;
 }
 function vAllMembers(){
   if(!isAdminSession() && !vis("allmembers_visible")){ hiddenSectionHTML("جميع الأعضاء"); return; }
@@ -2420,7 +2434,8 @@ function vCustomize(){
   <div class="card">
     ${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
     ${czPermRow("announcements_visible", "المناسبات والأخبار")}
-    ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
+    ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
+    ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
     ${czPermRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
