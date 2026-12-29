@@ -295,7 +295,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-129";
+const APP_VERSION = "2026-12-29-130";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -835,7 +835,7 @@ function vHome(){
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
 
   $app.innerHTML = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
-  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:210px; object-fit:cover; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"><div style="font-weight:800; font-size:17px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.65); margin-top:6px">${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</div><div style="font-size:12.5px; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.65)">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
+  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:235px; object-fit:cover; object-position:center 22%; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
