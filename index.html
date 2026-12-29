@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-84";
+const APP_VERSION = "2026-12-29-85";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -908,7 +908,7 @@ async function savePersonality(id){
     }else{
       await q(sb.from("personalities").insert({name, article, photo_url, photo_path}));
     }
-    _formLock[id ? "pers_" + id : "pers_new"] = true;
+    _formLock[id ? "pers_" + id : "pers_new"] = true; _formSavedAt[id ? "pers_" + id : "pers_new"] = Date.now();
     await loadAll(); render();
   }catch(e){
     showMsg("ps_msg", "حدث خطأ: " + e.message);
@@ -1093,7 +1093,7 @@ async function filesAreClean(files, msgId){
   }
   return true;
 }
-async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); _czEdit.vis = false; render(); }
+async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); _czEdit.vis = false; _czSavedAt.vis = Date.now(); render(); }
 const INTERACT = {
   ann:  {ct: "announcement_comments", fk: "announcement_id", ck: "annComments"},
   cond: {rt: "condolence_reactions", ct: "condolence_comments", fk: "condolence_id", rk: "condReacts", ck: "condComments"},
@@ -1308,7 +1308,7 @@ async function saveMagazine(id){
       }));
       await notifyMembersNewPost(title, authorName, me ? me.phone : null);
     }
-    _formLock[id ? "mag_" + id : "mag_new"] = true;
+    _formLock[id ? "mag_" + id : "mag_new"] = true; _formSavedAt[id ? "mag_" + id : "mag_new"] = Date.now();
     await loadAll(); render();
   }catch(e){
     showMsg("mg_msg", "حدث خطأ: " + e.message);
@@ -1568,7 +1568,7 @@ async function addContribution(){
     const _lkC = editing.contrib ? "contrib_" + editing.contrib : "contrib_new";
     if(editing.contrib){ await q(sb.from("contributions").update(rec).eq("id", editing.contrib)); editing = {}; }
     else await q(sb.from("contributions").insert(rec));
-    _formLock[_lkC] = true;
+    _formLock[_lkC] = true; _formSavedAt[_lkC] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("c_msg", "حدث خطأ: " + e.message); }
 }
@@ -1618,7 +1618,7 @@ async function addAnnouncement(){
     const rec = {title, body: document.getElementById("a_body").value.trim() || null};
     if(editing.ann){ await q(sb.from("announcements").update(rec).eq("id", editing.ann)); editing = {}; }
     else { await q(sb.from("announcements").insert(rec)); localStorage.removeItem(LS.readAnn); }
-    _formLock[_lkA] = true;
+    _formLock[_lkA] = true; _formSavedAt[_lkA] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("a_msg", "حدث خطأ: " + e.message); }
 }
@@ -1812,7 +1812,7 @@ async function saveAdminNotifyPhone(){
   if(v && !/^0?5\d{8}$/.test(v)) return showMsg("anp_msg", "أدخل رقم جوال صحيح يبدأ بـ 05 — أو اتركه فارغاً لإيقاف إشعارات الإدارة");
   try{
     await q(sb.from("settings").upsert({key: "admin_notify_phone", value: v}));
-    _czEdit.notify = false;
+    _czEdit.notify = false; _czSavedAt.notify = Date.now();
     await loadAll(); render();
     showMsg("anp_msg", v ? "تمام ✅ اتحفظ الرقم — فعّل الإشعارات من الزر تحت على نفس الجهاز" : "تم إيقاف إشعارات الإدارة", true);
   }catch(e){ showMsg("anp_msg", "حدث خطأ: " + e.message); }
@@ -2220,7 +2220,7 @@ async function saveMember(id){
       if(tag === "returned") upd.status = "active";
     }
     await q(sb.from("members").update(upd).eq("id", id));
-    _formLock["member_" + id] = true;
+    _formLock["member_" + id] = true; _formSavedAt["member_" + id] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("e_msg", "حدث خطأ: " + e.message); }
 }
@@ -2254,7 +2254,7 @@ async function addDue(mid){
     const _lkD = editing.due ? "due_" + editing.due : "due_" + mid;
     if(editing.due){ await q(sb.from("dues").update(rec).eq("id", editing.due)); editing = {}; }
     else await q(sb.from("dues").insert({member_id: mid, ...rec}));
-    _formLock[_lkD] = true;
+    _formLock[_lkD] = true; _formSavedAt[_lkD] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("d_msg", "حدث خطأ: " + e.message); }
 }
@@ -2276,7 +2276,7 @@ async function addPayment(mid){
     const _lkPay = editing.pay ? "pay_" + editing.pay : "pay_" + mid;
     if(editing.pay){ await q(sb.from("payments").update(rec).eq("id", editing.pay)); editing = {}; }
     else await q(sb.from("payments").insert({member_id: mid, ...rec}));
-    _formLock[_lkPay] = true;
+    _formLock[_lkPay] = true; _formSavedAt[_lkPay] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("p_msg", "حدث خطأ: " + e.message); }
 }
@@ -2320,7 +2320,7 @@ async function addExpense(){
     const _lkX = editing.expense ? "expense_" + editing.expense : "expense_new";
     if(editing.expense){ await q(sb.from("expenses").update(rec).eq("id", editing.expense)); editing = {}; }
     else await q(sb.from("expenses").insert(rec));
-    _formLock[_lkX] = true;
+    _formLock[_lkX] = true; _formSavedAt[_lkX] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("x_msg", "حدث خطأ: " + e.message); }
 }
@@ -2512,7 +2512,7 @@ async function saveOpeningBalance(){
     if(_obEditId){ await q(sb.from("opening_balances").update({year: parseInt(yr, 10), amount: parseFloat(amt), note}).eq("id", _obEditId)); }
     else { await q(sb.from("opening_balances").insert({year: parseInt(yr, 10), amount: parseFloat(amt), note})); }
     _obEditId = null;
-    _formLock.ob = true;
+    _formLock.ob = true; _formSavedAt.ob = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("ob_msg", String(e.message || "").includes("duplicate") ? "السنة دي مسجلة قبل كدا — عدّل سجلها من القائمة تحت بدل تضيف جديد" : "حدث خطأ: " + e.message); }
 }
@@ -2542,21 +2542,24 @@ async function saveTexts(){
     await setSetting("welcome_text", document.getElementById("cz_welcome").value.trim());
     await setSetting("notice_text", document.getElementById("cz_notice").value.trim());
     await setSetting("balance_note", document.getElementById("cz_balnote").value.trim());
-    showMsg("cz_msg", "اتحفظت النصوص ✅"); _czEdit.texts = false; render();
+    showMsg("cz_msg", "اتحفظت النصوص ✅"); _czEdit.texts = false; _czSavedAt.texts = Date.now(); render();
   }catch(e){ showMsg("cz_msg", "حدث خطأ: " + e.message); }
 }
 /* مسودات الضبط: لا شيء يُحفظ إلا بزر حفظ */
 let _czDesign = null;
 let _czVisDraft = {};
 let _czEdit = {};
+let _czSavedAt = {};
+let _formSavedAt = {};
+function savedAtTxt(ts){ if(!ts) return ""; try{ return " · آخر حفظ " + new Date(ts).toLocaleTimeString("ar", {hour: "2-digit", minute: "2-digit"}); }catch(e){ return ""; } }
 function czSaveBtnHTML(key, fn, label){
   if(_czEdit[key]) return `<button class="btn primary block" data-czeditbtn="${key}" onclick="${fn}">${label}</button>`;
-  return `<button class="btn block" disabled>✅ تم الحفظ</button><button class="btn block" data-czeditbtn="${key}" style="margin-top:8px" onclick="czStartEdit('${key}')">✏️ تعديل</button>`;
+  return `<button class="btn block" disabled>✅ تم الحفظ${savedAtTxt(_czSavedAt[key])}</button><button class="btn block" data-czeditbtn="${key}" style="margin-top:8px" onclick="czStartEdit('${key}')">✏️ تعديل</button>`;
 }
 function czStartEdit(key){ _czEdit[key] = true; render(); setTimeout(() => { const el = document.querySelector("[data-czeditbtn='" + key + "']"); if(el) el.scrollIntoView({block: "center"}); }, 80); }
 let _formLock = {};
 function formSaveBtnHTML(key, fn, label, btnId, cls){
-  if(_formLock[key]) return `<button class="btn block" disabled>✅ تم الحفظ</button><button class="btn block" style="margin-top:8px" onclick="formUnlock('${key}')">✏️ تعديل</button>`;
+  if(_formLock[key]) return `<button class="btn block" disabled>✅ تم الحفظ${savedAtTxt(_formSavedAt[key])}</button><button class="btn block" style="margin-top:8px" onclick="formUnlock('${key}')">✏️ تعديل</button>`;
   return `<button class="${cls || "btn primary block"}" ${btnId ? `id="${btnId}"` : ""} onclick="${fn}">${label}</button>`;
 }
 function formUnlock(key){ _formLock[key] = false; render(); }
@@ -2574,7 +2577,7 @@ async function saveDesign(){
     await setSetting("anim", d.anim);
     _czDesign = null;
     applyDesign();
-    showMsg("cz_design_msg", "اتحفظ التصميم ✅"); _czEdit.design = false; render();
+    showMsg("cz_design_msg", "اتحفظ التصميم ✅"); _czEdit.design = false; _czSavedAt.design = Date.now(); render();
   }catch(e){ showMsg("cz_design_msg", "حدث خطأ: " + e.message); }
 }
 function czVisState(key){ return (key in _czVisDraft) ? _czVisDraft[key] : vis(key); }
@@ -2604,7 +2607,7 @@ async function saveVisChanges(){
   try{
     for(const k of Object.keys(_czVisDraft)) await setSetting(k, _czVisDraft[k] ? "1" : "0");
     _czVisDraft = {};
-    _czEdit.vis = false;
+    _czEdit.vis = false; _czSavedAt.vis = Date.now();
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
@@ -2627,7 +2630,7 @@ function czMove(k, dir){
   if(el) el.innerHTML = czOrderListHTML();
 }
 async function saveOrder(){
-  try{ await setSetting("sec_order", czOrderState().join(",")); _czOrder = null; _czEdit.order = false; showMsg("cz_order_msg", "اتحفظ الترتيب ✅"); render(); }
+  try{ await setSetting("sec_order", czOrderState().join(",")); _czOrder = null; _czEdit.order = false; _czSavedAt.order = Date.now(); showMsg("cz_order_msg", "اتحفظ الترتيب ✅"); render(); }
   catch(e){ showMsg("cz_order_msg", "حدث خطأ: " + e.message); }
 }
 async function uploadBgImage(){
@@ -2697,7 +2700,7 @@ async function renameMemberQuick(){
     if(!id) return showMsg("rn_msg", "اختر العضو أولاً");
     if(!name) return showMsg("rn_msg", "اكتب الاسم الجديد");
     await q(sb.from("members").update({name}).eq("id", id));
-    _formLock.rename = true;
+    _formLock.rename = true; _formSavedAt.rename = Date.now();
     await loadAll(); showMsg("rn_msg", "اتعدّل الاسم ✅"); render();
   }catch(e){ showMsg("rn_msg", "حدث خطأ: " + e.message); }
 }
@@ -2713,7 +2716,7 @@ async function saveTitles(){
         await q(sb.from("custom_sections").update({title: el.value.trim()}).eq("id", cs.id));
       }
     }
-    await loadAll(); _czEdit.titles = false; showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
+    await loadAll(); _czEdit.titles = false; _czSavedAt.titles = Date.now(); showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
   }catch(e){ showMsg("tt_msg", "حدث خطأ: " + e.message); }
 }
 function vCustomize(){
