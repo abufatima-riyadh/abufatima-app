@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-78";
+const APP_VERSION = "2026-12-29-79";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -347,9 +347,14 @@ async function loadAll(){
     q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => []),
     q(sb.from("announcement_reactions").select("*")).catch(() => []),
     q(sb.from("personality_reactions").select("*")).catch(() => []),
-    q(sb.from("personality_comments").select("*").order("created_at")).catch(() => [])
+    q(sb.from("personality_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("announcement_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("condolence_reactions").select("*")).catch(() => []),
+    q(sb.from("condolence_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("media_reactions").select("*")).catch(() => []),
+    q(sb.from("media_comments").select("*").order("created_at")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -734,6 +739,8 @@ function vMedia(section){
     ${x.description ? `<div class="mut" style="font-size:14px">${esc(x.description)}</div>` : ""}
     <div class="dt">${fmtDate(x.created_at)}</div>
     ${admin ? `<button class="btn small danger" style="margin-top:6px" onclick="delMedia('${x.id}')">حذف</button>` : ""}
+    ${setting("media_react", "1") !== "0" ? gReactBar("med", x.id) : ""}
+    ${gCommentsBox("med", x.id, admin || (me && me.status === "active" && !me.is_admin_account && setting("media_comments_open", "1") !== "0"))}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد عناصر بعد — تضيفها إدارة اللجنة</div></div>`}`;
 }
 function vHonorees(){ vMedia("honorees"); }
@@ -991,6 +998,62 @@ async function delPersComment(id){
   DB.persComments = (DB.persComments || []).filter(c => c.id !== id);
   render();
 }
+const INTERACT = {
+  ann:  {ct: "announcement_comments", fk: "announcement_id", ck: "annComments"},
+  cond: {rt: "condolence_reactions", ct: "condolence_comments", fk: "condolence_id", rk: "condReacts", ck: "condComments"},
+  med:  {rt: "media_reactions", ct: "media_comments", fk: "media_id", rk: "medReacts", ck: "medComments"}
+};
+function gCounts(kind, id){ const cfg = INTERACT[kind]; const c = {}; (DB[cfg.rk] || []).filter(r => r[cfg.fk] === id).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
+function gReactBar(kind, id){
+  const me = currentMember(); const cfg = INTERACT[kind]; const c = gCounts(kind, id);
+  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>`;
+}
+async function toggleReactG(kind, id, emoji){
+  const cfg = INTERACT[kind]; const me = currentMember();
+  if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
+  const mid = me ? me.id : null;
+  const mine = (DB[cfg.rk] || []).find(r => r[cfg.fk] === id && r.emoji === emoji && mid && r.member_id === mid);
+  try{
+    if(mine) await q(sb.from(cfg.rt).delete().eq("id", mine.id));
+    else { const row = {member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}; row[cfg.fk] = id; await q(sb.from(cfg.rt).insert(row)); }
+    DB[cfg.rk] = await q(sb.from(cfg.rt).select("*")).catch(() => DB[cfg.rk] || []);
+    render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function gCommentsBox(kind, id, canComment){
+  const cfg = INTERACT[kind]; const me = currentMember(); const admin = isAdminSession();
+  const list = (DB[cfg.ck] || []).filter(c => c[cfg.fk] === id);
+  const key = kind + "_" + id;
+  return `<div style="margin-top:10px"><button class="btn small" onclick="toggleCBox('${key}')">💬 التعليقات (${list.length})</button>
+  <div id="cbox_${key}" style="display:none; margin-top:8px">
+    ${list.length ? list.map(c => `<div class="row"><div><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delCommentG('${kind}', '${c.id}', '${id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد</div>`}
+    ${canComment ? `<textarea class="inp" id="gc_${key}" rows="2" placeholder="اكتب تعليقك هنا…" style="margin-top:8px"></textarea><div id="gm_${key}"></div><button class="btn primary block" onclick="addCommentG('${kind}', '${id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:6px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
+  </div></div>`;
+}
+function toggleCBox(key){ const el = document.getElementById("cbox_" + key); if(el) el.style.display = el.style.display === "none" ? "" : "none"; }
+async function addCommentG(kind, id){
+  const cfg = INTERACT[kind]; const key = kind + "_" + id;
+  const ta = document.getElementById("gc_" + key);
+  const body = (ta.value || "").trim();
+  if(!body){ const m = document.getElementById("gm_" + key); if(m) m.innerHTML = `<div class="msg err">اكتب التعليق أولاً</div>`; return; }
+  const me = currentMember();
+  try{
+    const row = {member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body};
+    row[cfg.fk] = id;
+    await q(sb.from(cfg.ct).insert(row));
+    DB[cfg.ck] = await q(sb.from(cfg.ct).select("*").order("created_at")).catch(() => DB[cfg.ck] || []);
+    render();
+    const el = document.getElementById("cbox_" + key); if(el) el.style.display = "";
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function delCommentG(kind, cid, id){
+  if(!confirm("حذف هذا التعليق؟")) return;
+  const cfg = INTERACT[kind];
+  await q(sb.from(cfg.ct).delete().eq("id", cid));
+  DB[cfg.ck] = (DB[cfg.ck] || []).filter(c => c.id !== cid);
+  render();
+  const el = document.getElementById("cbox_" + kind + "_" + id); if(el) el.style.display = "";
+}
 async function addMagComment(postId){
   const ta = document.getElementById("mc_body");
   const body = (ta.value || "").trim();
@@ -1181,6 +1244,8 @@ function vCondolences(){
     <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${esc(c.author_name || "")}</div>
     <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
     ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
+    ${setting("cond_react", "1") !== "0" ? gReactBar("cond", c.id) : ""}
+    ${gCommentsBox("cond", c.id, isAdminSession() || (me && me.status === "active" && !me.is_admin_account && setting("condol_comments_open", "1") !== "0"))}
   </div>`).join("") : `<div class="empty">لا توجد تعازٍ منشورة حالياً</div>`}`;
 }
 async function notifyCondolence(deceased, excludePhone){
@@ -1431,6 +1496,7 @@ function vAnnouncements(){
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
       ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` : ""}
+      ${gCommentsBox("ann", a.id, admin || (meA && meA.status === "active" && !meA.is_admin_account && setting("ann_comments_open", "1") !== "0"))}
       ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
     </div>`).join("") : `<div class="card"><div class="empty">لا توجد مناسبات أو أخبار منشورة بعد</div></div>`}`;
 }
@@ -2617,6 +2683,11 @@ function vCustomize(){
     ${czPermRow("pers_react", "تفاعلات رموز وشخصيات")}
     ${czPermRow("pers_comments_open", "تعليقات رموز وشخصيات", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("ann_react", "تفاعلات المناسبات والأخبار")}
+    ${czPermRow("ann_comments_open", "تعليقات المناسبات والأخبار", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("cond_react", "تفاعلات التعزية")}
+    ${czPermRow("condol_comments_open", "تعليقات التعزية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("media_react", "تفاعلات الصور والفيديو (أقسام الوسائط)")}
+    ${czPermRow("media_comments_open", "تعليقات الصور والفيديو", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
