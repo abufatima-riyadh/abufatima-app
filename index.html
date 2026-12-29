@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-109";
+const APP_VERSION = "2026-12-29-110";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1049,6 +1049,7 @@ async function toggleReact(postId, emoji){
   try{
     if(mine) await q(sb.from("magazine_reactions").delete().eq("id", mine.id));
     else await q(sb.from("magazine_reactions").insert({post_id: postId, member_id: mid, member_name: isAdminSession() && !mine ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
+    { const _p = (DB.magazine || []).find(x => x.id === postId); if(_p) notifyInteract(_p.member_id || adminAccountId(), "❤️ تفاعل جديد على مقالك", actorName(me) + " تفاعل " + emoji + " على مقالك في المجلة"); }
     DB.magReacts = await q(sb.from("magazine_reactions").select("*")).catch(() => DB.magReacts || []);
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
@@ -1079,6 +1080,7 @@ async function togglePersReact(pid, emoji){
   try{
     if(mine) await q(sb.from("personality_reactions").delete().eq("id", mine.id));
     else await q(sb.from("personality_reactions").insert({personality_id: pid, member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
+    { const _pp = (DB.pers || []).find(x => x.id === pid); notifyInteract(adminAccountId(), "❤️ تفاعل جديد", actorName(me) + " تفاعل " + emoji + " على صفحة «" + (_pp ? _pp.name : "شخصية") + "» في رموز وشخصيات"); }
     DB.persReacts = await q(sb.from("personality_reactions").select("*")).catch(() => DB.persReacts || []);
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
@@ -1092,6 +1094,7 @@ async function addPersComment(pid){
   const me = currentMember();
   try{
     await q(sb.from("personality_comments").insert({personality_id: pid, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
+    { const _pp = (DB.pers || []).find(x => x.id === pid); notifyInteract(adminAccountId(), "💬 تعليق جديد", actorName(me) + ": " + body.slice(0, 120) + " — على صفحة «" + (_pp ? _pp.name : "شخصية") + "»"); }
     DB.persComments = await q(sb.from("personality_comments").select("*").order("created_at")).catch(() => DB.persComments || []);
     render();
   }catch(e){ showMsg("pc_msg", "حدث خطأ: " + e.message); }
@@ -1189,7 +1192,7 @@ async function toggleReactG(kind, id, emoji){
   const mine = (DB[cfg.rk] || []).find(r => r[cfg.fk] === id && r.emoji === emoji && mid && r.member_id === mid);
   try{
     if(mine) await q(sb.from(cfg.rt).delete().eq("id", mine.id));
-    else { const row = {member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}; row[cfg.fk] = id; await q(sb.from(cfg.rt).insert(row)); }
+    else { const row = {member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}; row[cfg.fk] = id; await q(sb.from(cfg.rt).insert(row)); notifyInteract(ownerOfG(kind, id), "❤️ تفاعل جديد", row.member_name + " تفاعل " + emoji + " على " + labelOfG(kind)); }
     DB[cfg.rk] = await q(sb.from(cfg.rt).select("*")).catch(() => DB[cfg.rk] || []);
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
@@ -1217,6 +1220,7 @@ async function addCommentG(kind, id){
     const row = {member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body};
     row[cfg.fk] = id;
     await q(sb.from(cfg.ct).insert(row));
+    notifyInteract(ownerOfG(kind, id), "💬 تعليق جديد", row.author_name + ": " + body.slice(0, 120) + " — على " + labelOfG(kind));
     DB[cfg.ck] = await q(sb.from(cfg.ct).select("*").order("created_at")).catch(() => DB[cfg.ck] || []);
     render();
     const el = document.getElementById("cbox_" + key); if(el) el.style.display = "";
@@ -1240,6 +1244,7 @@ async function addMagComment(postId){
   const me = currentMember();
   try{
     await q(sb.from("magazine_comments").insert({post_id: postId, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
+    { const _p = (DB.magazine || []).find(x => x.id === postId); if(_p) notifyInteract(_p.member_id || adminAccountId(), "💬 تعليق جديد على مقالك", actorName(me) + ": " + body.slice(0, 120)); }
     DB.magComments = await q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => DB.magComments || []);
     render();
   }catch(e){ showMsg("mc_msg", "حدث خطأ: " + e.message); }
@@ -1453,6 +1458,19 @@ async function notifyCondolence(deceased, excludePhone){
 function recordNotif(title, body, kind, memberId){
   try{ sb.from("notifications").insert({title, body: body || null, kind: kind || null, member_id: memberId || null}).then(() => {}, () => {}); }catch(e){}
 }
+function adminAccountId(){ const a = (DB.members || []).find(m => m.is_admin_account); return a ? a.id : null; }
+function actorName(me){ return isAdminSession() && (!me || me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : "عضو"); }
+function notifyInteract(ownerId, title, body){
+  if(!ownerId) return;
+  const me = currentMember();
+  if(me && ownerId === me.id) return;
+  recordNotif(title, body, "interact", ownerId);
+}
+function ownerOfG(kind, id){
+  if(kind === "cond"){ const c = (DB.condol || []).find(x => x.id === id); return c ? c.member_id : null; }
+  return adminAccountId();
+}
+function labelOfG(kind){ return kind === "ann" ? "المناسبة/الخبر" : kind === "cond" ? "التعزية" : "المنشور"; }
 function notifRowsFor(me, admin){
   const rows = [];
   (DB.notifs || []).forEach(n => { if(n.member_id == null || (me && n.member_id === me.id) || admin) rows.push({t: n.title, b: n.body, at: n.created_at}); });
@@ -1629,7 +1647,7 @@ async function toggleCReact(kind, cid, emoji){
   if(!mid && !isAdminSession()) return;
   const ex = (DB.cReacts || []).find(r => r.kind === kind && r.comment_id === cid && r.member_id === mid && r.emoji === emoji);
   if(ex){ await sb.from("comment_reactions").delete().eq("id", ex.id); DB.cReacts = DB.cReacts.filter(r => r.id !== ex.id); }
-  else { const { data } = await sb.from("comment_reactions").insert({ kind, comment_id: cid, member_id: mid, emoji }).select().single(); if(data) DB.cReacts.push(data); }
+  else { const { data } = await sb.from("comment_reactions").insert({ kind, comment_id: cid, member_id: mid, emoji }).select().single(); if(data){ DB.cReacts.push(data); const _cc = (DB[CREACT[kind].db] || []).find(c => c.id === cid); if(_cc) notifyInteract(_cc.member_id, "❤️ تفاعل جديد على تعليقك", (me ? me.name : "إدارة اللجنة") + " تفاعل " + emoji + " على تعليقك"); } }
   render();
 }
 function commentTreeHTML(kind, itemId, list, opts){
@@ -1653,6 +1671,7 @@ async function addReplyG(kind, itemId, parentId){
   const { data, error } = await sb.from(cfg.table).insert(row).select().single();
   if(error){ msg.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
   DB[cfg.db].push(data); render();
+  { const _par = (DB[cfg.db] || []).find(c => c.id === parentId); if(_par) notifyInteract(_par.member_id, "↩️ رد جديد على تعليقك", actorName(me) + ": " + body.slice(0, 120)); }
 }
 async function killReplies(kind, id){
   const cfg = CREACT[kind]; if(!cfg) return;
@@ -1666,7 +1685,7 @@ async function toggleMpReact(postId, emoji){
   try{
     const mine = (DB.mpReacts || []).find(r => r.post_id === postId && r.member_id === me.id && r.emoji === emoji);
     if(mine) await q(sb.from("member_post_reactions").delete().eq("id", mine.id));
-    else await q(sb.from("member_post_reactions").insert({post_id: postId, member_id: me.id, emoji}));
+    else { await q(sb.from("member_post_reactions").insert({post_id: postId, member_id: me.id, emoji})); const _p = (DB.memberPosts || []).find(x => x.id === postId); if(_p) notifyInteract(_p.member_id, "❤️ تفاعل جديد على منشورك", me.name + " تفاعل " + emoji + " على منشورك"); }
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
@@ -1693,6 +1712,7 @@ async function addMpComment(postId){
     if(!body){ document.getElementById("mpm_" + key).innerHTML = `<div class="msg err">اكتب التعليق أولاً</div>`; return; }
     if(badWordHit(body)){ document.getElementById("mpm_" + key).innerHTML = `<div class="msg err">${CLEAN_MSG}</div>`; return; }
     await q(sb.from("member_post_comments").insert({post_id: postId, member_id: me.id, author_name: me.name, body}));
+    { const _p = (DB.memberPosts || []).find(x => x.id === postId); if(_p) notifyInteract(_p.member_id, "💬 تعليق جديد على منشورك", me.name + ": " + body.slice(0, 120)); }
     await loadAll(); render();
   }catch(e){ const m = document.getElementById("mpm_" + key); if(m) m.innerHTML = `<div class="msg err">حدث خطأ: ${esc(e.message)}</div>`; }
 }
