@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-77";
+const APP_VERSION = "2026-12-29-78";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -345,9 +345,11 @@ async function loadAll(){
     q(sb.from("opening_balances").select("*").order("year")).catch(() => []),
     q(sb.from("magazine_reactions").select("*")).catch(() => []),
     q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => []),
-    q(sb.from("announcement_reactions").select("*")).catch(() => [])
+    q(sb.from("announcement_reactions").select("*")).catch(() => []),
+    q(sb.from("personality_reactions").select("*")).catch(() => []),
+    q(sb.from("personality_comments").select("*").order("created_at")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -805,7 +807,7 @@ function vPersonalities(){
   ${list.length ? list.map((p, i) => `
   <button class="tile" style="width:100%" onclick="go('personality','${p.id}')">
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:52px; height:52px; object-fit:cover; border-radius:50%" alt="">` : `<span class="ic">🌟</span>`}
-    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.name)}</b><br><span class="mut" style="font-size:13px">${esc((p.article || "").slice(0, 60))}${(p.article || "").length > 60 ? "…" : ""}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.name)}</b><br><span class="mut" style="font-size:13px">${esc((p.article || "").slice(0, 60))}${(p.article || "").length > 60 ? "…" : ""} · ❤️ ${persReactTotal(p.id)} · 💬 ${persCommentCount(p.id)}</span></span>
     <span class="chev">‹</span>
   </button>`).join("") : `<div class="card"><div class="empty">لا توجد شخصيات مضافة بعد</div></div>`}`;
 }
@@ -814,6 +816,11 @@ function vPersonalityDetail(){
   const p = (DB.pers || []).find(x => x.id === viewArg);
   if(!p){ go("personalities"); return; }
   const admin = isAdminSession();
+  const me = currentMember();
+  const pCounts = persReactCounts(p.id);
+  const pMine = new Set((DB.persReacts || []).filter(r => r.personality_id === p.id && me && r.member_id === me.id).map(r => r.emoji));
+  const pComments = (DB.persComments || []).filter(c => c.personality_id === p.id);
+  const canPComment = admin || (me && me.status === "active" && !me.is_admin_account && setting("pers_comments_open", "1") !== "0");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   ${editing.pers === p.id ? `<div class="card">
@@ -828,6 +835,17 @@ function vPersonalityDetail(){
     <b style="font-size:21px">${esc(p.name)}</b>
     ${p.article ? `<p style="white-space:pre-wrap; line-height:2; margin-top:10px">${esc(p.article)}</p>` : ""}
     ${admin ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('pers','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delPersonality('${p.id}')">حذف</button></div>` : ""}
+  </div>
+  ${setting("pers_react", "1") !== "0" ? `<div class="card">
+    <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${pMine.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="togglePersReact('${p.id}', '${e}')">${e} ${pCounts[e] || 0}</button>`).join("")}</div>
+  </div>` : ""}
+  <div class="card">
+    <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${pComments.length})</div>
+    ${pComments.length ? pComments.map(c => `<div class="row"><div><div class="nm" style="font-size:15px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delPersComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد — كن أول من يعلّق</div>`}
+    ${canPComment ? `<label class="f">أضف تعليقك</label><textarea class="inp" id="pc_body" rows="3" placeholder="اكتب تعليقك هنا…"></textarea>
+    ${msgHTML("pc_msg")}
+    <button class="btn primary block" onclick="addPersComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:8px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
   </div>`}`;
 }
 async function savePersonality(id){
@@ -940,6 +958,38 @@ async function toggleAnnReact(annId, emoji){
     DB.annReacts = await q(sb.from("announcement_reactions").select("*")).catch(() => DB.annReacts || []);
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function persReactCounts(pid){ const c = {}; (DB.persReacts || []).filter(r => r.personality_id === pid).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
+function persReactTotal(pid){ return (DB.persReacts || []).filter(r => r.personality_id === pid).length; }
+function persCommentCount(pid){ return (DB.persComments || []).filter(c => c.personality_id === pid).length; }
+async function togglePersReact(pid, emoji){
+  const me = currentMember();
+  if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
+  const mid = me ? me.id : null;
+  const mine = (DB.persReacts || []).find(r => r.personality_id === pid && r.emoji === emoji && mid && r.member_id === mid);
+  try{
+    if(mine) await q(sb.from("personality_reactions").delete().eq("id", mine.id));
+    else await q(sb.from("personality_reactions").insert({personality_id: pid, member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
+    DB.persReacts = await q(sb.from("personality_reactions").select("*")).catch(() => DB.persReacts || []);
+    render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function addPersComment(pid){
+  const ta = document.getElementById("pc_body");
+  const body = (ta.value || "").trim();
+  if(!body) return showMsg("pc_msg", "اكتب التعليق أولاً");
+  const me = currentMember();
+  try{
+    await q(sb.from("personality_comments").insert({personality_id: pid, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
+    DB.persComments = await q(sb.from("personality_comments").select("*").order("created_at")).catch(() => DB.persComments || []);
+    render();
+  }catch(e){ showMsg("pc_msg", "حدث خطأ: " + e.message); }
+}
+async function delPersComment(id){
+  if(!confirm("حذف هذا التعليق؟")) return;
+  await q(sb.from("personality_comments").delete().eq("id", id));
+  DB.persComments = (DB.persComments || []).filter(c => c.id !== id);
+  render();
 }
 async function addMagComment(postId){
   const ta = document.getElementById("mc_body");
@@ -2560,10 +2610,12 @@ function vCustomize(){
     <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
     <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
   </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
-  <h2 class="sec">تحكم المجلة والتفاعلات</h2>
+  <h2 class="sec">تحكم التفاعلات والتعليقات</h2>
   <div class="card">
     ${czPermRow("magazine_react", "تفاعلات مقالات المجلة (الإعجاب والوجوه)")}
     ${czPermRow("magazine_comments_open", "تعليقات المجلة", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("pers_react", "تفاعلات رموز وشخصيات")}
+    ${czPermRow("pers_comments_open", "تعليقات رموز وشخصيات", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("ann_react", "تفاعلات المناسبات والأخبار")}
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
