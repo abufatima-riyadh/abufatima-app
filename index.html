@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-76";
+const APP_VERSION = "2026-12-29-77";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -344,9 +344,10 @@ async function loadAll(){
     q(sb.from("custom_sections").select("*").order("created_at")).catch(() => []),
     q(sb.from("opening_balances").select("*").order("year")).catch(() => []),
     q(sb.from("magazine_reactions").select("*")).catch(() => []),
-    q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => [])
+    q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("announcement_reactions").select("*")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -927,6 +928,19 @@ async function toggleReact(postId, emoji){
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
+function annReactCounts(annId){ const c = {}; (DB.annReacts || []).filter(r => r.announcement_id === annId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
+async function toggleAnnReact(annId, emoji){
+  const me = currentMember();
+  if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
+  const mid = me ? me.id : null;
+  const mine = (DB.annReacts || []).find(r => r.announcement_id === annId && r.emoji === emoji && mid && r.member_id === mid);
+  try{
+    if(mine) await q(sb.from("announcement_reactions").delete().eq("id", mine.id));
+    else await q(sb.from("announcement_reactions").insert({announcement_id: annId, member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
+    DB.annReacts = await q(sb.from("announcement_reactions").select("*")).catch(() => DB.annReacts || []);
+    render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 async function addMagComment(postId){
   const ta = document.getElementById("mc_body");
   const body = (ta.value || "").trim();
@@ -993,7 +1007,7 @@ function vMagazineDetail(){
   const counts = reactCounts(p.id);
   const myReacts = new Set((DB.magReacts || []).filter(r => r.post_id === p.id && me && r.member_id === me.id).map(r => r.emoji));
   const comments = (DB.magComments || []).filter(c => c.post_id === p.id);
-  const canComment = admin || (me && me.status === "active" && !me.is_admin_account && vis("magazine_open") && !magBannedList().includes(me.id));
+  const canComment = admin || (me && me.status === "active" && !me.is_admin_account && vis("magazine_open") && setting("magazine_comments_open", "1") !== "0" && !magBannedList().includes(me.id));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   ${editing.mag === p.id ? `<div class="card">
@@ -1013,10 +1027,10 @@ function vMagazineDetail(){
     ${(admin || mine) ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('mag','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delMagazine('${p.id}')">حذف</button></div>` : ""}
     ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
   </div>
-  <div class="card">
+  ${setting("magazine_react", "1") !== "0" ? `<div class="card">
     <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`).join("")}</div>
-  </div>
+  </div>` : ""}
   <div class="card">
     <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${comments.length})</div>
     ${comments.length ? comments.map(c => `<div class="row"><div><div class="nm" style="font-size:15px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delMagComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد — كن أول من يعلّق</div>`}
@@ -1346,6 +1360,7 @@ async function delContribution(id){
 function vAnnouncements(){
   if(!isAdminSession() && !vis("announcements_visible")){ hiddenSectionHTML("المناسبات والأخبار"); return; }
   const admin = isAdminSession();
+  const meA = currentMember();
   markAnnRead();
   const ed = (admin && editing.ann) ? DB.announcements.find(a => a.id === editing.ann) : null;
   $app.innerHTML = headHTML() + backBtn() + `
@@ -1365,6 +1380,7 @@ function vAnnouncements(){
       <div style="font-weight:800"><span class="rnum">${i + 1}.</span>${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
+      ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` : ""}
       ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
     </div>`).join("") : `<div class="card"><div class="empty">لا توجد مناسبات أو أخبار منشورة بعد</div></div>`}`;
 }
@@ -2544,6 +2560,14 @@ function vCustomize(){
     <div style="margin-top:8px"><button class="btn small" onclick="editOpeningBalance('${o.id}')">تعديل</button>
     <button class="btn small danger" onclick="delOpeningBalance('${o.id}', ${o.year})">حذف</button></div>
   </div>`).join("") : `<div class="empty">ما في أي رصيد مرحل مسجل لسه — أضف أول سجل من فوق.</div>`}
+  <h2 class="sec">تحكم المجلة والتفاعلات</h2>
+  <div class="card">
+    ${czPermRow("magazine_react", "تفاعلات مقالات المجلة (الإعجاب والوجوه)")}
+    ${czPermRow("magazine_comments_open", "تعليقات المجلة", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
+    ${czPermRow("ann_react", "تفاعلات المناسبات والأخبار")}
+    <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
+    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
+  </div>
   <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
   <div class="card">
     <p class="mut" style="margin-top:0">حرّك أي قسم فوق أو تحت بالأسهم — الترتيب الجديد بيظهر في الصفحة الرئيسية عند كل الأعضاء بعد ما تضغط «حفظ الترتيب». أقسام الإدارة ثابتة تحت وما بتتحرك.</p>
