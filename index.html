@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-99";
+const APP_VERSION = "2026-12-29-100";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1883,6 +1883,7 @@ async function submitRegister(){
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة");
     const m = findMemberByName(name);
     if(m){
+      if(m.status === "dismissed" && !m.is_admin_account) return showMsg("r_msg", dismissedNotice(m.name));
       if(m.phone) return showMsg("r_msg", "اسمك موجود في الكشف ورقم جوالك مسجل ومعتمد — ادخل من «تسجيل دخول العضو» وأنشئ رقمك السري");
       await q(sb.from("registration_requests").insert({name: m.name, phone}));
       notifyAdminNewRequest(m.name);
@@ -2055,6 +2056,7 @@ function vLogin(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">تسجيل دخول العضو</h2>
   ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px">الزائر يقدر يشوف شكل التطبيق والبنود من الرئيسية بس، وفتح أي بند للأعضاء المسجلين بعد تسجيل الدخول. لو إنت عضو سجّل دخولك تحت، ولو ما سجلت لسه سجّل من زر «ليس لدي سجل — تسجيل جديد».</div></div>` : ""}
+  ${_loginNotice ? `<div class="card" style="border:1.5px solid #c0392b; text-align:center; line-height:1.9">${_loginNotice}</div>` : ""}
   ${pendingCardHTML()}
   <div class="card">
     <label class="f">الاسم</label><input class="inp" id="l_name" autocomplete="username">
@@ -2105,6 +2107,10 @@ function reqMatchHTML(r){
   if(sims.length) return `<div class="dt" style="color:#e0a63f; font-weight:700">⚠️ تشابه أسماء — قريب من: ${sims.map(s => esc(s.name)).join("، ")}</div>`;
   return `<div class="dt" style="color:#e05f5f; font-weight:700">⚠️ غير موجود في الكشف</div>`;
 }
+let _loginNotice = "";
+function dismissedNotice(name){
+  return `⛔ نعتذر منك يا ${esc(name)} — عضويتك موقوفة حالياً بصفة (مفصول)، ولا يمكنك تسجيل الدخول للتطبيق في الوقت الحالي.<br>لمعرفة السبب أو تسوية اشتراكاتك، تواصل مع لجنة الرابطة.<br><b>— رابطة أبناء أبو فاطمة بالرياض</b>`;
+}
 async function doLogin(){
   const name = document.getElementById("l_name").value.trim();
   const pin = document.getElementById("l_pin").value.trim();
@@ -2113,6 +2119,7 @@ async function doLogin(){
     const sims = similarMembers(name);
     return showMsg("l_msg", sims.length ? "الاسم غير موجود بهذه الصيغة — في اسم قريب منه في الكشف: «" + sims[0].name + "». اكتب اسمك كما هو في الكشف بالضبط، أو راجع الإدارة" : "الاسم غير موجود في سجلات الرابطة — سجّل أولاً أو راجع الإدارة");
   }
+  if(m.status === "dismissed" && !m.is_admin_account){ _loginNotice = dismissedNotice(m.name); return go("login"); }
   if(!m.pin_hash){
     document.getElementById("firstTimeCard").style.display = "block";
     document.getElementById("firstTimeCard").scrollIntoView({behavior:"smooth"});
@@ -2130,7 +2137,7 @@ async function doLogin(){
   }
   lockSave(key, {fails: 0, until: 0});
   localStorage.removeItem("pendingReg");
-  setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
+  _loginNotice = ""; setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
   await loadAll();
   go("home");
   autoPushSetup();
@@ -2143,6 +2150,7 @@ async function doCreatePin(){
       const sims = similarMembers(name);
       return showMsg("f_msg", sims.length ? "الاسم غير موجود بهذه الصيغة — في اسم قريب منه في الكشف: «" + sims[0].name + "». اكتبه كما هو في الكشف بالضبط" : "الاسم غير موجود");
     }
+    if(m.status === "dismissed" && !m.is_admin_account){ _loginNotice = dismissedNotice(m.name); return go("login"); }
     if(m.pin_hash) return showMsg("f_msg", "هذا السجل له رقم سري بالفعل — استخدم الدخول العادي أو اطلب من الإدارة إعادة تعيينه");
     const phone = document.getElementById("f_phone").value.trim().replace(/\s/g, "");
     if(!m.is_admin_account){
@@ -2168,7 +2176,7 @@ async function doCreatePin(){
     await q(sb.from("members").update({pin_hash: hash}).eq("id", m.id));
     await loadAll();
     localStorage.removeItem("pendingReg");
-    setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
+    _loginNotice = ""; setSession({memberId: m.id, isAdmin: !!m.is_admin_account});
     go("home");
     autoPushSetup();
   }catch(e){ showMsg("f_msg", "حدث خطأ: " + e.message); }
@@ -3334,6 +3342,8 @@ document.addEventListener("touchend", e => {
     applyDesign();
     const s = getSession();
     if(s && !memberById(s.memberId)) setSession(null);
+    const sm = s ? memberById(s.memberId) : null;
+    if(sm && sm.status === "dismissed" && !sm.is_admin_account){ _loginNotice = dismissedNotice(sm.name); setSession(null); }
     render();
     autoPushSetup();
   }catch(e){
