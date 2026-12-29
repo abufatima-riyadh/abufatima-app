@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-63";
+const APP_VERSION = "2026-12-29-64";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -2184,6 +2184,21 @@ async function delCustomSection(id, title){
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
+function pickRenameMember(){
+  const id = document.getElementById("rn_member").value;
+  const m = memberById(id);
+  document.getElementById("rn_name").value = m ? m.name : "";
+}
+async function renameMemberQuick(){
+  try{
+    const id = document.getElementById("rn_member").value;
+    const name = document.getElementById("rn_name").value.trim();
+    if(!id) return showMsg("rn_msg", "اختر العضو أولاً");
+    if(!name) return showMsg("rn_msg", "اكتب الاسم الجديد");
+    await q(sb.from("members").update({name}).eq("id", id));
+    await loadAll(); showMsg("rn_msg", "اتعدّل الاسم ✅"); render();
+  }catch(e){ showMsg("rn_msg", "حدث خطأ: " + e.message); }
+}
 async function saveTitles(){
   try{
     for(const k of Object.keys(SEC_TITLES)){
@@ -2202,6 +2217,7 @@ async function saveTitles(){
 function vCustomize(){
   if(!guardAdmin()) return;
   const th = setting("theme", "green"), fs = setting("font_scale", "1"), bg = setting("bg_style", "default");
+  const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const sw = (name, label, color) => `<button class="btn small ${th === name ? "gold" : ""}" onclick="setTheme('${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
   const fsb = (v, label) => `<button class="btn small ${fs === v ? "gold" : ""}" onclick="setFontScale('${v}')">${label}</button>`;
   const bgb = (v, label) => `<button class="btn small ${bg === v ? "gold" : ""}" onclick="setBgStyle('${v}')">${label}</button>`;
@@ -2276,6 +2292,14 @@ function vCustomize(){
     ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" value="${esc(cs.title)}">`).join("")}
     ${msgHTML("tt_msg")}
     <button class="btn primary block" onclick="saveTitles()">حفظ الأسماء</button>
+  </div>
+  <h2 class="sec">تعديل اسم عضو</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">اختر العضو من القائمة وعدّل اسمو من هنا مباشرة — ونفس التعديل موجود كمان في «إدارة الأعضاء» داخل صفحة أي عضو.</p>
+    <label class="f">العضو</label><select class="inp" id="rn_member" onchange="pickRenameMember()">${rnList.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
+    <label class="f">الاسم</label><input class="inp" id="rn_name" value="${esc(rnList[0] ? rnList[0].name : "")}">
+    ${msgHTML("rn_msg")}
+    <button class="btn primary block" onclick="renameMemberQuick()">حفظ الاسم الجديد</button>
   </div>
   <h2 class="sec">إضافة وحذف الأقسام</h2>
   <div class="card">
