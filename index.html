@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-95";
+const APP_VERSION = "2026-12-29-96";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id]
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -355,9 +355,10 @@ async function loadAll(){
     q(sb.from("media_comments").select("*").order("created_at")).catch(() => []),
     q(sb.from("member_posts").select("*").order("created_at", {ascending:false})).catch(() => []),
     q(sb.from("member_post_reactions").select("*")).catch(() => []),
-    q(sb.from("member_post_comments").select("*").order("created_at")).catch(() => [])
+    q(sb.from("member_post_comments").select("*").order("created_at")).catch(() => []),
+    q(sb.from("comment_reactions").select("*")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -880,11 +881,11 @@ function vPersonalityDetail(){
   </div>
   ${setting("pers_react", "1") !== "0" ? `<div class="card">
     <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${pMine.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="togglePersReact('${p.id}', '${e}')">${e} ${pCounts[e] || 0}</button>`).join("")}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${pMine.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="togglePersReact('${p.id}', '${e}')">${e} ${pCounts[e] || 0}</button>`).join("")}</div>${whoListHTML((DB.persReacts || []).filter(r => r.personality_id === p.id), null, "whopers_" + p.id)}
   </div>` : ""}
   <div class="card">
     <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${pComments.length})</div>
-    ${pComments.length ? pComments.map(c => `<div class="row"><div><div class="nm" style="font-size:15px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delPersComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد — كن أول من يعلّق</div>`}
+    ${commentTreeHTML("pers", p.id, pComments, { canComment: canPComment, canReact: (admin || (me && me.status === "active")) && setting("pers_react", "1") !== "0", delCall: c => "delPersComment('" + c.id + "')", canDel: c => admin || (me && c.member_id === me.id) })}
     ${canPComment ? `<label class="f">أضف تعليقك</label><textarea class="inp" id="pc_body" rows="3" placeholder="اكتب تعليقك هنا…"></textarea>
     ${msgHTML("pc_msg")}
     <button class="btn primary block" onclick="addPersComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:8px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
@@ -1034,6 +1035,7 @@ async function addPersComment(pid){
 }
 async function delPersComment(id){
   if(!confirm("حذف هذا التعليق؟")) return;
+  await killReplies("pers", id);
   await q(sb.from("personality_comments").delete().eq("id", id));
   DB.persComments = (DB.persComments || []).filter(c => c.id !== id);
   render();
@@ -1112,9 +1114,9 @@ const INTERACT = {
   med:  {rt: "media_reactions", ct: "media_comments", fk: "media_id", rk: "medReacts", ck: "medComments"}
 };
 function gCounts(kind, id){ const cfg = INTERACT[kind]; const c = {}; (DB[cfg.rk] || []).filter(r => r[cfg.fk] === id).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
-function gReactBar(kind, id){
+function gReactBar(kind, id, authorId){
   const me = currentMember(); const cfg = INTERACT[kind]; const c = gCounts(kind, id);
-  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>`;
+  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` + whoListHTML((DB[cfg.rk] || []).filter(r => r[cfg.fk] === id), authorId, "who" + kind + "_" + id);
 }
 async function toggleReactG(kind, id, emoji){
   const cfg = INTERACT[kind]; const me = currentMember();
@@ -1134,7 +1136,7 @@ function gCommentsBox(kind, id, canComment){
   const key = kind + "_" + id;
   return `<div style="margin-top:10px"><button class="btn small" onclick="toggleCBox('${key}')">💬 التعليقات (${list.length})</button>
   <div id="cbox_${key}" style="display:none; margin-top:8px">
-    ${list.length ? list.map(c => `<div class="row"><div><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delCommentG('${kind}', '${c.id}', '${id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد</div>`}
+    ${commentTreeHTML(kind, id, list, { canComment, canReact: (admin || (me && me.status === "active")) && setting(kind === "ann" ? "ann_react" : kind === "cond" ? "cond_react" : "med_react", "1") !== "0", delCall: c => "delCommentG('" + kind + "', '" + c.id + "', '" + id + "')", canDel: c => admin || (me && c.member_id === me.id) })}
     ${canComment ? `<textarea class="inp" id="gc_${key}" rows="2" placeholder="اكتب تعليقك هنا…" style="margin-top:8px"></textarea><div id="gm_${key}"></div><button class="btn primary block" onclick="addCommentG('${kind}', '${id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:6px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
   </div></div>`;
 }
@@ -1157,6 +1159,7 @@ async function addCommentG(kind, id){
 }
 async function delCommentG(kind, cid, id){
   if(!confirm("حذف هذا التعليق؟")) return;
+  await killReplies(kind, cid);
   const cfg = INTERACT[kind];
   await q(sb.from(cfg.ct).delete().eq("id", cid));
   DB[cfg.ck] = (DB[cfg.ck] || []).filter(c => c.id !== cid);
@@ -1177,6 +1180,7 @@ async function addMagComment(postId){
 }
 async function delMagComment(id){
   if(!confirm("حذف هذا التعليق؟")) return;
+  await killReplies("mag", id);
   await q(sb.from("magazine_comments").delete().eq("id", id));
   DB.magComments = (DB.magComments || []).filter(c => c.id !== id);
   render();
@@ -1254,11 +1258,11 @@ function vMagazineDetail(){
   </div>
   ${setting("magazine_react", "1") !== "0" ? `<div class="card">
     <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`).join("")}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`).join("")}</div>${whoListHTML((DB.magReacts || []).filter(r => r.post_id === p.id), p.member_id, "whomag_" + p.id)}
   </div>` : ""}
   <div class="card">
     <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${comments.length})</div>
-    ${comments.length ? comments.map(c => `<div class="row"><div><div class="nm" style="font-size:15px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delMagComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد — كن أول من يعلّق</div>`}
+    ${commentTreeHTML("mag", p.id, comments, { canComment, canReact: (admin || (me && me.status === "active")) && setting("magazine_react", "1") !== "0", delCall: c => "delMagComment('" + c.id + "')", canDel: c => admin || (me && c.member_id === me.id) })}
     ${canComment ? `<label class="f">أضف تعليقك</label><textarea class="inp" id="mc_body" rows="3" placeholder="اكتب تعليقك هنا…"></textarea>
     ${msgHTML("mc_msg")}
     <button class="btn primary block" onclick="addMagComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:8px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
@@ -1361,7 +1365,7 @@ function vCondolences(){
     <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${esc(c.author_name || "")}</div>
     <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
     ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
-    ${setting("cond_react", "1") !== "0" ? gReactBar("cond", c.id) : ""}
+    ${setting("cond_react", "1") !== "0" ? gReactBar("cond", c.id, c.member_id) : ""}
     ${gCommentsBox("cond", c.id, isAdminSession() || (me && me.status === "active" && !me.is_admin_account && setting("condol_comments_open", "1") !== "0"))}
   </div>`).join("") : `<div class="empty">لا توجد تعازٍ منشورة حالياً</div>`}`;
 }
@@ -1486,14 +1490,64 @@ function mpReactBar(p){
     return `<button class="btn small ${mine ? "gold" : ""}" onclick="toggleMpReact('${p.id}','${e}')">${e} ${counts[e] || ""}</button>`;
   }).join("")}</div>`;
 }
-function mpWhoHTML(p){
+const CREACT = {
+  mag:  {table: "magazine_comments", fk: "post_id", db: "magComments"},
+  pers: {table: "personality_comments", fk: "personality_id", db: "persComments"},
+  ann:  {table: "announcement_comments", fk: "announcement_id", db: "annComments"},
+  cond: {table: "condolence_comments", fk: "condolence_id", db: "condComments"},
+  med:  {table: "media_comments", fk: "media_id", db: "medComments"},
+  mp:   {table: "member_post_comments", fk: "post_id", db: "mpComments"}
+};
+function whoListHTML(reactions, authorId, key){
   const me = currentMember();
-  if(!(isAdminSession() || (me && me.id === p.member_id))) return "";
-  const list = (DB.mpReacts || []).filter(r => r.post_id === p.id);
-  if(!list.length) return "";
-  const key = "who_" + p.id;
-  return `<div style="margin-top:6px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${list.length})</button>
-  <div id="cbox_${key}" style="display:none; margin-top:6px">${list.map(r => { const rm = memberById(r.member_id); return `<div class="row"><span style="font-size:17px">${r.emoji}</span><span>${esc(rm ? rm.name : "عضو")}</span></div>`; }).join("")}</div></div>`;
+  if(!(isAdminSession() || (me && authorId && me.id === authorId))) return "";
+  if(!reactions || !reactions.length) return "";
+  return `<div style="margin-top:8px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${reactions.length})</button>
+  <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span><span>${esc(rm ? rm.name : "إدارة اللجنة")}</span></div>`; }).join("")}</div></div>`;
+}
+function cReactBar(kind, c, canReact){
+  if(!canReact) return "";
+  const me = currentMember();
+  const list = (DB.cReacts || []).filter(r => r.comment_id === c.id);
+  const counts = {}; list.forEach(r => { counts[r.emoji] = (counts[r.emoji] || 0) + 1; });
+  return `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px">${REACTS.map(e => { const mine = me && list.some(r => r.emoji === e && r.member_id === me.id); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:2px 9px; font-size:12.5px" onclick="toggleCReact('${kind}', '${c.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`; }).join("")}</div>`;
+}
+async function toggleCReact(kind, cid, emoji){
+  const me = currentMember();
+  const adm = (DB.members || []).find(m => m.is_admin_account);
+  const mid = me ? me.id : (adm ? adm.id : null);
+  if(!mid && !isAdminSession()) return;
+  const ex = (DB.cReacts || []).find(r => r.kind === kind && r.comment_id === cid && r.member_id === mid && r.emoji === emoji);
+  if(ex){ await sb.from("comment_reactions").delete().eq("id", ex.id); DB.cReacts = DB.cReacts.filter(r => r.id !== ex.id); }
+  else { const { data } = await sb.from("comment_reactions").insert({ kind, comment_id: cid, member_id: mid, emoji }).select().single(); if(data) DB.cReacts.push(data); }
+  render();
+}
+function commentTreeHTML(kind, itemId, list, opts){
+  const byParent = {};
+  list.forEach(c => { if(c.parent_id){ (byParent[c.parent_id] = byParent[c.parent_id] || []).push(c); } });
+  const one = (c, indent) => `<div class="row" style="align-items:flex-start; ${indent ? "margin-right:22px; border-right:2px solid var(--line); padding-right:8px" : ""}"><div style="flex:1"><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div>${cReactBar(kind, c, opts.canReact)}${opts.canComment ? `<button class="btn small" style="margin-top:4px" onclick="toggleCBox('r_${c.id}')">↩️ رد</button><div id="cbox_r_${c.id}" style="display:none; margin-top:6px"><textarea class="inp" id="rin_${c.id}" rows="2" placeholder="اكتب ردك هنا…"></textarea><div id="rm_${c.id}"></div><button class="btn primary small" onclick="addReplyG('${kind}', '${itemId}', '${c.id}')">نشر الرد</button></div>` : ""}</div>${opts.canDel(c) ? `<button class="btn small danger" onclick="${opts.delCall(c)}">حذف</button>` : ""}</div>${(byParent[c.id] || []).map(r => one(r, true)).join("")}`;
+  const tops = list.filter(c => !c.parent_id);
+  return tops.length ? tops.map(c => one(c, false)).join("") : `<div class="empty">ما في تعليقات بعد</div>`;
+}
+async function addReplyG(kind, itemId, parentId){
+  const ta = document.getElementById("rin_" + parentId); const msg = document.getElementById("rm_" + parentId);
+  const body = (ta.value || "").trim(); if(!body) return;
+  if(setting("profanity_filter", "1") !== "0" && badWordHit(body)){ msg.innerHTML = `<div class="err">${CLEAN_MSG}</div>`; return; }
+  const me = currentMember(); const cfg = CREACT[kind];
+  const adm = (DB.members || []).find(m => m.is_admin_account);
+  const mid = me ? me.id : (adm ? adm.id : null);
+  if(!mid) return;
+  const row = { member_id: mid, author_name: isAdminSession() && (!me || me.is_admin_account) ? "إدارة اللجنة" : me.name, body, parent_id: parentId };
+  row[cfg.fk] = itemId;
+  const { data, error } = await sb.from(cfg.table).insert(row).select().single();
+  if(error){ msg.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  DB[cfg.db].push(data); render();
+}
+async function killReplies(kind, id){
+  const cfg = CREACT[kind]; if(!cfg) return;
+  const kids = (DB[cfg.db] || []).filter(c => c.parent_id === id);
+  for(const k of kids){ await sb.from(cfg.table).delete().eq("id", k.id); }
+  if(kids.length) DB[cfg.db] = DB[cfg.db].filter(c => c.parent_id !== id);
 }
 async function toggleMpReact(postId, emoji){
   const me = currentMember(); if(!me) return;
@@ -1511,7 +1565,7 @@ function mpCommentsBox(p){
   const canComment = admin || (me && me.status === "active" && setting("page_comments_open", "1") !== "0");
   return `<div style="margin-top:10px"><button class="btn small" onclick="toggleCBox('${key}')">💬 التعليقات (${list.length})</button>
   <div id="cbox_${key}" style="display:none; margin-top:8px">
-    ${list.length ? list.map(c => `<div class="row"><div><div class="nm" style="font-size:14.5px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && (c.member_id === me.id || p.member_id === me.id))) ? `<button class="btn small danger" onclick="delMpComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد</div>`}
+    ${commentTreeHTML("mp", p.id, list, { canComment, canReact: (admin || (me && me.status === "active")) && setting("page_react", "1") !== "0", delCall: c => "delMpComment('" + c.id + "')", canDel: c => admin || (me && (c.member_id === me.id || p.member_id === me.id)) })}
     ${canComment ? `<textarea class="inp" id="mpc_${key}" rows="2" placeholder="اكتب تعليقك هنا…" style="margin-top:8px"></textarea><div id="mpm_${key}"></div><button class="btn primary block" onclick="addMpComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:6px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
   </div></div>`;
 }
@@ -1526,7 +1580,7 @@ async function addMpComment(postId){
     await loadAll(); render();
   }catch(e){ const m = document.getElementById("mpm_" + key); if(m) m.innerHTML = `<div class="msg err">حدث خطأ: ${esc(e.message)}</div>`; }
 }
-async function delMpComment(id){ if(!confirm("حذف التعليق؟")) return; try{ await q(sb.from("member_post_comments").delete().eq("id", id)); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+async function delMpComment(id){ if(!confirm("حذف التعليق؟")) return; try{ await killReplies("mp", id); await q(sb.from("member_post_comments").delete().eq("id", id)); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
 async function saveMpPost(){
   const btn = document.getElementById("mp_btn");
   try{
@@ -1584,7 +1638,7 @@ function vMemberPage(){
     <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
     ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
-    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + mpWhoHTML(p) : ""}
+    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
     ${mpCommentsBox(p)}
     ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
@@ -1752,7 +1806,7 @@ function vAnnouncements(){
       <div style="font-weight:800"><span class="rnum">${i + 1}.</span>${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
-      ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` : ""}
+      ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>${whoListHTML((DB.annReacts || []).filter(r => r.announcement_id === a.id), null, "whoann_" + a.id)}` : ""}
       ${gCommentsBox("ann", a.id, admin || (meA && meA.status === "active" && !meA.is_admin_account && setting("ann_comments_open", "1") !== "0"))}
       ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
     </div>`).join("") : `<div class="card"><div class="empty">لا توجد مناسبات أو أخبار منشورة بعد</div></div>`}`;
