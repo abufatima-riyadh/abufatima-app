@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-96";
+const APP_VERSION = "2026-12-29-97";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1601,7 +1601,7 @@ async function saveMpPost(){
       photo_url = sb.storage.from("media").getPublicUrl(photo_path).data.publicUrl;
     }
     await q(sb.from("member_posts").insert({member_id: me.id, body: body || null, photo_url, photo_path}));
-    await loadAll(); render();
+    await loadAll(); _mpFormOpen = false; render();
   }catch(e){ showMsg("mp_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
 }
 async function delMpPost(id){
@@ -1612,6 +1612,28 @@ async function delMpPost(id){
     await q(sb.from("member_posts").delete().eq("id", id));
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+let _mpFormOpen = false;
+function toggleMpForm(){ _mpFormOpen = !_mpFormOpen; render(); }
+function mpWallHTML(m, mine){
+  const me2 = currentMember();
+  const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active"));
+  return `${canPost ? (_mpFormOpen ? `<div class="card">
+    <b>✍️ انشر في صفحتك</b>
+    <textarea class="inp" id="mp_body" rows="3" placeholder="اكتب منشوراً…"></textarea>
+    <label class="f">صورة (اختياري)</label><input class="inp" id="mp_photo" type="file" accept="image/*">
+    ${msgHTML("mp_msg")}
+    <button class="btn primary block" id="mp_btn" onclick="saveMpPost()">نشر</button>
+    <button class="btn block" onclick="toggleMpForm()">إغلاق</button>
+  </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="toggleMpForm()">➕ أضف منشوراً في صفحتك</button>`) : ""}
+  ${posts.length ? posts.map(p => `<div class="card">
+    <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
+    ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
+    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
+    ${mpCommentsBox(p)}
+    ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+  </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
 }
 function vMemberPage(){
   const m = memberById(viewArg);
@@ -1627,21 +1649,7 @@ function vMemberPage(){
     <div style="margin-top:5px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
     ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
   </div>
-  ${mine && setting("page_posts", "1") !== "0" ? `<div class="card">
-    <b>✍️ انشر في صفحتك</b>
-    <textarea class="inp" id="mp_body" rows="3" placeholder="اكتب منشوراً…"></textarea>
-    <label class="f">صورة (اختياري)</label><input class="inp" id="mp_photo" type="file" accept="image/*">
-    ${msgHTML("mp_msg")}
-    <button class="btn primary block" id="mp_btn" onclick="saveMpPost()">نشر</button>
-  </div>` : ""}
-  ${posts.length ? posts.map(p => `<div class="card">
-    <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
-    ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
-    ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
-    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
-    ${mpCommentsBox(p)}
-    ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
-  </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
+  ${mpWallHTML(m, mine)}`;
 }
 function homeSearch(inp){
   const box = document.getElementById("homeSearchResults");
@@ -2207,21 +2215,15 @@ function vMyRecord(){
   const lkBio = _formLock["mybio"] ? "disabled" : "";
   if(!me){ go("login"); return; }
   if(me.is_admin_account){ go("home"); return; }
-  const due = dueOf(me.id), paid = paidOf(me.id), remain = Math.max(due - paid, 0);
-  const myPays = DB.payments.filter(p => p.member_id === me.id);
-  const myDues = DB.dues.filter(d => d.member_id === me.id);
   $app.innerHTML = headHTML() + `
   <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
-  <div class="card">
-    <div class="row"><span class="mut">الحالة</span><span class="pill ${me.status === "dismissed" ? "bad" : "ok"}">${me.status === "dismissed" ? "غير نشط (مفصول)" : "نشط"}</span></div>
-    <div class="row"><span class="mut">إجمالي المستحق</span><b class="money">${sar(due)}</b></div>
-    <div class="row"><span class="mut">إجمالي المسدد</span><b class="money">${sar(paid)}</b></div>
-    <div class="row"><span class="mut">المتبقي</span><b class="money">${sar(remain)}</b></div>
+  <div class="card" style="text-align:center">
+    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="صورتي الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
+    <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(me.name)}</div>
+    <div style="margin-top:5px">${me.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
+    ${me.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(me.bio)}</p>` : ""}
   </div>
-  ${me.photo_url || me.bio ? `<div class="card" style="text-align:center">
-    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="صورتي الشخصية" style="width:96px; height:96px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : ""}
-    ${me.bio ? `<p style="white-space:pre-wrap; margin:8px 0 0">${esc(me.bio)}</p>` : ""}
-  </div>` : ""}
+  ${mpWallHTML(me, true)}
   ${setting("profile_edit", "1") !== "0" ? `
   <div class="card">
     <b>📝 ملفي الشخصي</b>
@@ -2249,18 +2251,6 @@ function vMyRecord(){
     <button class="btn block" id="push_btn" onclick="enablePush('${esc(me.phone || "")}', 'mpush_msg')">🔔 تفعيل الإشعارات</button>
     <button class="btn block" onclick="testPushLocal('mpush_msg')">📣 تجربة إشعار الآن</button>
     ${msgHTML("mpush_msg")}
-  </div>
-  <div class="card">
-    <b>اشتراكاتي</b>
-    ${myDues.length ? myDues.map(d => `<div class="row"><span>اشتراك ${d.year}${d.note ? " — " + esc(d.note) : ""}</span><b class="money">${sar(d.amount)}</b></div>`).join("") : `<div class="empty">لا توجد اشتراكات مسجلة</div>`}
-  </div>
-  <div class="card">
-    <b>دفعاتي وسندات القبض</b>
-    ${myPays.length ? myPays.map(p => `
-      <div class="row">
-        <div><div class="nm">${sar(p.amount)}</div><div class="dt">${fmtDate(p.paid_at)}${p.note ? " · " + esc(p.note) : ""}</div></div>
-        <button class="btn small gold" onclick="showVoucher('${p.id}')">سند قبض</button>
-      </div>`).join("") : `<div class="empty">لا توجد دفعات بعد</div>`}
   </div>
   <div class="card">
     <b>إرسال شكوى أو ملاحظة للإدارة</b>
