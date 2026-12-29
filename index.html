@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-80";
+const APP_VERSION = "2026-12-29-81";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -774,6 +774,7 @@ async function addMedia(section){
     if(!files.length) return showMsg("md_msg", "اختر صورة أو فيديو أولاً");
     const big = files.find(f => f.size > 48 * 1024 * 1024);
     if(big) return showMsg("md_msg", "الملف «" + big.name + "» كبير — أقصى حجم للملف الواحد 48 ميجا. قصّر الفيديو وجرّب تاني");
+    if(!(await filesAreClean(files, "md_msg"))) return;
     btn.disabled = true;
     const title = document.getElementById("md_title").value.trim() || null;
     const desc = document.getElementById("md_desc").value.trim() || null;
@@ -882,10 +883,12 @@ async function savePersonality(id){
     const name = document.getElementById("ps_name").value.trim();
     const article = document.getElementById("ps_article").value.trim() || null;
     if(!name) return showMsg("ps_msg", "اكتب اسم الشخصية أولاً");
+    if(badWordHit(name + " " + (article || ""))) return showMsg("ps_msg", CLEAN_MSG);
     const f = document.getElementById("ps_photo").files[0];
     let photo_url = null, photo_path = null;
     if(f){
       if(f.size > 48 * 1024 * 1024) return showMsg("ps_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+      if(!(await filesAreClean([f], "ps_msg"))) return;
       if(btn){ btn.disabled = true; btn.textContent = "جارٍ الرفع…"; }
       const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
       photo_path = "personalities/" + Date.now() + "." + ext;
@@ -1006,6 +1009,7 @@ async function addPersComment(pid){
   const ta = document.getElementById("pc_body");
   const body = (ta.value || "").trim();
   if(!body) return showMsg("pc_msg", "اكتب التعليق أولاً");
+  if(badWordHit(body)) return showMsg("pc_msg", CLEAN_MSG);
   const me = currentMember();
   try{
     await q(sb.from("personality_comments").insert({personality_id: pid, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
@@ -1019,6 +1023,74 @@ async function delPersComment(id){
   DB.persComments = (DB.persComments || []).filter(c => c.id !== id);
   render();
 }
+const BAD_BASE = ["كس", "طيز", "خرا", "زب", "نيك", "منيك", "شرموط", "شرموطة", "قحبة", "قحاب", "عاهرة", "خنزير", "كلب", "حمار", "ابن الكلب", "ابن الحمار", "حقير", "سافل", "منحط", "قذر", "ديوث", "قواد", "لوطي", "مخنث", "ابن الحرام", "ولد الحرام", "متناك", "خول", "عرص", "fuck", "shit", "bitch", "asshole", "bastard", "dick", "pussy", "whore", "faggot"];
+const CLEAN_MSG = "النص يحتوي على كلمة غير لائقة — عدّل النص وحاول تاني";
+function normTxt(s){ return (s || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي"); }
+function squashW(s){ return normTxt(s).replace(/[^a-z\u0621-\u064A0-9]+/g, "").replace(/(.)\1{2,}/g, "$1$1"); }
+function badWordHit(text){
+  if(setting("profanity_filter", "1") === "0") return false;
+  const extra = (setting("bad_words", "") || "").split(/[\n,،]+/).map(x => x.trim()).filter(Boolean);
+  const words = BAD_BASE.concat(extra);
+  const tokens = normTxt(text).split(/[^a-z\u0621-\u064A0-9]+/).filter(Boolean);
+  const squashedText = squashW(text);
+  for(const w of words){
+    const nw = squashW(w);
+    if(!nw) continue;
+    for(const t of tokens){ const st = squashW(t); if(st === nw || st.replace(/^ال/, "") === nw) return true; }
+    if(nw.length >= 4 && squashedText.includes(nw)) return true;
+  }
+  return false;
+}
+let _nsfwModel = null, _nsfwLoading = null;
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function getNsfwModel(){
+  if(_nsfwModel) return _nsfwModel;
+  if(_nsfwLoading) return _nsfwLoading;
+  _nsfwLoading = (async () => {
+    if(!window.tf) await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js");
+    if(!window.nsfwjs) await loadScript("https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js");
+    _nsfwModel = await nsfwjs.load();
+    return _nsfwModel;
+  })();
+  return _nsfwLoading;
+}
+function isBadPred(preds){ return (preds || []).some(p => (p.className === "Porn" || p.className === "Hentai" || p.className === "Sexy") && p.probability >= 0.55); }
+function loadImgEl(url){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }); }
+function videoFrameEl(url){
+  return new Promise(res => {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.src = url;
+    const to = setTimeout(() => res(null), 6000);
+    v.addEventListener("loadeddata", () => { try{ v.currentTime = Math.min(1, (v.duration || 2) / 4); }catch(e){ clearTimeout(to); res(null); } });
+    v.addEventListener("seeked", () => { try{ const c = document.createElement("canvas"); c.width = v.videoWidth || 224; c.height = v.videoHeight || 224; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); clearTimeout(to); res(c); }catch(e){ clearTimeout(to); res(null); } });
+    v.addEventListener("error", () => { clearTimeout(to); res(null); });
+  });
+}
+async function imageIsBad(file){
+  if(setting("image_filter", "1") === "0") return false;
+  try{
+    const model = await getNsfwModel();
+    const url = URL.createObjectURL(file);
+    try{
+      if((file.type || "").startsWith("video")){
+        const frame = await videoFrameEl(url);
+        if(!frame) return false;
+        return isBadPred(await model.classify(frame));
+      }
+      const img = await loadImgEl(url);
+      return isBadPred(await model.classify(img));
+    } finally { URL.revokeObjectURL(url); }
+  }catch(e){ return false; }
+}
+async function filesAreClean(files, msgId){
+  for(const f of files){
+    const t = f.type || "";
+    if(!t.startsWith("image") && !t.startsWith("video")) continue;
+    if(await imageIsBad(f)){ showMsg(msgId, "في ملف مرفوض: المحتوى غير لائق حسب الفحص التلقائي — غيّر الملف وحاول تاني"); return false; }
+  }
+  return true;
+}
+async function saveBadWords(){ await setSetting("bad_words", document.getElementById("cz_badwords").value.trim()); alert("اتحفظت الكلمات الإضافية ✅"); }
 const INTERACT = {
   ann:  {ct: "announcement_comments", fk: "announcement_id", ck: "annComments"},
   cond: {rt: "condolence_reactions", ct: "condolence_comments", fk: "condolence_id", rk: "condReacts", ck: "condComments"},
@@ -1057,6 +1129,7 @@ async function addCommentG(kind, id){
   const ta = document.getElementById("gc_" + key);
   const body = (ta.value || "").trim();
   if(!body){ const m = document.getElementById("gm_" + key); if(m) m.innerHTML = `<div class="msg err">اكتب التعليق أولاً</div>`; return; }
+  if(badWordHit(body)){ const m = document.getElementById("gm_" + key); if(m) m.innerHTML = `<div class="msg err">${CLEAN_MSG}</div>`; return; }
   const me = currentMember();
   try{
     const row = {member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body};
@@ -1079,6 +1152,7 @@ async function addMagComment(postId){
   const ta = document.getElementById("mc_body");
   const body = (ta.value || "").trim();
   if(!body) return showMsg("mc_msg", "اكتب التعليق أولاً");
+  if(badWordHit(body)) return showMsg("mc_msg", CLEAN_MSG);
   const me = currentMember();
   try{
     await q(sb.from("magazine_comments").insert({post_id: postId, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
@@ -1192,10 +1266,12 @@ async function saveMagazine(id){
     const title = document.getElementById("mg_title").value.trim() || null;
     const body = document.getElementById("mg_body").value.trim();
     if(!body) return showMsg("mg_msg", "اكتب المقال أولاً");
+    if(badWordHit((title || "") + " " + body)) return showMsg("mg_msg", CLEAN_MSG);
     const files = [...(document.getElementById("mg_photo").files || [])];
     const uploaded = [];
     if(files.length){
       for(const f of files) if(f.size > 48 * 1024 * 1024) return showMsg("mg_msg", "في صورة أكبر من 48 ميجا — صغّرها وحاول تاني");
+      if(!(await filesAreClean(files, "mg_msg"))) return;
       if(btn){ btn.disabled = true; btn.textContent = "جارٍ رفع الصور…"; }
       for(const f of files){
         const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1288,6 +1364,7 @@ async function saveCondolence(){
     const body = document.getElementById("cd_body").value.trim();
     if(!deceased) return showMsg("cd_msg", "اكتب اسم المتوفى");
     if(!body) return showMsg("cd_msg", "اكتب نص التعزية");
+    if(badWordHit(deceased + " " + body)) return showMsg("cd_msg", CLEAN_MSG);
     if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
     const me = currentMember();
     const authorName = isAdminSession() ? "إدارة اللجنة" : (me ? me.name : "");
@@ -1526,6 +1603,7 @@ async function addAnnouncement(){
   try{
     const title = document.getElementById("a_title").value.trim();
     if(!title) return showMsg("a_msg", "أدخل عنوان الإعلان");
+    if(badWordHit(title + " " + (document.getElementById("a_body").value || ""))) return showMsg("a_msg", CLEAN_MSG);
     const rec = {title, body: document.getElementById("a_body").value.trim() || null};
     if(editing.ann){ await q(sb.from("announcements").update(rec).eq("id", editing.ann)); editing = {}; }
     else { await q(sb.from("announcements").insert(rec)); localStorage.removeItem(LS.readAnn); }
@@ -1901,6 +1979,7 @@ async function submitComplaint(){
   const me = currentMember();
   const body = document.getElementById("my_complaint").value.trim();
   if(!body) return showMsg("mc_msg", "اكتب نص الشكوى أولاً");
+  if(badWordHit(body)) return showMsg("mc_msg", CLEAN_MSG);
   await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
   showMsg("mc_msg", "تم إرسال شكواك — سترد اللجنة خلال 72 ساعة بإذن الله", true);
   document.getElementById("my_complaint").value = "";
@@ -2710,6 +2789,12 @@ function vCustomize(){
     ${czPermRow("media_react", "تفاعلات الصور والفيديو (أقسام الوسائط)")}
     ${czPermRow("media_comments_open", "تعليقات الصور والفيديو", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
     ${czPermRow("new_badges", "علامات «جديد» على الأقسام عند نشر محتوى جديد")}
+    ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
+    ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
+    <label class="f">كلمات إضافية للحظر (كل كلمة أو عبارة في سطر — بتتضاف لقائمة جاهزة)</label>
+    <textarea class="inp" id="cz_badwords" rows="3" placeholder="كلمة إضافية…">${esc(setting("bad_words", ""))}</textarea>
+    <button class="btn block" style="margin-top:8px" onclick="saveBadWords()">حفظ الكلمات الإضافية</button>
+    <div class="hint">فحص الصور بيشتغل بالذكاء الاصطناعي داخل جوال العضو نفسه أول مرة بيحتاج إنترنت لتحميل نموذج الفحص، والفيديو بيتفحص من لقطة من وسطو. الفحص مساعد وما بيغني عن متابعة الإدارة.</div>
     <p class="mut">إظهار قسم المجلة وقفل نشر الأعضاء من بطاقة «إظهار وإخفاء الأقسام» فوق.</p>
     <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
