@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-62";
+const APP_VERSION = "2026-12-29-63";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -376,6 +376,9 @@ function applyDesign(){
   applyFontScale(setting("font_scale", "1"));
   applyBackground();
 }
+/* ===== أسماء الأقسام القابلة للتعديل ===== */
+const SEC_TITLES = {myrecord: "سجلي", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", tools: "أدوات الإدارة", customize: "الضبط والتعديلات", search: "بحث"};
+function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 try{ const _t = localStorage.getItem("apptheme"); if(_t && THEMES[_t]) { const _tv = THEMES[_t]; THEME_VARS.forEach(v => { if(_tv[v]) document.documentElement.style.setProperty(v, _tv[v]); }); } const _f = parseFloat(localStorage.getItem("appfont")) || 1; if(_f > 1){ document.documentElement.style.fontSize = (16 * _f) + "px"; } }catch(e){}
 function vis(key){ return setting(key, "1") !== "0"; }
 async function toggleSetting(key){
@@ -508,6 +511,7 @@ function render(){
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
     tools: vTools, customize: vCustomize
   };
+  ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
   (V[view] || vHome)();
   if(getSession()){ $app.innerHTML += `<button class="logoutBig" onclick="logout()">خروج</button>`; }
@@ -550,7 +554,7 @@ function vHome(){
   let tileN = 0;
   const tile = (v, ic, label, badge) => `
     <button class="tile" onclick="go('${v}')">
-      <span class="tnum">${++tileN}</span><span class="grow">${label}</span><span class="ic">${ic}</span>
+      <span class="tnum">${++tileN}</span><span class="grow">${secTitle(v, label)}</span><span class="ic">${ic}</span>
       ${badge ? `<span class="badge">${badge}</span>` : ""}<span class="chev">‹</span>
     </button>`;
   $app.innerHTML = headHTML() + `
@@ -721,7 +725,7 @@ function persGuard(){
   const me = currentMember();
   if(me && me.status === "dismissed" && !me.is_admin_account){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 رموز وشخصيات</h2>
+  <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
     return false;
   }
@@ -733,7 +737,7 @@ function vPersonalities(){
   const admin = isAdminSession();
   const list = (DB.pers || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 رموز وشخصيات</h2>
+  <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   ${admin ? `<div class="card">
     <b>إضافة شخصية مهمة</b>
     <label class="f">اسم الشخصية</label><input class="inp" id="ps_name">
@@ -755,7 +759,7 @@ function vPersonalityDetail(){
   if(!p){ go("personalities"); return; }
   const admin = isAdminSession();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🌟 رموز وشخصيات</h2>
+  <h2 class="sec">🌟 ${secTitle("personalities")}</h2>
   ${editing.pers === p.id ? `<div class="card">
     <label class="f">اسم الشخصية</label><input class="inp" id="ps_name" value="${esc(p.name)}">
     <label class="f">المقال عنها</label><textarea class="inp" id="ps_article" rows="10">${esc(p.article || "")}</textarea>
@@ -817,13 +821,13 @@ function magGuard(){
   if(isAdminSession()) return true;
   if(!me){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   <div class="card"><div class="empty">هذا القسم للأعضاء — سجّل دخولك أولاً</div></div>`;
     return false;
   }
   if(me.status === "dismissed"){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
     return false;
   }
@@ -853,7 +857,7 @@ function vMagazine(){
   const post = canPostMagazine();
   const list = (DB.magazine || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   <p class="mut">مجلة الأعضاء: مقالات وصور ومواهب أبناء أشكان. للأعضاء النشطين فقط.</p>
   ${admin ? `<div class="card"><div class="row"><div><div class="nm">نشر الأعضاء</div><div class="dt">${vis("magazine_open") ? "مفتوح حالياً" : "مقفل حالياً"}</div></div>
   <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
@@ -881,7 +885,7 @@ function vMagazineDetail(){
   const mine = !!(me && p.member_id && p.member_id === me.id);
   const banned = p.member_id ? magBannedList().includes(p.member_id) : false;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📰 مجلة أشكانية</h2>
+  <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   ${editing.mag === p.id ? `<div class="card">
     <label class="f">العنوان</label><input class="inp" id="mg_title" value="${esc(p.title || "")}">
     <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="10">${esc(p.body || "")}</textarea>
@@ -967,7 +971,7 @@ function vCondolences(){
   const canPost = isAdminSession() || (me && me.status === "active" && !me.is_admin_account && vis("condolences_open"));
   const list = (DB.condol || []).slice();
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🕊️ التعزية (${list.length})</h2>
+  <h2 class="sec">🕊️ ${secTitle("condolences")} (${list.length})</h2>
   ${isAdminSession() ? `<div class="card"><div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح حالياً" : "مقفل حالياً"}</div></div>
   <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div></div>` : ""}
   ${canPost ? `<div class="card">
@@ -1027,7 +1031,7 @@ function vPaid(){
   if(!guardAdmin()) return;
   const list = realMembers().filter(isSettled);
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">المسددون (${list.length})</h2>
+  <h2 class="sec">${secTitle("paid")} (${list.length})</h2>
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد مسددون بعد</div>`}
@@ -1037,7 +1041,7 @@ function vUnpaid(){
   if(!guardAdmin()) return;
   const list = realMembers().filter(m => m.status === "active" && m.tag !== "unemployed" && m.tag !== "final_exit" && !isSettled(m));
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">غير المسددين (${list.length})</h2>
+  <h2 class="sec">${secTitle("unpaid")} (${list.length})</h2>
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterRows(this)" style="margin-bottom:10px">
     ${list.length ? list.map(memberRowHTML).join("") : `<div class="empty">لا يوجد غير مسددين</div>`}
@@ -1049,7 +1053,7 @@ function vDismissed(){
   if(!isAdminSession() && !vis("dismissed_visible")){ hiddenSectionHTML("المفصولون"); return; }
   const list = realMembers().filter(m => m.status === "dismissed" && m.tag !== "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">المفصولون</h2>
+  <h2 class="sec">${secTitle("dismissed")}</h2>
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     ${list.length ? list.map((m, i) => `
@@ -1086,13 +1090,13 @@ function vAllMembers(){
   const meA = currentMember();
   if(!isAdminSession() && meA && meA.status === "dismissed"){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">جميع الأعضاء</h2>
+  <h2 class="sec">${secTitle("allmembers")}</h2>
   <div class="card"><div class="empty">هذا القسم متاح للأعضاء النشطين فقط</div></div>`;
     return;
   }
   const list = realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar"));
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">جميع الأعضاء (${list.length})</h2>
+  <h2 class="sec">${secTitle("allmembers")} (${list.length})</h2>
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
@@ -1105,7 +1109,7 @@ function vUnemployed(){
   if(!isAdminSession() && !vis2("unemployed_visible", "tags_visible")){ hiddenSectionHTML("لا يعمل"); return; }
   const list = realMembers().filter(m => m.tag === "unemployed");
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">لا يعمل (${list.length})</h2>
+  <h2 class="sec">${secTitle("unemployed")} (${list.length})</h2>
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
@@ -1123,7 +1127,7 @@ function vFinalExit(){
   if(!isAdminSession() && !vis2("finalexit_visible", "tags_visible")){ hiddenSectionHTML("خروج نهائي"); return; }
   const list = realMembers().filter(m => m.tag === "final_exit");
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">خروج نهائي (${list.length})</h2>
+  <h2 class="sec">${secTitle("finalexit")} (${list.length})</h2>
   ${isAdminSession() ? `<p class="mut">بصفتك إدارة اللجنة: زر «تعديل» جنب أي اسم يفتح سجلّو — تعدّل بياناتو وتصنيفو ومستحقاتو ودفعاتو من هناك.</p>` : ""}
   <div class="card">
     <input class="inp" placeholder="🔍 ابحث بالاسم…" oninput="filterRows(this)" style="margin-bottom:10px">
@@ -1143,7 +1147,7 @@ function vContributions(){
   const admin = isAdminSession();
   const ed = (admin && editing.contrib) ? DB.contributions.find(c => c.id === editing.contrib) : null;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">المساهمات والتبرعات</h2>
+  <h2 class="sec">${secTitle("contributions")}</h2>
   <div class="card balance-card" style="background:linear-gradient(135deg,#6b5410,#a8832a)">
     <div class="lbl">رصيد المساهمات والتبرعات (منفصل عن رصيد اللجنة)</div>
     <div class="amt">${sar(a.contribBalance)}</div>
@@ -1201,7 +1205,7 @@ function vAnnouncements(){
   markAnnRead();
   const ed = (admin && editing.ann) ? DB.announcements.find(a => a.id === editing.ann) : null;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">المناسبات والأخبار</h2>
+  <h2 class="sec">${secTitle("announcements")}</h2>
   <p class="mut">تصل المناسبات والأخبار للأعضاء كإشعارات داخل التطبيق: يظهر أحدث إعلان في الرئيسية، وتحمل البلاطة عدّاداً بالإعلانات الجديدة حتى فتح هذا القسم.</p>
   ${admin ? `
   <div class="card">
@@ -1560,7 +1564,7 @@ function vMyRecord(){
   const myPays = DB.payments.filter(p => p.member_id === me.id);
   const myDues = DB.dues.filter(d => d.member_id === me.id);
   $app.innerHTML = headHTML() + `
-  <h2 class="sec">سجلي — ${esc(me.name)}</h2>
+  <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
   <div class="card">
     <div class="row"><span class="mut">الحالة</span><span class="pill ${me.status === "dismissed" ? "bad" : "ok"}">${me.status === "dismissed" ? "غير نشط (مفصول)" : "نشط"}</span></div>
     <div class="row"><span class="mut">إجمالي المستحق</span><b class="money">${sar(due)}</b></div>
@@ -1696,7 +1700,7 @@ function filterRows(el){
 function vMembers(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">إدارة الأعضاء</h2>
+  <h2 class="sec">${secTitle("members")}</h2>
   <div class="card">
     <b>إضافة عضو</b>
     <label class="f">الاسم</label><input class="inp" id="nm_name">
@@ -1728,7 +1732,7 @@ async function addMember(){
 function vSearch(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">بحث</h2>
+  <h2 class="sec">${secTitle("search")}</h2>
   <div class="card">
     <div class="searchbar">
       <input class="inp" id="s_q" placeholder="ابحث بالاسم أو رقم الجوال" oninput="runSearch()">
@@ -1890,7 +1894,7 @@ function vExpenses(){
   if(!guardAdmin()) return;
   const ed = editing.expense ? DB.expenses.find(e => e.id === editing.expense) : null;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">المصاريف</h2>
+  <h2 class="sec">${secTitle("expenses")}</h2>
   <div class="card">
     <b>${ed ? "تعديل المصروف" : "إضافة مصروف"}</b>
     <label class="f">البند</label><input class="inp" id="x_title" value="${ed ? esc(ed.title) : ""}">
@@ -1937,7 +1941,7 @@ function vRequests(){
       ${r.status === "pending" ? `<span><button class="btn small primary" onclick="approveRequest('${r.id}')">موافقة</button> <button class="btn small danger" onclick="rejectRequest('${r.id}')">رفض</button></span>` : ""}
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">طلبات تسجيل الدخول</h2>
+  <h2 class="sec">${secTitle("requests")}</h2>
   <div class="card"><b>تحت المراجعة (${pend.length})</b>${pend.length ? pend.map(row).join("") : `<div class="empty">لا توجد طلبات جديدة</div>`}</div>
   <div class="card"><b>طلبات سابقة</b>${done.length ? done.map(row).join("") : `<div class="empty">لا شيء</div>`}</div>`;
 }
@@ -1968,7 +1972,7 @@ function vAppUsers(){
       <div class="dt">📱 ${esc(m.phone || "بدون رقم مسجل")}${m.phone && _auSubs.has(m.phone) ? " · 🔔 مفعّل الإشعارات" : ""}</div></div>
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📲 مستخدمو التطبيق</h2>
+  <h2 class="sec">📲 ${secTitle("appusers")}</h2>
   <div class="grid2">
     <div class="stat"><div class="n">${users.length}</div><div class="l">دخلوا التطبيق</div></div>
     <div class="stat"><div class="n">${waiting.length}</div><div class="l">موافق عليهم وبانتظار أول دخول</div></div>
@@ -2028,7 +2032,7 @@ function vWarnings(){
   };
   if(admin){
     $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">⚠️ الإنذارات</h2>
+  <h2 class="sec">⚠️ ${secTitle("warnings")}</h2>
   <div class="card">
     <b>إصدار خطاب إنذار لعضو</b>
     <label class="f">العضو</label><select class="inp" id="wn_member">${realMembers().slice().sort((a, b) => a.name.localeCompare(b.name, "ar")).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
@@ -2044,7 +2048,7 @@ function vWarnings(){
   }
   const mine = all.filter(w => w.member_id === me.id);
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">⚠️ الإنذارات</h2>
+  <h2 class="sec">⚠️ ${secTitle("warnings")}</h2>
   ${mine.length ? mine.map(letter).join("") : `<div class="card"><div class="empty">لا توجد إنذارات عليك</div></div>`}`;
 }
 async function issueWarning(){
@@ -2075,7 +2079,7 @@ async function delWarning(id){
 function vComplaints(){
   if(!guardAdmin()) return;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">الشكاوى والملاحظات</h2>
+  <h2 class="sec">${secTitle("complaints")}</h2>
   <p class="mut">الشكاوى ظاهرة للإدارة فقط. سياسة اللجنة: الرد على الشكوى خلال <b>72 ساعة</b> من وصولها.</p>
   <div class="card">
     ${DB.complaints.length ? DB.complaints.map(c => {
@@ -2180,6 +2184,21 @@ async function delCustomSection(id, title){
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
+async function saveTitles(){
+  try{
+    for(const k of Object.keys(SEC_TITLES)){
+      const el = document.getElementById("tt_" + k);
+      if(el) await setSetting("title_" + k, el.value.trim());
+    }
+    for(const cs of (DB.custom || [])){
+      const el = document.getElementById("ttc_" + cs.id);
+      if(el && el.value.trim() && el.value.trim() !== cs.title){
+        await q(sb.from("custom_sections").update({title: el.value.trim()}).eq("id", cs.id));
+      }
+    }
+    await loadAll(); showMsg("tt_msg", "اتحفظت الأسماء ✅"); render();
+  }catch(e){ showMsg("tt_msg", "حدث خطأ: " + e.message); }
+}
 function vCustomize(){
   if(!guardAdmin()) return;
   const th = setting("theme", "green"), fs = setting("font_scale", "1"), bg = setting("bg_style", "default");
@@ -2249,6 +2268,14 @@ function vCustomize(){
     ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
     <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
     <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
+  </div>
+  <h2 class="sec">أسماء الأقسام</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">غيّر اسم أي قسم والاسم الجديد بيظهر في الرئيسية وفي عنوان القسم نفسه عند كل الأعضاء. لو خليت الخانة فاضية بيرجع الاسم الأصلي.</p>
+    ${Object.keys(SEC_TITLES).map(k => `<label class="f">${SEC_TITLES[k]}</label><input class="inp" id="tt_${k}" value="${esc(secTitle(k))}">`).join("")}
+    ${(DB.custom || []).map(cs => `<label class="f">${esc(cs.title)} (قسم مضاف)</label><input class="inp" id="ttc_${cs.id}" value="${esc(cs.title)}">`).join("")}
+    ${msgHTML("tt_msg")}
+    <button class="btn primary block" onclick="saveTitles()">حفظ الأسماء</button>
   </div>
   <h2 class="sec">إضافة وحذف الأقسام</h2>
   <div class="card">
