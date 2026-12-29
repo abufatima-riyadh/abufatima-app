@@ -272,7 +272,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-66";
+const APP_VERSION = "2026-12-29-67";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -2131,9 +2131,55 @@ async function saveTexts(){
     showMsg("cz_msg", "اتحفظت النصوص ✅"); render();
   }catch(e){ showMsg("cz_msg", "حدث خطأ: " + e.message); }
 }
-async function setTheme(name){ try{ await setSetting("theme", name); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
-async function setFontScale(v){ try{ await setSetting("font_scale", v); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
-async function setBgStyle(v){ try{ await setSetting("bg_style", v); applyDesign(); render(); }catch(e){ alert("حدث خطأ: " + e.message); } }
+/* مسودات الضبط: لا شيء يُحفظ إلا بزر حفظ */
+let _czDesign = null;
+let _czVisDraft = {};
+function czDesignState(){ if(!_czDesign) _czDesign = {theme: setting("theme", "green"), font: setting("font_scale", "1"), bg: setting("bg_style", "default")}; return _czDesign; }
+function czPick(group, v){
+  czDesignState()[group] = v;
+  document.querySelectorAll('[data-cz="' + group + '"]').forEach(b => b.classList.toggle("gold", b.dataset.v === v));
+}
+async function saveDesign(){
+  try{
+    const d = czDesignState();
+    await setSetting("theme", d.theme);
+    await setSetting("font_scale", d.font);
+    await setSetting("bg_style", d.bg);
+    _czDesign = null;
+    applyDesign();
+    showMsg("cz_design_msg", "اتحفظ التصميم ✅"); render();
+  }catch(e){ showMsg("cz_design_msg", "حدث خطأ: " + e.message); }
+}
+function czVisState(key){ return (key in _czVisDraft) ? _czVisDraft[key] : vis(key); }
+function czVisState2(k, l){ return (k in _czVisDraft) ? _czVisDraft[k] : vis2(k, l); }
+function czRefreshRow(id, on){
+  const row = document.getElementById(id); if(!row) return;
+  const btn = row.querySelector("button"), dt = row.querySelector(".dt");
+  const onTxt = row.dataset.ontxt || "ظاهر", offTxt = row.dataset.offtxt || "مخفي";
+  const btnOn = row.dataset.btnon || "إخفاء", btnOff = row.dataset.btnoff || "إظهار";
+  if(dt) dt.textContent = on ? onTxt : offTxt;
+  if(btn){ btn.textContent = on ? btnOn : btnOff; btn.classList.toggle("gold", !on); }
+}
+function czToggleVis(key){ _czVisDraft[key] = !czVisState(key); czRefreshRow("czrow_" + key, _czVisDraft[key]); }
+function czToggleVis2(k, l){ _czVisDraft[k] = !czVisState2(k, l); czRefreshRow("czrow_" + k, _czVisDraft[k]); }
+function czPermRow(key, label, w){
+  const on = czVisState(key);
+  const onTxt = w ? w[0] : "ظاهر", offTxt = w ? w[1] : "مخفي", btnOn = w ? w[2] : "إخفاء", btnOff = w ? w[3] : "إظهار";
+  return `<div class="row" id="czrow_${key}" data-ontxt="${onTxt}" data-offtxt="${offTxt}" data-btnon="${btnOn}" data-btnoff="${btnOff}"><div><div class="nm">${label}</div><div class="dt">${on ? onTxt : offTxt}</div></div>
+  <button class="btn small ${on ? "" : "gold"}" onclick="czToggleVis('${key}')">${on ? btnOn : btnOff}</button></div>`;
+}
+function czPermRow2(k, l, label){
+  const on = czVisState2(k, l);
+  return `<div class="row" id="czrow_${k}"><div><div class="nm">${label}</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div>
+  <button class="btn small ${on ? "" : "gold"}" onclick="czToggleVis2('${k}','${l}')">${on ? "إخفاء" : "إظهار"}</button></div>`;
+}
+async function saveVisChanges(){
+  try{
+    for(const k of Object.keys(_czVisDraft)) await setSetting(k, _czVisDraft[k] ? "1" : "0");
+    _czVisDraft = {};
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 async function uploadBgImage(){
   const btn = document.getElementById("cz_bgbtn");
   try{
@@ -2221,20 +2267,20 @@ async function saveTitles(){
 }
 function vCustomize(){
   if(!guardAdmin()) return;
-  const th = setting("theme", "green"), fs = setting("font_scale", "1"), bg = setting("bg_style", "default");
+  const dst = czDesignState();
   const rnList = [...realMembers()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
-  const sw = (name, label, color) => `<button class="btn small ${th === name ? "gold" : ""}" onclick="setTheme('${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
-  const fsb = (v, label) => `<button class="btn small ${fs === v ? "gold" : ""}" onclick="setFontScale('${v}')">${label}</button>`;
-  const bgb = (v, label) => `<button class="btn small ${bg === v ? "gold" : ""}" onclick="setBgStyle('${v}')">${label}</button>`;
+  const sw = (name, label, color) => `<button class="btn small ${dst.theme === name ? "gold" : ""}" data-cz="theme" data-v="${name}" onclick="czPick('theme','${name}')"><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${color}; vertical-align:-1px"></span> ${label}</button>`;
+  const fsb = (v, label) => `<button class="btn small ${dst.font === v ? "gold" : ""}" data-cz="font" data-v="${v}" onclick="czPick('font','${v}')">${label}</button>`;
+  const bgb = (v, label) => `<button class="btn small ${dst.bg === v ? "gold" : ""}" data-cz="bg" data-v="${v}" onclick="czPick('bg','${v}')">${label}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">⚙️ الضبط والتعديلات</h2>
-  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وكل تعديل بيظهر لكل الأعضاء طوالي. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
+  <div class="card"><p class="mut" style="margin:0">من هنا الإدارة تعدّل تصميم التطبيق ونصوصه وأقسامه براها — وأي تعديل ما بيتحفظ إلا لما تضغط زر «حفظ» في بطاقتو، وبعدها بيظهر لكل الأعضاء طوالي. الإدارة ترى كل شيء دائماً مهما كانت الإعدادات.</p></div>
   <h2 class="sec">النصوص والعناوين</h2>
   <div class="card">
     <label class="f">اسم التطبيق (بيظهر فوق)</label><input class="inp" id="cz_name" value="${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}">
     <label class="f">السطر التعريفي تحت الاسم</label><input class="inp" id="cz_tagline" value="${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}">
-    <label class="f">نص رسالة الترحيب في الرئيسية</label><input class="inp" id="cz_welcome" value="${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}">
-    <label class="f">نص التنبيه تحت الترحيب</label><input class="inp" id="cz_notice" value="${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}">
+    <label class="f">نص رسالة الترحيب في الرئيسية</label><textarea class="inp" id="cz_welcome" rows="3">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</textarea>
+    <label class="f">نص التنبيه تحت الترحيب</label><textarea class="inp" id="cz_notice" rows="3">${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}</textarea>
     ${msgHTML("cz_msg")}
     <button class="btn primary block" onclick="saveTexts()">حفظ النصوص</button>
   </div>
@@ -2250,7 +2296,7 @@ function vCustomize(){
     </div>
     <b style="display:block; margin-top:14px">خلفية التطبيق</b>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px">
-      ${bgb("default", "الافتراضية")}${bgb("solid", "سادة")}${bgb("navy", "كحلية")}${bgb("brown", "بنية")}${bgb("sand", "رملية")}${bg === "image" ? `<button class="btn small gold">صورة مرفوعة ✓</button>` : ""}
+      ${bgb("default", "الافتراضية")}${bgb("solid", "سادة")}${bgb("navy", "كحلية")}${bgb("brown", "بنية")}${bgb("sand", "رملية")}${setting("bg_image", "") ? bgb("image", "صورة مرفوعة") : ""}
     </div>
     <label class="f">أو ارفع صورة من عندك تكون خلفية</label><input class="inp" id="cz_bgfile" type="file" accept="image/*">
     ${msgHTML("cz_bgmsg")}
@@ -2261,34 +2307,36 @@ function vCustomize(){
     ${msgHTML("cz_covermsg")}
     <button class="btn block" id="cz_coverbtn" onclick="uploadCoverImage()">رفع صورة الغلاف</button>
     ${setting("cover_image", "") ? `<button class="btn block danger" onclick="clearCoverImage()">حذف صورة الغلاف الحالية</button>` : ""}
+    ${msgHTML("cz_design_msg")}
+    <button class="btn primary block" onclick="saveDesign()">حفظ التصميم</button>
   </div>
   <h2 class="sec">عناصر الصفحة الرئيسية</h2>
   <div class="card">
-    ${permRow("cover_visible", "صورة الغلاف في أعلى الرئيسية")}
-    ${permRow("clock_visible", "الساعة والتاريخ (ميلادي وهجري)")}
-    ${permRow("welcome_visible", "بطاقة الترحيب")}
-    ${permRow("notice_visible", "سطر التنبيه تحت الترحيب")}
-    ${permRow("yearbar_visible", "شريط السنة")}
+    ${czPermRow("cover_visible", "صورة الغلاف في أعلى الرئيسية")}
+    ${czPermRow("clock_visible", "الساعة والتاريخ (ميلادي وهجري)")}
+    ${czPermRow("welcome_visible", "بطاقة الترحيب")}
+    ${czPermRow("notice_visible", "سطر التنبيه تحت الترحيب")}
+    ${czPermRow("yearbar_visible", "شريط السنة")}
+    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
   <h2 class="sec">إظهار وإخفاء الأقسام</h2>
   <div class="card">
-    ${permRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
-    ${permRow("announcements_visible", "المناسبات والأخبار")}
-    ${permRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
-    ${permRow("dismissed_visible", "قائمة المفصولين")}
-    ${permRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
-    ${permRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
-    ${permRow("contributions_visible", "المساهمات والتبرعات")}
-    ${permRow("condolences_visible", "قسم التعزية")}
-    <div class="row"><div><div class="nm">نشر الأعضاء في التعزية</div><div class="dt">${vis("condolences_open") ? "مفتوح" : "مقفل"}</div></div>
-    <button class="btn small ${vis("condolences_open") ? "" : "gold"}" onclick="toggleSetting('condolences_open')">${vis("condolences_open") ? "قفل النشر" : "فتح النشر"}</button></div>
-    ${permRow2("honorees_visible", "media_visible", "تكريم الشخصيات")}
-    ${permRow2("achievements_visible", "media_visible", "إنجازات اللجنة")}
-    ${permRow2("village_visible", "media_visible", "مناظر ومناسبات القرية")}
-    ${permRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
-    ${permRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
-    <div class="row"><div><div class="nm">نشر الأعضاء في مجلة أشكانية</div><div class="dt">${vis("magazine_open") ? "مفتوح" : "مقفل"}</div></div>
-    <button class="btn small ${vis("magazine_open") ? "" : "gold"}" onclick="toggleSetting('magazine_open')">${vis("magazine_open") ? "قفل النشر" : "فتح النشر"}</button></div>
+    ${czPermRow("numbers_visible", "أرقام اللجنة ورصيدها — للزوار غير المسجلين")}
+    ${czPermRow("announcements_visible", "المناسبات والأخبار")}
+    ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام وخانة بحث الرئيسية")}
+    ${czPermRow("dismissed_visible", "قائمة المفصولين")}
+    ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
+    ${czPermRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
+    ${czPermRow("contributions_visible", "المساهمات والتبرعات")}
+    ${czPermRow("condolences_visible", "قسم التعزية")}
+    ${czPermRow("condolences_open", "نشر الأعضاء في التعزية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
+    ${czPermRow2("honorees_visible", "media_visible", "تكريم الشخصيات")}
+    ${czPermRow2("achievements_visible", "media_visible", "إنجازات اللجنة")}
+    ${czPermRow2("village_visible", "media_visible", "مناظر ومناسبات القرية")}
+    ${czPermRow2("personalities_visible", "media_visible", "رموز وشخصيات")}
+    ${czPermRow("magazine_visible", "مجلة أشكانية — للأعضاء النشطين")}
+    ${czPermRow("magazine_open", "نشر الأعضاء في مجلة أشكانية", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
+    <button class="btn primary block" onclick="saveVisChanges()">حفظ</button>
   </div>
   <h2 class="sec">أسماء الأقسام</h2>
   <div class="card">
@@ -2315,9 +2363,10 @@ function vCustomize(){
     ${msgHTML("cz_secmsg")}
     <button class="btn primary block" onclick="addCustomSection()">➕ إضافة القسم</button>
     ${(DB.custom || []).length ? `<div style="margin-top:14px"><b>الأقسام المضافة:</b></div>` + (DB.custom || []).map(cs => `
-    <div class="row"><div><div class="nm">${esc(cs.icon || "📌")} ${esc(cs.title)}</div><div class="dt">${vis2("cs_" + cs.id + "_visible", "media_visible") ? "ظاهر" : "مخفي"}</div></div>
-    <span><button class="btn small ${vis2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="toggleSetting2('cs_${cs.id}_visible','media_visible')">${vis2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
+    <div class="row" id="czrow_cs_${cs.id}_visible"><div><div class="nm">${esc(cs.icon || "📌")} ${esc(cs.title)}</div><div class="dt">${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "ظاهر" : "مخفي"}</div></div>
+    <span><button class="btn small ${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "" : "gold"}" onclick="czToggleVis2('cs_${cs.id}_visible','media_visible')">${czVisState2("cs_" + cs.id + "_visible", "media_visible") ? "إخفاء" : "إظهار"}</button>
     <button class="btn small danger" onclick="delCustomSection('${cs.id}', '${esc(cs.title)}')">حذف</button></span></div>`).join("") : ""}
+    <button class="btn primary block" style="margin-top:10px" onclick="saveVisChanges()">حفظ</button>
     <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
   </div>
   <div class="card"><p class="mut" style="margin:0">باقي أدوات الإدارة (الرصيد المرحل، رقم إشعارات الإدارة، النسخ الاحتياطي والاستيراد) موجودة في «🧰 أدوات الإدارة».</p></div>`;
