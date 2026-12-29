@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-118";
+const APP_VERSION = "2026-12-29-119";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1306,7 +1306,7 @@ function vMagazine(){
   ${list.length ? list.map((p, i) => { if(p.deleted_at) return ""; const ph = magPhotos(p); return `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
     ${ph.length ? `<img src="${esc(ph[0].url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
-    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${p.member_id ? `<span onclick="event.stopPropagation(); go('memberPage','${p.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}${p.deleted_at ? " · 🗑️ محذوف" : ""}</span></span>
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${p.member_id ? `<span onclick="event.stopPropagation(); go('memberPage','${p.member_id}')" style="cursor:pointer">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}${p.deleted_at ? " · 🗑️ محذوف" : ""}</span></span>
     <span class="chev">‹</span>
   </button>`; }).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
 }
@@ -1339,7 +1339,7 @@ function vMagazineDetail(){
     ${photos.length ? `<img src="${esc(photos[0].url)}" style="width:100%; border-radius:12px; margin-bottom:${photos.length > 1 ? "8" : "12"}px" alt="">` : ""}
     ${photos.length > 1 ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px">${photos.slice(1).map(ph => `<img src="${esc(ph.url)}" style="width:100%; height:150px; object-fit:cover; border-radius:12px" alt="">`).join("")}</div>` : ""}
     <b style="font-size:20px">${esc(p.title || "بدون عنوان")}</b>
-    <div class="mut" style="margin:4px 0 8px">✍️ ${p.member_id ? `<span onclick="go('memberPage','${p.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
+    <div class="mut" style="margin:4px 0 8px">✍️ ${p.member_id ? `<span onclick="go('memberPage','${p.member_id}')" style="cursor:pointer">${esc(p.author_name || "")}</span>` : esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
     <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
     ${postShareRowHTML("mag", p.id)}
     ${p.deleted_at && admin ? `<div style="margin-top:10px; border:1px dashed #b91c1c; border-radius:10px; padding:8px"><b>🗑️ مقال محذوف</b> <span class="mut">${fmtDateTime(p.deleted_at)}${p.deleted_by ? " · حذف: " + esc(p.deleted_by) : ""}</span><div style="display:flex; gap:6px; margin-top:6px"><button class="btn small" onclick="restoreMagPost('${p.id}')">↩️ استرجاع</button><button class="btn small danger" onclick="purgeMagPost('${p.id}')">حذف نهائي</button></div></div>` : ""}
@@ -1463,7 +1463,7 @@ function vCondolences(){
   ${list.length ? list.map((c, i) => `
   <div class="card">
     <div style="font-weight:800"><span class="rnum">${i + 1}.</span>🕊️ تعزية — ${esc(c.deceased_name)}</div>
-    <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.author_name || "")}</span>` : esc(c.author_name || "")}</div>
+    <div class="mut" style="font-size:13px">${fmtDateTime(c.created_at)} · بواسطة ${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer">${esc(c.author_name || "")}</span>` : esc(c.author_name || "")}</div>
     <div style="margin-top:6px; white-space:pre-wrap">${esc(c.body || "")}</div>
     ${(isAdminSession() || (me && c.member_id === me.id)) ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف</button>` : ""}
     ${setting("cond_react", "1") !== "0" ? gReactBar("cond", c.id, c.member_id) : ""}
@@ -1672,7 +1672,7 @@ function pubMemberRow(m, withClass, i){
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-left:6px">` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span></div>
+        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-left:6px">` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span></div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
         <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'} ${memberStatusPill(m)}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
         ${withClass && isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
@@ -1707,7 +1707,7 @@ function whoListHTML(reactions, authorId, key, forAll){
   if(!forAll && !(isAdminSession() || (me && authorId && me.id === authorId))) return "";
   if(!reactions || !reactions.length) return "";
   return `<div style="margin-top:8px"><button class="btn small" onclick="toggleCBox('${key}')">👀 من تفاعل (${reactions.length})</button>
-  <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span>${rm ? `<span onclick="go('memberPage','${rm.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(rm.name)}</span>` : "<span>إدارة اللجنة</span>"}</div>`; }).join("")}</div></div>`;
+  <div id="cbox_${key}" style="display:none; margin-top:6px">${reactions.map(r => { const rm = r.member_id ? memberById(r.member_id) : null; return `<div class="row"><span style="font-size:17px">${r.emoji}</span>${rm ? `<span onclick="go('memberPage','${rm.id}')" style="cursor:pointer">${esc(rm.name)}</span>` : "<span>إدارة اللجنة</span>"}</div>`; }).join("")}</div></div>`;
 }
 function cReactBar(kind, c, canReact){
   if(!canReact) return "";
@@ -1734,7 +1734,7 @@ function commentTreeHTML(kind, itemId, list, opts){
   list = (list || []).filter(c => !c.deleted_at);
   const byParent = {};
   list.forEach(c => { if(c.parent_id){ (byParent[c.parent_id] = byParent[c.parent_id] || []).push(c); } });
-  const one = (c, indent) => `<div class="row" style="align-items:flex-start; ${indent ? "margin-right:22px; border-right:2px solid var(--line); padding-right:8px" : ""}"><div style="flex:1"><div class="nm" style="font-size:14.5px">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.author_name || "عضو")}</span>` : esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div>${cReactBar(kind, c, opts.canReact)}${opts.canComment ? `<button class="btn small" style="margin-top:4px" onclick="toggleCBox('r_${c.id}')">↩️ رد</button><div id="cbox_r_${c.id}" style="display:none; margin-top:6px"><textarea class="inp" id="rin_${c.id}" rows="2" placeholder="اكتب ردك هنا…"></textarea><div id="rm_${c.id}"></div><button class="btn primary small" onclick="addReplyG('${kind}', '${itemId}', '${c.id}')">نشر الرد</button></div>` : ""}</div>${opts.canDel(c) ? `<button class="btn small danger" onclick="${opts.delCall(c)}">حذف</button>` : ""}</div>${(byParent[c.id] || []).map(r => one(r, true)).join("")}`;
+  const one = (c, indent) => `<div class="row" style="align-items:flex-start; ${indent ? "margin-right:22px; border-right:2px solid var(--line); padding-right:8px" : ""}"><div style="flex:1"><div class="nm" style="font-size:14.5px">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer">${esc(c.author_name || "عضو")}</span>` : esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div>${cReactBar(kind, c, opts.canReact)}${opts.canComment ? `<button class="btn small" style="margin-top:4px" onclick="toggleCBox('r_${c.id}')">↩️ رد</button><div id="cbox_r_${c.id}" style="display:none; margin-top:6px"><textarea class="inp" id="rin_${c.id}" rows="2" placeholder="اكتب ردك هنا…"></textarea><div id="rm_${c.id}"></div><button class="btn primary small" onclick="addReplyG('${kind}', '${itemId}', '${c.id}')">نشر الرد</button></div>` : ""}</div>${opts.canDel(c) ? `<button class="btn small danger" onclick="${opts.delCall(c)}">حذف</button>` : ""}</div>${(byParent[c.id] || []).map(r => one(r, true)).join("")}`;
   const tops = list.filter(c => !c.parent_id);
   return tops.length ? tops.map(c => one(c, false)).join("") : `<div class="empty">ما في تعليقات بعد</div>`;
 }
@@ -2041,7 +2041,7 @@ function msgMemberListHTML(qtxt){
   const q = (qtxt || "").trim();
   let ms = (DB.members || []).filter(m => m.id !== myId && (m.is_admin_account || m.status === "active"));
   if(q) ms = ms.filter(m => m.name.includes(q));
-  return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span></span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
+  return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span></span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
 }
 function filterMsgMembers(v){ const el = document.getElementById("msg_members"); if(el) el.innerHTML = msgMemberListHTML(v); }
 function vMessages(){
@@ -2065,7 +2065,7 @@ function vMessages(){
     <div id="msg_members" style="margin-top:8px">${msgMemberListHTML("")}</div>
   </div>
   ${list.length ? list.map(c => `<div class="card" style="cursor:pointer" onclick="go('chat', '${c.partner.id}')">
-    <div class="row"><b><span onclick="event.stopPropagation(); go('memberPage','${c.partner.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.partner.name)}</span></b>${c.unread ? `<span class="pill warn">${c.unread} جديد</span>` : ""}<span class="mut" style="font-size:12px">${fmtDateTime(c.last.created_at)}</span></div>
+    <div class="row"><b><span onclick="event.stopPropagation(); go('memberPage','${c.partner.id}')" style="cursor:pointer">${esc(c.partner.name)}</span></b>${c.unread ? `<span class="pill warn">${c.unread} جديد</span>` : ""}<span class="mut" style="font-size:12px">${fmtDateTime(c.last.created_at)}</span></div>
     <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${c.last.sender_id === myId ? "أنت: " : ""}${esc(c.last.body)}</div>
   </div>`).join("") : `<div class="card"><div class="empty">ما عندك محادثات لسه — ابدأ رسالة جديدة من القائمة فوق أو من صفحة أي عضو.</div></div>`}`;
 }
@@ -2079,7 +2079,7 @@ function vChat(){
   const unread = thread.filter(m => m.recipient_id === myId && !m.read_at);
   if(unread.length){ const nowIso = new Date().toISOString(); unread.forEach(m => m.read_at = nowIso); try{ sb.from("messages").update({read_at: nowIso}).eq("recipient_id", myId).eq("sender_id", partner.id).is("read_at", null).then(() => {}, () => {}); }catch(e){} }
   $app.innerHTML = headHTML() + backBtn("messages") + `
-  <h2 class="sec">✉️ <span onclick="go('memberPage','${partner.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(partner.name)}</span></h2>
+  <h2 class="sec">✉️ <span onclick="go('memberPage','${partner.id}')" style="cursor:pointer">${esc(partner.name)}</span></h2>
   ${thread.length ? thread.map(m => m.sender_id === myId
     ? `<div style="display:flex; margin:6px 0"><div style="background:#14532d; border:1px solid var(--line); border-radius:14px; padding:8px 12px; max-width:84%"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}${m.read_at ? " · ✓✓ مقروءة" : ""}</div></div></div>`
     : `<div style="display:flex; justify-content:flex-end; margin:6px 0"><div class="card" style="border-radius:14px; padding:8px 12px; max-width:84%; margin:0"><div style="white-space:pre-wrap; line-height:1.8">${esc(m.body)}</div><div class="mut" style="font-size:11px; margin-top:3px">${fmtDateTime(m.created_at)}</div></div></div>`).join("")
@@ -2860,7 +2860,7 @@ function memberRowHTML(m, i){
   return `
   <div class="row" data-srch="${esc(m.name)} ${esc(m.phone || "")}">
     <div>
-      <div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span>
+      <div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span>
         <span class="pill ${m.status === "dismissed" ? "bad" : "ok"}">${m.status === "dismissed" ? "غير نشط" : "نشط"}</span>
         ${m.tag === "final_exit" ? '<span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? '<span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? '<span class="pill ok">عائد</span>' : ""}
         ${m.is_admin_account ? '<span class="pill warn">حساب الإدارة</span>' : ""}
@@ -3163,7 +3163,7 @@ function vAppUsers(){
   try{ localStorage.setItem("auSeenIds", JSON.stringify(users.map(m => m.id))); }catch(e){}
   const row = m => `
     <div class="row">
-      <div><div class="nm"><span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span> ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
+      <div><div class="nm"><span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span> ${m.status === "dismissed" ? `<span class="pill warn">مفصول</span>` : `<span class="pill ok">نشط</span>`}</div>
       <div class="dt">📱 ${esc(m.phone || "بدون رقم مسجل")}${m.phone && _auSubs.has(m.phone) ? " · 🔔 مفعّل الإشعارات" : ""}</div></div>
     </div>`;
   $app.innerHTML = headHTML() + backBtn() + `
@@ -3221,7 +3221,7 @@ function vWarnings(){
     const m = memberById(w.member_id);
     return `<div class="card" style="border:2px solid #b3543f">
       <b>📜 ${esc(w.title)}</b>
-      <div class="mut">${admin && m ? `<span onclick="go('memberPage','${m.id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(m.name)}</span> — ` : ""}${fmtDate(w.created_at)}</div>
+      <div class="mut">${admin && m ? `<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span> — ` : ""}${fmtDate(w.created_at)}</div>
       <p style="white-space:pre-wrap; line-height:1.9">${esc(w.body)}</p>
       ${admin ? `<button class="btn small danger" onclick="delWarning('${w.id}')">حذف الإنذار</button>` : ""}
     </div>`;
@@ -3282,7 +3282,7 @@ function vComplaints(){
       const hours = Math.floor((Date.now() - new Date(c.created_at).getTime()) / 3600000);
       const overdue = c.status !== "done" && hours >= 72;
       return `<div class="row">
-        <div><div class="nm">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer; text-decoration:underline; text-underline-offset:3px">${esc(c.member_name || "عضو")}</span>` : esc(c.member_name || "عضو")}</div>
+        <div><div class="nm">${c.member_id ? `<span onclick="go('memberPage','${c.member_id}')" style="cursor:pointer">${esc(c.member_name || "عضو")}</span>` : esc(c.member_name || "عضو")}</div>
         <div style="white-space:pre-wrap; font-size:14.5px">${esc(c.body)}</div>
         <div class="dt">${fmtDateTime(c.created_at)} · منذ ${hours} ساعة ${overdue ? '· <span style="color:#ff9c8f">تجاوزت مهلة 72 ساعة</span>' : ""}</div></div>
         <span class="pill ${c.status === "done" ? "ok" : overdue ? "bad" : "warn"}">${c.status === "done" ? "تم الرد" : "قيد المعالجة"}</span>
