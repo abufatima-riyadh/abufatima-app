@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-75";
+const APP_VERSION = "2026-12-29-76";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; render(); }
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -342,9 +342,11 @@ async function loadAll(){
     q(sb.from("magazine_posts").select("*").order("created_at", {ascending:false})),
     q(sb.from("condolences").select("*").order("created_at", {ascending:false})),
     q(sb.from("custom_sections").select("*").order("created_at")).catch(() => []),
-    q(sb.from("opening_balances").select("*").order("year")).catch(() => [])
+    q(sb.from("opening_balances").select("*").order("year")).catch(() => []),
+    q(sb.from("magazine_reactions").select("*")).catch(() => []),
+    q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -904,6 +906,56 @@ async function toggleBanMagazine(memberId){
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
+function magPhotos(p){
+  if(p && Array.isArray(p.photos) && p.photos.length) return p.photos;
+  if(p && p.photo_url) return [{url: p.photo_url, path: p.photo_path || null}];
+  return [];
+}
+const REACTS = ["❤️", "👍", "😂", "😮", "😢", "🙏"];
+function reactCounts(postId){ const c = {}; (DB.magReacts || []).filter(r => r.post_id === postId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
+function reactTotal(postId){ return (DB.magReacts || []).filter(r => r.post_id === postId).length; }
+function commentCount(postId){ return (DB.magComments || []).filter(c => c.post_id === postId).length; }
+async function toggleReact(postId, emoji){
+  const me = currentMember();
+  if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
+  const mid = me ? me.id : null;
+  const mine = (DB.magReacts || []).find(r => r.post_id === postId && r.emoji === emoji && ((mid && r.member_id === mid) || (!mid && r.member_name === "إدارة اللجنة")));
+  try{
+    if(mine) await q(sb.from("magazine_reactions").delete().eq("id", mine.id));
+    else await q(sb.from("magazine_reactions").insert({post_id: postId, member_id: mid, member_name: isAdminSession() && !mine ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
+    DB.magReacts = await q(sb.from("magazine_reactions").select("*")).catch(() => DB.magReacts || []);
+    render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function addMagComment(postId){
+  const ta = document.getElementById("mc_body");
+  const body = (ta.value || "").trim();
+  if(!body) return showMsg("mc_msg", "اكتب التعليق أولاً");
+  const me = currentMember();
+  try{
+    await q(sb.from("magazine_comments").insert({post_id: postId, member_id: me ? me.id : null, author_name: isAdminSession() && !(me && !me.is_admin_account) ? "إدارة اللجنة" : (me ? me.name : ""), body}));
+    DB.magComments = await q(sb.from("magazine_comments").select("*").order("created_at")).catch(() => DB.magComments || []);
+    render();
+  }catch(e){ showMsg("mc_msg", "حدث خطأ: " + e.message); }
+}
+async function delMagComment(id){
+  if(!confirm("حذف هذا التعليق؟")) return;
+  await q(sb.from("magazine_comments").delete().eq("id", id));
+  DB.magComments = (DB.magComments || []).filter(c => c.id !== id);
+  render();
+}
+async function delMagPhoto(postId, idx){
+  if(!confirm("حذف هذه الصورة من المقال؟")) return;
+  const p = (DB.magazine || []).find(x => x.id === postId);
+  if(!p) return;
+  const photos = magPhotos(p).slice();
+  const [gone] = photos.splice(idx, 1);
+  try{
+    await q(sb.from("magazine_posts").update({photos, photo_url: photos.length ? photos[0].url : null, photo_path: photos.length ? photos[0].path : null}).eq("id", postId));
+    if(gone && gone.path) await sb.storage.from("media").remove([gone.path]);
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function vMagazine(){
   if(!magGuard()) return;
   const admin = isAdminSession();
@@ -918,16 +970,16 @@ function vMagazine(){
     <b>أضف مقالاً أو موهبة جديدة</b>
     <label class="f">العنوان</label><input class="inp" id="mg_title">
     <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="7"></textarea>
-    <label class="f">صورة (اختياري)</label><input class="inp" id="mg_photo" type="file" accept="image/*">
+    <label class="f">الصور (اختياري — تقدر تختار أكتر من صورة)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
     ${msgHTML("mg_msg")}
     <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر في المجلة</button>
   </div>` : (post.msg ? `<div class="card"><div class="empty">${post.msg}</div></div>` : "")}
-  ${list.length ? list.map((p, i) => `
+  ${list.length ? list.map((p, i) => { const ph = magPhotos(p); return `
   <button class="tile" style="width:100%" onclick="go('magazinePost','${p.id}')">
-    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
-    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}</span></span>
+    ${ph.length ? `<img src="${esc(ph[0].url)}" style="width:52px; height:52px; object-fit:cover; border-radius:10px" alt="">` : `<span class="ic">📰</span>`}
+    <span class="grow" style="text-align:right"><b><span class="rnum">${i + 1}.</span>${esc(p.title || "بدون عنوان")}</b><br><span class="mut" style="font-size:13px">${esc(p.author_name || "")} · ${fmtDate(p.created_at)}${ph.length > 1 ? ` · 🖼️ ${ph.length} صور` : ""} · ❤️ ${reactTotal(p.id)} · 💬 ${commentCount(p.id)}</span></span>
     <span class="chev">‹</span>
-  </button>`).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
+  </button>`; }).join("") : `<div class="card"><div class="empty">لا توجد مقالات بعد — كن أول من ينشر</div></div>`}`;
 }
 function vMagazineDetail(){
   if(!magGuard()) return;
@@ -937,22 +989,40 @@ function vMagazineDetail(){
   const me = currentMember();
   const mine = !!(me && p.member_id && p.member_id === me.id);
   const banned = p.member_id ? magBannedList().includes(p.member_id) : false;
+  const photos = magPhotos(p);
+  const counts = reactCounts(p.id);
+  const myReacts = new Set((DB.magReacts || []).filter(r => r.post_id === p.id && me && r.member_id === me.id).map(r => r.emoji));
+  const comments = (DB.magComments || []).filter(c => c.post_id === p.id);
+  const canComment = admin || (me && me.status === "active" && !me.is_admin_account && vis("magazine_open") && !magBannedList().includes(me.id));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📰 ${secTitle("magazine")}</h2>
   ${editing.mag === p.id ? `<div class="card">
     <label class="f">العنوان</label><input class="inp" id="mg_title" value="${esc(p.title || "")}">
     <label class="f">المقال</label><textarea class="inp" id="mg_body" rows="10">${esc(p.body || "")}</textarea>
-    <label class="f">صورة جديدة (اختياري — اتركها فارغة للإبقاء على الحالية)</label><input class="inp" id="mg_photo" type="file" accept="image/*">
+    ${photos.length ? `<label class="f">الصور الحالية (${photos.length}) — احذف أي صورة من هنا</label><div style="display:flex; gap:8px; flex-wrap:wrap">${photos.map((ph, ix) => `<span style="position:relative; display:inline-block"><img src="${esc(ph.url)}" style="width:74px; height:74px; object-fit:cover; border-radius:10px" alt=""><button class="btn small danger" style="position:absolute; top:4px; inset-inline-start:4px; padding:2px 8px" onclick="delMagPhoto('${p.id}', ${ix})">✕</button></span>`).join("")}</div>` : ""}
+    <label class="f">إضافة صور (تقدر تختار أكتر من صورة — بتتضاف للصور الحالية)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
     ${msgHTML("mg_msg")}
     <button class="btn primary block" id="mg_btn" onclick="saveMagazine('${p.id}')">حفظ التعديل</button>
     <button class="btn block" onclick="cancelEdit()">إلغاء</button>
   </div>` : `<div class="card">
-    ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%; border-radius:12px; margin-bottom:12px" alt="">` : ""}
+    ${photos.length ? `<img src="${esc(photos[0].url)}" style="width:100%; border-radius:12px; margin-bottom:${photos.length > 1 ? "8" : "12"}px" alt="">` : ""}
+    ${photos.length > 1 ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px">${photos.slice(1).map(ph => `<img src="${esc(ph.url)}" style="width:100%; height:150px; object-fit:cover; border-radius:12px" alt="">`).join("")}</div>` : ""}
     <b style="font-size:20px">${esc(p.title || "بدون عنوان")}</b>
     <div class="mut" style="margin:4px 0 8px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
     <p style="white-space:pre-wrap; line-height:2">${esc(p.body || "")}</p>
     ${(admin || mine) ? `<div style="margin-top:10px"><button class="btn small" onclick="startEdit('mag','${p.id}')">تعديل</button> <button class="btn small danger" onclick="delMagazine('${p.id}')">حذف</button></div>` : ""}
     ${admin && p.member_id && !mine ? `<div style="margin-top:8px"><button class="btn small" onclick="toggleBanMagazine('${p.member_id}')">${banned ? "فتح النشر للكاتب" : "قفل النشر عن الكاتب"}</button>${banned ? ` <span class="mut">النشر مقفل عن هذا العضو حالياً</span>` : ""}</div>` : ""}
+  </div>
+  <div class="card">
+    <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`).join("")}</div>
+  </div>
+  <div class="card">
+    <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${comments.length})</div>
+    ${comments.length ? comments.map(c => `<div class="row"><div><div class="nm" style="font-size:15px">${esc(c.author_name || "عضو")}</div><div style="white-space:pre-wrap; line-height:1.8">${esc(c.body || "")}</div><div class="dt">${fmtDateTime(c.created_at)}</div></div>${(admin || (me && c.member_id === me.id)) ? `<button class="btn small danger" onclick="delMagComment('${c.id}')">حذف</button>` : ""}</div>`).join("") : `<div class="empty">ما في تعليقات بعد — كن أول من يعلّق</div>`}
+    ${canComment ? `<label class="f">أضف تعليقك</label><textarea class="inp" id="mc_body" rows="3" placeholder="اكتب تعليقك هنا…"></textarea>
+    ${msgHTML("mc_msg")}
+    <button class="btn primary block" onclick="addMagComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:8px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
   </div>`}`;
 }
 async function notifyMembersNewPost(title, authorName, excludePhone){
@@ -974,23 +1044,27 @@ async function saveMagazine(id){
     const title = document.getElementById("mg_title").value.trim() || null;
     const body = document.getElementById("mg_body").value.trim();
     if(!body) return showMsg("mg_msg", "اكتب المقال أولاً");
-    const f = document.getElementById("mg_photo").files[0];
-    let photo_url = null, photo_path = null;
-    if(f){
-      if(f.size > 48 * 1024 * 1024) return showMsg("mg_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
-      if(btn){ btn.disabled = true; btn.textContent = "جارٍ الرفع…"; }
-      const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      photo_path = "magazine/" + Date.now() + "." + ext;
-      const up = await sb.storage.from("media").upload(photo_path, f, {upsert: false});
-      if(up.error) throw up.error;
-      photo_url = sb.storage.from("media").getPublicUrl(photo_path).data.publicUrl;
+    const files = [...(document.getElementById("mg_photo").files || [])];
+    const uploaded = [];
+    if(files.length){
+      for(const f of files) if(f.size > 48 * 1024 * 1024) return showMsg("mg_msg", "في صورة أكبر من 48 ميجا — صغّرها وحاول تاني");
+      if(btn){ btn.disabled = true; btn.textContent = "جارٍ رفع الصور…"; }
+      for(const f of files){
+        const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const path = "magazine/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+        const up = await sb.storage.from("media").upload(path, f, {upsert: false});
+        if(up.error) throw up.error;
+        uploaded.push({url: sb.storage.from("media").getPublicUrl(path).data.publicUrl, path});
+      }
     }
     if(id){
       const old = (DB.magazine || []).find(p => p.id === id);
       const row = {title, body};
-      if(photo_url){ row.photo_url = photo_url; row.photo_path = photo_path; }
+      if(uploaded.length){
+        const photos = magPhotos(old || {}).concat(uploaded);
+        row.photos = photos; row.photo_url = photos[0].url; row.photo_path = photos[0].path;
+      }
       await q(sb.from("magazine_posts").update(row).eq("id", id));
-      if(photo_url && old && old.photo_path) await sb.storage.from("media").remove([old.photo_path]);
       editing = {};
     }else{
       const me = currentMember();
@@ -998,7 +1072,10 @@ async function saveMagazine(id){
       await q(sb.from("magazine_posts").insert({
         member_id: me ? me.id : null,
         author_name: authorName,
-        title, body, photo_url, photo_path
+        title, body,
+        photos: uploaded,
+        photo_url: uploaded.length ? uploaded[0].url : null,
+        photo_path: uploaded.length ? uploaded[0].path : null
       }));
       await notifyMembersNewPost(title, authorName, me ? me.phone : null);
     }
@@ -1012,7 +1089,7 @@ async function delMagazine(id){
   if(!confirm("حذف هذا المقال نهائياً؟")) return;
   const p = (DB.magazine || []).find(x => x.id === id);
   await q(sb.from("magazine_posts").delete().eq("id", id));
-  if(p && p.photo_path) await sb.storage.from("media").remove([p.photo_path]);
+  if(p){ const paths = magPhotos(p).map(x => x.path).filter(Boolean); if(paths.length) await sb.storage.from("media").remove(paths); }
   editing = {};
   await loadAll(); go("magazine");
 }
