@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-68";
+const APP_VERSION = "2026-12-29-69";
 (function checkForUpdate(){
   try{
     fetch(location.pathname, {cache: "no-store"}).then(r => r.text()).then(t => {
@@ -620,6 +620,7 @@ function vHome(){
   ${showNums ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
+    ${setting("balance_note", "") ? `<div class="sub" style="margin-top:6px; font-size:15px; color:var(--accent)">${esc(setting("balance_note", ""))}</div>` : ""}
     <div class="sub">مستحقات متبقية على الأعضاء النشطين: ${sar(realMembers().filter(m => m.status === "active").reduce((x,m) => x + Math.max(dueOf(m.id) - paidOf(m.id), 0), 0))} · الأعضاء: ${a.count}</div>
   </div>
   </div>` : ""}
@@ -2154,6 +2155,7 @@ async function saveTexts(){
     await setSetting("app_tagline", document.getElementById("cz_tagline").value.trim());
     await setSetting("welcome_text", document.getElementById("cz_welcome").value.trim());
     await setSetting("notice_text", document.getElementById("cz_notice").value.trim());
+    await setSetting("balance_note", document.getElementById("cz_balnote").value.trim());
     showMsg("cz_msg", "اتحفظت النصوص ✅"); render();
   }catch(e){ showMsg("cz_msg", "حدث خطأ: " + e.message); }
 }
@@ -2331,6 +2333,7 @@ function vCustomize(){
     <label class="f">السطر التعريفي تحت الاسم</label><input class="inp" id="cz_tagline" value="${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}">
     <label class="f">نص رسالة الترحيب في الرئيسية</label><textarea class="inp" id="cz_welcome" rows="3">${esc(setting("welcome_text", "نرحّب بيكم في تطبيق رابطة أبناء أبو فاطمة بالرياض — بيتكم الرقمي، فيه سجلكم وأخبار الرابطة وكل ما يهمكم."))}</textarea>
     <label class="f">نص التنبيه تحت الترحيب</label><textarea class="inp" id="cz_notice" rows="3">${esc(setting("notice_text", "📢 تنبيه: التطبيق حيشتغل رسمياً مع بداية سنة 2027 — الفترة الحالية للتجهيز والتجربة، واشتراكات 2027 تبدأ من 1 يناير 2027."))}</textarea>
+    <label class="f">نص إضافي في شريط الرصيد (اختياري — يظهر تحت مبلغ الرصيد في الرئيسية)</label><textarea class="inp" id="cz_balnote" rows="2" placeholder="مثال: الرصيد بعد خصم مصاريف العيد">${esc(setting("balance_note", ""))}</textarea>
     ${msgHTML("cz_msg")}
     <button class="btn primary block" onclick="saveTexts()">حفظ النصوص</button>
   </div>
