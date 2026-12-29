@@ -291,7 +291,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-125";
+const APP_VERSION = "2026-12-29-126";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -737,6 +737,12 @@ function updateTabbar(){
   bar.style.display = "flex";
   document.body.classList.add("hasbar");
 }
+function balVis(){ return setting("balance_visible", "0") === "1"; }
+function czToggleBal(){
+  const cur = ("balance_visible" in _czVisDraft) ? _czVisDraft.balance_visible : balVis();
+  _czVisDraft.balance_visible = !cur;
+  czRefreshRow("czrow_balance_visible", _czVisDraft.balance_visible);
+}
 function toggleNums(){
   const g = document.getElementById("numsGrid"); const c = document.getElementById("numsChev");
   if(!g) return;
@@ -815,7 +821,7 @@ function vHome(){
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
 
   $app.innerHTML = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
-  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:210px; object-fit:cover; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; display:flex; align-items:center; gap:10px; background:linear-gradient(0deg, transparent, rgba(0,0,0,.48))"><img src="${LOGO}" alt="شعار الرابطة" style="width:46px; height:46px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"><div><div style="font-weight:800; font-size:17px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.65)">${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</div><div style="font-size:12.5px; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.65)">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div></div></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
+  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:210px; object-fit:cover; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right; background:linear-gradient(0deg, transparent, rgba(0,0,0,.48))"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"><div style="font-weight:800; font-size:17px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.65); margin-top:6px">${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</div><div style="font-size:12.5px; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.65)">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
@@ -836,7 +842,7 @@ function vHome(){
     <button class="btn primary block" onclick="enablePush('${esc(me.phone)}','homepush_msg')">🔔 تفعيل الإشعارات</button>
     ${msgHTML("homepush_msg")}
   </div>` : ""}
-  ${showNums ? `<div class="card balance-card">
+  ${showNums && balVis() ? `<div class="card balance-card">
     <div class="lbl">رصيد اللجنة الحالي</div>
     <div class="amt">${sar(a.balance)}</div>
     ${a.opening ? `<div class="sub" style="margin-top:4px; font-size:13px">يشمل مبلغ ${sar(a.opening)} رصيداً مرحلاً من سنة ${a.openingYear - 1}</div>` : ""}
@@ -3466,7 +3472,7 @@ async function saveDesign(){
 }
 let _czGroup = "vis";
 function czGrp(g){ _czGroup = g; return ""; }
-const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
+const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible", "balance_visible"];
 const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "new_badges", "profanity_filter", "image_filter"];
 const CZ_NOTIF_KEYS = ["push_ann", "push_mag", "push_pers", "push_media", "push_cond"];
 function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(CZ_NOTIF_KEYS.includes(k)) return "notif"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
@@ -3675,6 +3681,7 @@ function vUiSettings(){
     ${czPermRow("welcome_visible", "بطاقة الترحيب")}
     ${czPermRow("notice_visible", "سطر التنبيه تحت الترحيب")}
     ${czPermRow("yearbar_visible", "شريط السنة")}
+    ${(() => { const on = ("balance_visible" in _czVisDraft) ? _czVisDraft.balance_visible : balVis(); return `<div class="row" id="czrow_balance_visible" data-ontxt="ظاهر" data-offtxt="مخفي" data-btnon="إخفاء" data-btnoff="إظهار"><div><div class="nm">شريط الرصيد في الرئيسية (مبلغ رصيد اللجنة)</div><div class="dt">${on ? "ظاهر" : "مخفي"}</div></div><button class="btn small ${on ? "" : "gold"}" ${_czEdit.home_el ? "" : "disabled"} onclick="czToggleBal()">${on ? "إخفاء" : "إظهار"}</button></div>`; })()}
     ${czSaveBtnHTML("home_el", "saveVisGroup('home_el')", "حفظ")}
   </div>
   <h2 class="sec">ترتيب الأقسام في الرئيسية</h2>
