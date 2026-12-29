@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-120";
+const APP_VERSION = "2026-12-29-121";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -2057,8 +2057,9 @@ function unreadMsgCount(){ const myId = myIdForChat(); if(!myId) return 0; retur
 function msgMemberListHTML(qtxt){
   const myId = myIdForChat();
   const q = (qtxt || "").trim();
+  if(!q) return `<div class="empty">اكتب اسم العضو في البحث فوق — بيظهر ليك هنا عشان تبدأ معاهو محادثة جديدة</div>`;
   let ms = (DB.members || []).filter(m => m.id !== myId && (m.is_admin_account || m.status === "active"));
-  if(q) ms = ms.filter(m => m.name.includes(q));
+  ms = ms.filter(m => normKey(m.name).includes(normKey(q)));
   return ms.slice(0, 30).map(m => `<div class="row" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${m.is_admin_account ? "🛡️ " : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span></span><button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>`).join("") || `<div class="empty">لا توجد نتائج</div>`;
 }
 function filterMsgMembers(v){ const el = document.getElementById("msg_members"); if(el) el.innerHTML = msgMemberListHTML(v); }
