@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-90";
+const APP_VERSION = "2026-12-29-91";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -555,7 +555,7 @@ function render(){
     home: vHome, login: vLogin, register: vRegister, myrecord: vMyRecord,
     dismissed: vDismissed, unemployed: vUnemployed, finalexit: vFinalExit, contributions: vContributions, announcements: vAnnouncements,
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
-    members: vMembers, memberDetail: vMemberDetail, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
+    members: vMembers, memberDetail: vMemberDetail, memberPage: vMemberPage, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
     expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
     customize: vCustomize
@@ -1450,7 +1450,7 @@ function vDismissed(){
       <div class="row">
         <div><div class="nm"><span class="rnum">${i + 1}.</span>${esc(m.name)}</div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div></div>
-        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
+        <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : `<br><button class="btn small" onclick="go('memberPage','${m.id}')">الملف</button>`}</div>
       </div>`).join("") : `<div class="empty">لا يوجد مفصولون حالياً</div>`}
   </div>`;
 }
@@ -1460,12 +1460,30 @@ function pubMemberRow(m, withClass, i){
   const curCls = m.status === "dismissed" ? "dismissed" : m.tag === "unemployed" ? "unemployed" : "work";
   return `
       <div class="row" data-srch="${esc(m.name)}">
-        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${esc(m.name)}</div>
+        <div><div class="nm">${i != null ? `<span class="rnum">${i + 1}.</span>` : ""}${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-left:6px">` : ""}<span onclick="go('memberPage','${m.id}')" style="cursor:pointer">${esc(m.name)}</span></div>
         <div class="dt">المستحق: ${sar(dueOf(m.id))} · المسدد: ${sar(paidOf(m.id))}</div>
         <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
         ${withClass && isAdminSession() ? `<div style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap"><button class="btn small ${curCls === "work" ? "gold" : ""}" onclick="setClass('${m.id}','work')">يعمل</button><button class="btn small ${curCls === "unemployed" ? "gold" : ""}" onclick="setClass('${m.id}','unemployed')">لا يعمل</button><button class="btn small ${curCls === "dismissed" ? "gold" : ""}" onclick="setClass('${m.id}','dismissed')">مفصول</button></div>` : ""}</div>
         <div style="text-align:left"><div class="mut">المتبقي</div><b class="money">${sar(Math.max(dueOf(m.id) - paidOf(m.id), 0))}</b>${isAdminSession() ? `<br><button class="btn small" onclick="go('memberDetail','${m.id}')">تعديل</button>` : ""}</div>
       </div>`;
+}
+function vMemberPage(){
+  const m = memberById(viewArg);
+  if(!m || m.is_admin_account){ go("home"); return; }
+  const due = dueOf(m.id), paid = paidOf(m.id), remain = Math.max(due - paid, 0);
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">ملف العضو</h2>
+  <div class="card" style="text-align:center">
+    ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="الصورة الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
+    <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(m.name)}</div>
+    <div style="margin-top:4px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}${m.tag === "final_exit" ? ' <span class="pill warn">خروج نهائي</span>' : m.tag === "unemployed" ? ' <span class="pill warn">لا يعمل</span>' : m.tag === "returned" ? ' <span class="pill ok">عائد</span>' : ""}</div>
+    ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
+  </div>
+  <div class="card">
+    <div class="row"><span class="mut">إجمالي المستحق</span><b class="money">${sar(due)}</b></div>
+    <div class="row"><span class="mut">إجمالي المسدد</span><b class="money">${sar(paid)}</b></div>
+    <div class="row"><span class="mut">المتبقي</span><b class="money">${sar(remain)}</b></div>
+  </div>`;
 }
 function homeSearch(inp){
   const box = document.getElementById("homeSearchResults");
@@ -1971,9 +1989,64 @@ async function doCreatePin(){
   }catch(e){ showMsg("f_msg", "حدث خطأ: " + e.message); }
 }
 
+async function saveMyBio(){
+  try{
+    const me = currentMember(); if(!me) return;
+    const bio = document.getElementById("pf_bio").value.trim() || null;
+    if(bio && badWordHit(bio)) return showMsg("pf_msg", CLEAN_MSG);
+    await q(sb.from("members").update({bio}).eq("id", me.id));
+    _formLock["mybio"] = true; _formSavedAt["mybio"] = Date.now();
+    await loadAll(); render();
+  }catch(e){ showMsg("pf_msg", "حدث خطأ: " + e.message); }
+}
+async function saveMyPhoto(){
+  const btn = document.getElementById("pf_photobtn");
+  try{
+    const me = currentMember(); if(!me) return;
+    const f = document.getElementById("pf_photo").files[0];
+    if(!f) return showMsg("pf_msg", "اختر صورة أولاً");
+    if(f.size > 48 * 1024 * 1024) return showMsg("pf_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+    if(!(await filesAreClean([f], "pf_msg"))) return;
+    btn.disabled = true; btn.textContent = "جارٍ الرفع…";
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = "avatars/" + me.id + "." + ext;
+    const up = await sb.storage.from("media").upload(path, f, {upsert: true});
+    if(up.error) throw up.error;
+    const url = sb.storage.from("media").getPublicUrl(path).data.publicUrl + "?t=" + Date.now();
+    await q(sb.from("members").update({photo_url: url, photo_path: path}).eq("id", me.id));
+    await loadAll(); render();
+  }catch(e){ showMsg("pf_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "حفظ الصورة"; } }
+}
+async function delMyPhoto(){
+  try{
+    const me = currentMember(); if(!me) return;
+    if(!confirm("متأكد إنك عايز تحذف صورتك الشخصية؟")) return;
+    if(me.photo_path){ try{ await sb.storage.from("media").remove([me.photo_path]); }catch(e){} }
+    await q(sb.from("members").update({photo_url: null, photo_path: null}).eq("id", me.id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function changeMyPin(){
+  try{
+    const me = currentMember(); if(!me) return;
+    const oldP = document.getElementById("pn_old").value.trim();
+    const n1 = document.getElementById("pn_new").value.trim();
+    const n2 = document.getElementById("pn_new2").value.trim();
+    if((await sha256(oldP)) !== me.pin_hash) return showMsg("pn_msg", "الرقم السري الحالي غير صحيح");
+    if(!/^\d{4,12}$/.test(n1)) return showMsg("pn_msg", "الرقم الجديد يجب أن يكون 4–12 رقماً");
+    if(n1 !== n2) return showMsg("pn_msg", "الرقم الجديد وتأكيده غير متطابقين");
+    if(n1 === oldP) return showMsg("pn_msg", "الرقم الجديد نفس الحالي — اكتب رقماً مختلفاً");
+    await q(sb.from("members").update({pin_hash: await sha256(n1)}).eq("id", me.id));
+    await loadAll();
+    alert("تم تغيير رقمك السري بنجاح ✅\nاستخدم الرقم الجديد من تسجيل الدخول الجاي.");
+    render();
+  }catch(e){ showMsg("pn_msg", "حدث خطأ: " + e.message); }
+}
+
 /* ================= سجل العضو ================= */
 function vMyRecord(){
   const me = currentMember();
+  const lkBio = _formLock["mybio"] ? "disabled" : "";
   if(!me){ go("login"); return; }
   if(me.is_admin_account){ go("home"); return; }
   const due = dueOf(me.id), paid = paidOf(me.id), remain = Math.max(due - paid, 0);
@@ -1987,6 +2060,30 @@ function vMyRecord(){
     <div class="row"><span class="mut">إجمالي المسدد</span><b class="money">${sar(paid)}</b></div>
     <div class="row"><span class="mut">المتبقي</span><b class="money">${sar(remain)}</b></div>
   </div>
+  ${me.photo_url || me.bio ? `<div class="card" style="text-align:center">
+    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="صورتي الشخصية" style="width:96px; height:96px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : ""}
+    ${me.bio ? `<p style="white-space:pre-wrap; margin:8px 0 0">${esc(me.bio)}</p>` : ""}
+  </div>` : ""}
+  ${setting("profile_edit", "1") !== "0" ? `
+  <div class="card">
+    <b>📝 ملفي الشخصي</b>
+    <label class="f">صورتي الشخصية</label>
+    <input class="inp" id="pf_photo" type="file" accept="image/*">
+    <button class="btn block" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
+    ${me.photo_url ? `<button class="btn block danger" onclick="delMyPhoto()">حذف الصورة</button>` : ""}
+    ${msgHTML("pf_msg")}
+    <label class="f">سيرتي الذاتية</label>
+    <textarea class="inp" id="pf_bio" rows="4" placeholder="اكتب نبذة عنك…" ${lkBio}>${esc(me.bio || "")}</textarea>
+    ${formSaveBtnHTML("mybio", "saveMyBio()", "حفظ السيرة الذاتية")}
+  </div>
+  <div class="card">
+    <b>🔑 تغيير الرقم السري</b>
+    <label class="f">الرقم السري الحالي</label><input class="inp" id="pn_old" type="password" inputmode="numeric" autocomplete="off">
+    <label class="f">الرقم السري الجديد (4–12 رقماً)</label><input class="inp" id="pn_new" type="password" inputmode="numeric" autocomplete="off">
+    <label class="f">تأكيد الرقم الجديد</label><input class="inp" id="pn_new2" type="password" inputmode="numeric" autocomplete="off">
+    ${msgHTML("pn_msg")}
+    <button class="btn block" id="pn_btn" onclick="changeMyPin()">تغيير الرقم السري</button>
+  </div>` : ""}
   <div class="card">
     <b>إشعارات التطبيق</b>
     <p class="mut">فعّل الإشعارات عشان يوصلك أي جديد يخصك برا التطبيق — في شريط الإشعارات وعلى الأيقونة.</p>
@@ -2832,6 +2929,7 @@ function vCustomize(){
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
     ${czPermRow("paid_visible", "قسم المسددون (للنشطين والإدارة)")}
     ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا سجلهم الشخصي وإنذاراتهم")}
+    ${czPermRow("profile_edit", "تعديل الملف الشخصي في «سجلي» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
