@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-114";
+const APP_VERSION = "2026-12-29-115";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -947,7 +947,7 @@ function vPersonalityDetail(){
   </div>
   ${setting("pers_react", "1") !== "0" ? `<div class="card">
     <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${pMine.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="togglePersReact('${p.id}', '${e}')">${e} ${pCounts[e] || 0}</button>`).join("")}</div>${whoListHTML((DB.persReacts || []).filter(r => r.personality_id === p.id), null, "whopers_" + p.id)}
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => { const myAnyP = [...pMine][0] || null; if(myAnyP && e !== myAnyP) return pCounts[e] ? `<span style="padding:7px 10px; opacity:.55">${e} ${pCounts[e]}</span>` : ""; return `<button class="btn ${pMine.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="togglePersReact('${p.id}', '${e}')">${e} ${pCounts[e] || 0}</button>`; }).join("")}</div>${whoListHTML((DB.persReacts || []).filter(r => r.personality_id === p.id), null, "whopers_" + p.id)}
   </div>` : ""}
   <div class="card">
     <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${pComments.length})</div>
@@ -1045,12 +1045,21 @@ const REACTS = ["❤️", "👍", "😂", "😮", "😢", "🙏"];
 function reactCounts(postId){ const c = {}; (DB.magReacts || []).filter(r => r.post_id === postId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
 function reactTotal(postId){ return (DB.magReacts || []).filter(r => r.post_id === postId).length; }
 function commentCount(postId){ return (DB.magComments || []).filter(c => c.post_id === postId && !c.deleted_at).length; }
+async function clearOtherReacts(table, fk, itemId, mid, emoji, dbKey){
+  try{
+    let d = sb.from(table).delete().eq(fk, itemId).neq("emoji", emoji);
+    if(mid) d = d.eq("member_id", mid); else d = d.is("member_id", null);
+    await d;
+  }catch(e){}
+  if(dbKey) DB[dbKey] = (DB[dbKey] || []).filter(r => !(r[fk] === itemId && r.emoji !== emoji && ((mid && r.member_id === mid) || (!mid && r.member_id == null))));
+}
 async function toggleReact(postId, emoji){
   if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember();
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
   const mine = (DB.magReacts || []).find(r => r.post_id === postId && r.emoji === emoji && ((mid && r.member_id === mid) || (!mid && r.member_name === "إدارة اللجنة")));
+    if(!mine) await clearOtherReacts("magazine_reactions", "post_id", postId, mid, emoji, "magReacts");
   try{
     if(mine) await q(sb.from("magazine_reactions").delete().eq("id", mine.id));
     else await q(sb.from("magazine_reactions").insert({post_id: postId, member_id: mid, member_name: isAdminSession() && !mine ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
@@ -1066,6 +1075,7 @@ async function toggleAnnReact(annId, emoji){
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
   const mine = (DB.annReacts || []).find(r => r.announcement_id === annId && r.emoji === emoji && mid && r.member_id === mid);
+    if(!mine) await clearOtherReacts("announcement_reactions", "announcement_id", annId, mid, emoji, "annReacts");
   try{
     if(mine) await q(sb.from("announcement_reactions").delete().eq("id", mine.id));
     else await q(sb.from("announcement_reactions").insert({announcement_id: annId, member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
@@ -1082,6 +1092,7 @@ async function togglePersReact(pid, emoji){
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
   const mine = (DB.persReacts || []).find(r => r.personality_id === pid && r.emoji === emoji && mid && r.member_id === mid);
+    if(!mine) await clearOtherReacts("personality_reactions", "personality_id", pid, mid, emoji, "persReacts");
   try{
     if(mine) await q(sb.from("personality_reactions").delete().eq("id", mine.id));
     else await q(sb.from("personality_reactions").insert({personality_id: pid, member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}));
@@ -1186,7 +1197,9 @@ const INTERACT = {
 function gCounts(kind, id){ const cfg = INTERACT[kind]; const c = {}; (DB[cfg.rk] || []).filter(r => r[cfg.fk] === id).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
 function gReactBar(kind, id, authorId){
   const me = currentMember(); const cfg = INTERACT[kind]; const c = gCounts(kind, id);
-  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` + whoListHTML((DB[cfg.rk] || []).filter(r => r[cfg.fk] === id), authorId, "who" + kind + "_" + id);
+  return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id));
+ const myAnyG = me ? ((DB[cfg.rk] || []).find(r => r[cfg.fk] === id && r.member_id === me.id) || {}).emoji : null;
+ if(myAnyG && e !== myAnyG) return c[e] ? `<span style="padding:5px 8px; opacity:.55">${e} ${c[e]}</span>` : ""; return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` + whoListHTML((DB[cfg.rk] || []).filter(r => r[cfg.fk] === id), authorId, "who" + kind + "_" + id);
 }
 async function toggleReactG(kind, id, emoji){
   if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
@@ -1194,6 +1207,7 @@ async function toggleReactG(kind, id, emoji){
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
   const mine = (DB[cfg.rk] || []).find(r => r[cfg.fk] === id && r.emoji === emoji && mid && r.member_id === mid);
+    if(!mine) await clearOtherReacts(cfg.rt, cfg.fk, id, mid, emoji, cfg.rk);
   try{
     if(mine) await q(sb.from(cfg.rt).delete().eq("id", mine.id));
     else { const row = {member_id: mid, member_name: isAdminSession() ? "إدارة اللجنة" : (me ? me.name : ""), emoji}; row[cfg.fk] = id; await q(sb.from(cfg.rt).insert(row)); notifyInteract(ownerOfG(kind, id), "❤️ تفاعل جديد", row.member_name + " تفاعل " + emoji + " على " + labelOfG(kind)); }
@@ -1334,7 +1348,7 @@ function vMagazineDetail(){
   </div>
   ${setting("magazine_react", "1") !== "0" ? `<div class="card">
     <div style="font-weight:800; margin-bottom:8px">التفاعلات</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`).join("")}</div>${whoListHTML((DB.magReacts || []).filter(r => r.post_id === p.id), p.member_id, "whomag_" + p.id)}
+    <div style="display:flex; gap:8px; flex-wrap:wrap">${REACTS.map(e => { const myAnyM = [...myReacts][0] || null; if(myAnyM && e !== myAnyM) return counts[e] ? `<span style="padding:7px 10px; opacity:.55">${e} ${counts[e]}</span>` : ""; return `<button class="btn ${myReacts.has(e) ? "gold" : ""}" style="border-radius:999px; padding:7px 13px" onclick="toggleReact('${p.id}', '${e}')">${e} ${counts[e] || 0}</button>`; }).join("")}</div>${whoListHTML((DB.magReacts || []).filter(r => r.post_id === p.id), p.member_id, "whomag_" + p.id)}
   </div>` : ""}
   <div class="card">
     <div style="font-weight:800; margin-bottom:8px">💬 التعليقات (${comments.length})</div>
@@ -1671,6 +1685,8 @@ function mpReactBar(p){
   const me = currentMember(); const counts = mpReactCounts(p.id);
   return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">${REACTS.map(e => {
     const mine = me && (DB.mpReacts || []).some(r => r.post_id === p.id && r.member_id === me.id && r.emoji === e);
+    const myAnyMp = me ? ((DB.mpReacts || []).find(r => r.post_id === p.id && r.member_id === me.id) || {}).emoji : null;
+    if(myAnyMp && e !== myAnyMp) return counts[e] ? `<span style="padding:5px 8px; opacity:.55">${e} ${counts[e]}</span>` : "";
     return `<button class="btn small ${mine ? "gold" : ""}" onclick="toggleMpReact('${p.id}','${e}')">${e} ${counts[e] || ""}</button>`;
   }).join("")}</div>`;
 }
@@ -1698,7 +1714,9 @@ function cReactBar(kind, c, canReact){
   const me = currentMember();
   const list = (DB.cReacts || []).filter(r => r.comment_id === c.id);
   const counts = {}; list.forEach(r => { counts[r.emoji] = (counts[r.emoji] || 0) + 1; });
-  return `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px">${REACTS.map(e => { const mine = me && list.some(r => r.emoji === e && r.member_id === me.id); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:2px 9px; font-size:12.5px" onclick="toggleCReact('${kind}', '${c.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`; }).join("")}</div>`;
+  return `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px">${REACTS.map(e => { const mine = me && list.some(r => r.emoji === e && r.member_id === me.id);
+ const myAnyC = me ? (list.find(r => r.member_id === me.id) || {}).emoji : null;
+ if(myAnyC && e !== myAnyC) return counts[e] ? `<span style="padding:2px 7px; opacity:.55; font-size:12.5px">${e} ${counts[e]}</span>` : ""; return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:2px 9px; font-size:12.5px" onclick="toggleCReact('${kind}', '${c.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`; }).join("")}</div>`;
 }
 async function toggleCReact(kind, cid, emoji){
   if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
@@ -1707,6 +1725,7 @@ async function toggleCReact(kind, cid, emoji){
   const mid = me ? me.id : (adm ? adm.id : null);
   if(!mid && !isAdminSession()) return;
   const ex = (DB.cReacts || []).find(r => r.kind === kind && r.comment_id === cid && r.member_id === mid && r.emoji === emoji);
+    if(!ex){ try{ await sb.from("comment_reactions").delete().eq("kind", kind).eq("comment_id", cid).eq("member_id", mid).neq("emoji", emoji); }catch(e){} DB.cReacts = (DB.cReacts || []).filter(r => !(r.kind === kind && r.comment_id === cid && r.member_id === mid && r.emoji !== emoji)); }
   if(ex){ await sb.from("comment_reactions").delete().eq("id", ex.id); DB.cReacts = DB.cReacts.filter(r => r.id !== ex.id); }
   else { const { data } = await sb.from("comment_reactions").insert({ kind, comment_id: cid, member_id: mid, emoji }).select().single(); if(data){ DB.cReacts.push(data); const _cc = (DB[CREACT[kind].db] || []).find(c => c.id === cid); if(_cc) notifyInteract(_cc.member_id, "❤️ تفاعل جديد على تعليقك", (me ? me.name : "إدارة اللجنة") + " تفاعل " + emoji + " على تعليقك"); } }
   render();
@@ -1753,6 +1772,7 @@ async function toggleMpReact(postId, emoji){
   const me = currentMember(); if(!me) return;
   try{
     const mine = (DB.mpReacts || []).find(r => r.post_id === postId && r.member_id === me.id && r.emoji === emoji);
+    if(!mine) await clearOtherReacts("member_post_reactions", "post_id", postId, me.id, emoji, "mpReacts");
     if(mine) await q(sb.from("member_post_reactions").delete().eq("id", mine.id));
     else { await q(sb.from("member_post_reactions").insert({post_id: postId, member_id: me.id, emoji})); const _p = (DB.memberPosts || []).find(x => x.id === postId); if(_p) notifyInteract(_p.member_id, "❤️ تفاعل جديد على منشورك", me.name + " تفاعل " + emoji + " على منشورك"); }
     await loadAll(); render();
@@ -2273,7 +2293,9 @@ function vAnnouncements(){
       <div style="font-weight:800"><span class="rnum">${i + 1}.</span>${esc(a.title)} ${i === 0 ? '<span class="pill warn">الأحدث</span>' : ""}</div>
       <div class="dt mut">${fmtDateTime(a.created_at)}</div>
       <div style="margin-top:6px; white-space:pre-wrap">${esc(a.body || "")}</div>
-      ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>${whoListHTML((DB.annReacts || []).filter(r => r.announcement_id === a.id), null, "whoann_" + a.id)}` : ""}
+      ${setting("ann_react", "1") !== "0" ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const c = annReactCounts(a.id); const mine = !!(meA && (DB.annReacts || []).some(r => r.announcement_id === a.id && r.emoji === e && r.member_id === meA.id));
+ const myAnyA = meA ? ((DB.annReacts || []).find(r => r.announcement_id === a.id && r.member_id === meA.id) || {}).emoji : null;
+ if(myAnyA && e !== myAnyA) return c[e] ? `<span style="padding:5px 8px; opacity:.55">${e} ${c[e]}</span>` : ""; return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleAnnReact('${a.id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>${whoListHTML((DB.annReacts || []).filter(r => r.announcement_id === a.id), null, "whoann_" + a.id)}` : ""}
       ${gCommentsBox("ann", a.id, admin || (meA && meA.status === "active" && !meA.is_admin_account && setting("ann_comments_open", "1") !== "0"))}
       ${admin ? `<button class="btn small" style="margin-top:8px" onclick="startEdit('ann','${a.id}')">تعديل</button> <button class="btn small danger" style="margin-top:8px" onclick="delAnnouncement('${a.id}')">حذف الإعلان</button>` : ""}
     </div>`).join("") : `<div class="card"><div class="empty">لا توجد مناسبات أو أخبار منشورة بعد</div></div>`}`;
