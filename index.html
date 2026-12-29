@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-98";
+const APP_VERSION = "2026-12-29-99";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -982,6 +982,7 @@ function reactCounts(postId){ const c = {}; (DB.magReacts || []).filter(r => r.p
 function reactTotal(postId){ return (DB.magReacts || []).filter(r => r.post_id === postId).length; }
 function commentCount(postId){ return (DB.magComments || []).filter(c => c.post_id === postId).length; }
 async function toggleReact(postId, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember();
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
@@ -995,6 +996,7 @@ async function toggleReact(postId, emoji){
 }
 function annReactCounts(annId){ const c = {}; (DB.annReacts || []).filter(r => r.announcement_id === annId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
 async function toggleAnnReact(annId, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember();
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
@@ -1010,6 +1012,7 @@ function persReactCounts(pid){ const c = {}; (DB.persReacts || []).filter(r => r
 function persReactTotal(pid){ return (DB.persReacts || []).filter(r => r.personality_id === pid).length; }
 function persCommentCount(pid){ return (DB.persComments || []).filter(c => c.personality_id === pid).length; }
 async function togglePersReact(pid, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember();
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
@@ -1022,6 +1025,7 @@ async function togglePersReact(pid, emoji){
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 async function addPersComment(pid){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const ta = document.getElementById("pc_body");
   const body = (ta.value || "").trim();
   if(!body) return showMsg("pc_msg", "اكتب التعليق أولاً");
@@ -1119,6 +1123,7 @@ function gReactBar(kind, id, authorId){
   return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">${REACTS.map(e => { const mine = !!(me && (DB[cfg.rk] || []).some(r => r[cfg.fk] === id && r.emoji === e && r.member_id === me.id)); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:5px 11px" onclick="toggleReactG('${kind}', '${id}', '${e}')">${e} ${c[e] || 0}</button>`; }).join("")}</div>` + whoListHTML((DB[cfg.rk] || []).filter(r => r[cfg.fk] === id), authorId, "who" + kind + "_" + id);
 }
 async function toggleReactG(kind, id, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const cfg = INTERACT[kind]; const me = currentMember();
   if(!me && !isAdminSession()) return alert("سجل الدخول أولاً عشان تتفاعل");
   const mid = me ? me.id : null;
@@ -1142,6 +1147,7 @@ function gCommentsBox(kind, id, canComment){
 }
 function toggleCBox(key){ const el = document.getElementById("cbox_" + key); if(el) el.style.display = el.style.display === "none" ? "" : "none"; }
 async function addCommentG(kind, id){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const cfg = INTERACT[kind]; const key = kind + "_" + id;
   const ta = document.getElementById("gc_" + key);
   const body = (ta.value || "").trim();
@@ -1167,6 +1173,7 @@ async function delCommentG(kind, cid, id){
   const el = document.getElementById("cbox_" + kind + "_" + id); if(el) el.style.display = "";
 }
 async function addMagComment(postId){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const ta = document.getElementById("mc_body");
   const body = (ta.value || "").trim();
   if(!body) return showMsg("mc_msg", "اكتب التعليق أولاً");
@@ -1490,6 +1497,10 @@ function mpReactBar(p){
     return `<button class="btn small ${mine ? "gold" : ""}" onclick="toggleMpReact('${p.id}','${e}')">${e} ${counts[e] || ""}</button>`;
   }).join("")}</div>`;
 }
+function canInteract(){
+  const me = currentMember();
+  return isAdminSession() || !!(me && me.status === "active");
+}
 const CREACT = {
   mag:  {table: "magazine_comments", fk: "post_id", db: "magComments"},
   pers: {table: "personality_comments", fk: "personality_id", db: "persComments"},
@@ -1513,6 +1524,7 @@ function cReactBar(kind, c, canReact){
   return `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px">${REACTS.map(e => { const mine = me && list.some(r => r.emoji === e && r.member_id === me.id); return `<button class="btn ${mine ? "gold" : ""}" style="border-radius:999px; padding:2px 9px; font-size:12.5px" onclick="toggleCReact('${kind}', '${c.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`; }).join("")}</div>`;
 }
 async function toggleCReact(kind, cid, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember();
   const adm = (DB.members || []).find(m => m.is_admin_account);
   const mid = me ? me.id : (adm ? adm.id : null);
@@ -1530,6 +1542,7 @@ function commentTreeHTML(kind, itemId, list, opts){
   return tops.length ? tops.map(c => one(c, false)).join("") : `<div class="empty">ما في تعليقات بعد</div>`;
 }
 async function addReplyG(kind, itemId, parentId){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const ta = document.getElementById("rin_" + parentId); const msg = document.getElementById("rm_" + parentId);
   const body = (ta.value || "").trim(); if(!body) return;
   if(setting("profanity_filter", "1") !== "0" && badWordHit(body)){ msg.innerHTML = `<div class="err">${CLEAN_MSG}</div>`; return; }
@@ -1550,6 +1563,7 @@ async function killReplies(kind, id){
   if(kids.length) DB[cfg.db] = DB[cfg.db].filter(c => c.parent_id !== id);
 }
 async function toggleMpReact(postId, emoji){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const me = currentMember(); if(!me) return;
   try{
     const mine = (DB.mpReacts || []).find(r => r.post_id === postId && r.member_id === me.id && r.emoji === emoji);
@@ -1570,6 +1584,7 @@ function mpCommentsBox(p){
   </div></div>`;
 }
 async function addMpComment(postId){
+  if(!canInteract()){ alert("هذه الميزة متاحة للأعضاء النشطين فقط"); return; }
   const key = "mp_" + postId;
   try{
     const me = currentMember(); if(!me) return;
@@ -1585,7 +1600,7 @@ async function saveMpPost(){
   const btn = document.getElementById("mp_btn");
   try{
     const me = currentMember(); if(!me) return;
-    if(me.status === "dismissed" && setting("dismissed_post", "0") !== "1") return showMsg("mp_msg", "النشر في الصفحة متاح للأعضاء النشطين فقط");
+    if(me.status === "dismissed") return showMsg("mp_msg", "النشر في الصفحة متاح للأعضاء النشطين فقط");
     const body = document.getElementById("mp_body").value.trim();
     const f = document.getElementById("mp_photo").files[0];
     if(!body && !f) return showMsg("mp_msg", "اكتب شيئاً أو اختر صورة أولاً");
@@ -1618,7 +1633,7 @@ let _mpFormOpen = false;
 function toggleMpForm(){ _mpFormOpen = !_mpFormOpen; render(); }
 function mpWallHTML(m, mine){
   const me2 = currentMember();
-  const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active") || (me2 && m.status === "dismissed" && setting("dismissed_post", "0") === "1"));
+  const canPost = mine && setting("page_posts", "1") !== "0" && (isAdminSession() || (me2 && me2.status === "active"));
   return `${canPost ? (_mpFormOpen ? `<div class="card">
     <b>✍️ انشر في صفحتك</b>
     <textarea class="inp" id="mp_body" rows="3" placeholder="اكتب منشوراً…"></textarea>
@@ -1641,7 +1656,10 @@ function vMemberPage(){
   if(!m || m.is_admin_account){ go("home"); return; }
   const me = currentMember();
   const mine = !!(me && me.id === m.id);
-  const posts = (DB.memberPosts || []).filter(p => p.member_id === m.id);
+  if(mine && m.status === "dismissed" && !isAdminSession() && setting("block_dismissed_page", "1") !== "0"){
+    $app.innerHTML = headHTML() + backBtn() + `<div class="card" style="text-align:center; padding:28px 18px"><div style="font-size:44px">🔒</div><div style="font-weight:800; font-size:17px; margin-top:8px">صفحتك الشخصية محظورة حالياً</div><p class="mut" style="line-height:1.9">عضويتك موقوفة حالياً (مفصول)، وبيانات صفحتك بتفتح معاك أول ما ترجع نشط.</p></div>`;
+    return;
+  }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">صفحة العضو</h2>
   <div class="card" style="text-align:center">
@@ -2216,6 +2234,16 @@ function vMyRecord(){
   const lkBio = _formLock["mybio"] ? "disabled" : "";
   if(!me){ go("login"); return; }
   if(me.is_admin_account){ go("home"); return; }
+  if(me.status === "dismissed" && setting("block_dismissed_page", "1") !== "0"){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
+    <div class="card" style="text-align:center; padding:28px 18px">
+      <div style="font-size:44px">🔒</div>
+      <div style="font-weight:800; font-size:17px; margin-top:8px">صفحتك الشخصية محظورة حالياً</div>
+      <p class="mut" style="line-height:1.9">عضويتك موقوفة حالياً (مفصول)، وبيانات صفحتك بتفتح معاك أول ما ترجع نشط.<br>تقدر تشوف خطابات الإنذار الموجهة ليك من قسم «الإنذارات»، وللاستفسار تواصل مع اللجنة.</p>
+    </div>`;
+    return;
+  }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
   <div class="card" style="text-align:center">
@@ -2859,7 +2887,7 @@ async function saveDesign(){
 let _czGroup = "vis";
 function czGrp(g){ _czGroup = g; return ""; }
 const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
-const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "dismissed_post", "new_badges", "profanity_filter", "image_filter"];
+const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "page_posts", "page_react", "page_comments_open", "new_badges", "profanity_filter", "image_filter"];
 const CZ_NOTIF_KEYS = ["push_ann", "push_mag", "push_pers", "push_media", "push_cond"];
 function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(CZ_NOTIF_KEYS.includes(k)) return "notif"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
 async function saveVisGroup(g){
@@ -3077,7 +3105,8 @@ function vCustomize(){
     ${czPermRow("announcements_visible", "المناسبات والأخبار")}
     ${czPermRow("allmembers_visible", "جميع الأعضاء — القسم العام")}
     ${czPermRow("paid_visible", "قسم المسددون (للنشطين والإدارة)")}
-    ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا سجلهم الشخصي وإنذاراتهم")}
+    ${czPermRow("block_dismissed", "حجب كل الأقسام عن المفصولين — إلا صفحتهم الشخصية وإنذاراتهم")}
+    ${czPermRow("block_dismissed_page", "حظر الصفحة الشخصية عن العضو المفصول نفسه لحد ما يرجع نشط")}
     ${czPermRow("profile_edit", "تعديل الملف الشخصي في «الصفحة الشخصية» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
@@ -3126,7 +3155,6 @@ function vCustomize(){
     ${czPermRow("page_posts", "النشر في الصفحات الشخصية للأعضاء", ["مفتوح", "مقفل", "قفل النشر", "فتح النشر"])}
     ${czPermRow("page_react", "تفاعلات منشورات الصفحات الشخصية")}
     ${czPermRow("page_comments_open", "تعليقات منشورات الصفحات الشخصية", ["مفتوحة", "مقفلة", "قفل التعليقات", "فتح التعليقات"])}
-    ${czPermRow("dismissed_post", "نشر العضو المفصول في صفحته الشخصية", ["مسموح", "ممنوع", "منع النشر", "سماح النشر"])}
     ${czPermRow("new_badges", "علامات «جديد» على الأقسام عند نشر محتوى جديد")}
     ${czPermRow("profanity_filter", "حظر الألفاظ غير اللائقة تلقائياً في المنشورات والتعليقات")}
     ${czPermRow("image_filter", "حظر الصور والفيديوهات غير اللائقة (فحص تلقائي)")}
