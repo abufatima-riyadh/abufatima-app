@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-108";
+const APP_VERSION = "2026-12-29-109";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -326,7 +326,7 @@ function startEdit(kind, id){ editing = {[kind]: id}; _formLock[kind + "_" + id]
 function cancelEdit(){ editing = {}; render(); }
 
 async function loadAll(){
-  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts] = await Promise.all([
+  const [members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("dues").select("*").order("created_at")),
     q(sb.from("payments").select("*").order("paid_at").order("created_at")),
@@ -356,9 +356,10 @@ async function loadAll(){
     q(sb.from("member_posts").select("*").order("created_at", {ascending:false})).catch(() => []),
     q(sb.from("member_post_reactions").select("*")).catch(() => []),
     q(sb.from("member_post_comments").select("*").order("created_at")).catch(() => []),
-    q(sb.from("comment_reactions").select("*")).catch(() => [])
+    q(sb.from("comment_reactions").select("*")).catch(() => []),
+    q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => [])
   ]);
-  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts};
+  DB = {members, dues, payments, expenses, contributions, announcements, complaints, requests, media, settings, warnings, pers, magazine, condol, custom, opening, magReacts, magComments, annReacts, persReacts, persComments, annComments, condReacts, condComments, medReacts, medComments, memberPosts, mpReacts, mpComments, cReacts, notifs};
 }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 /* ===== الضبط والتعديلات: الثيمات وحجم الخط ===== */
@@ -415,10 +416,10 @@ function applyDesign(){
   applyAnim();
 }
 /* ===== أسماء الأقسام القابلة للتعديل ===== */
-const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", customize: "الضبط والتعديلات", search: "بحث"};
+const SEC_TITLES = {feed: "منشورات الأعضاء", myrecord: "الصفحة الشخصية", announcements: "المناسبات والأخبار", allmembers: "جميع الأعضاء", dismissed: "المفصولون", unemployed: "لا يعمل", finalexit: "خروج نهائي", contributions: "المساهمات والتبرعات", condolences: "التعزية", magazine: "مجلة أشكانية", personalities: "رموز وشخصيات", honorees: "تكريم الشخصيات", achievements: "إنجازات اللجنة", village: "مناظر ومناسبات القرية", paid: "المسددون", unpaid: "غير المسددون", members: "إدارة الأعضاء", expenses: "المصاريف", complaints: "الشكاوى والملاحظات", requests: "طلبات تسجيل الدخول", appusers: "مستخدمو التطبيق", warnings: "الإنذارات", notifs: "الإشعارات", customize: "الضبط والتعديلات", search: "بحث"};
 function secTitle(k, fallback){ return setting("title_" + k, "") || SEC_TITLES[k] || fallback || k; }
 /* ===== ترتيب الأقسام في الرئيسية ===== */
-const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
+const SEC_ORDER_DEFAULT = ["myrecord", "warnings", "notifs", "login", "register", "announcements", "allmembers", "paid", "dismissed", "unemployed", "finalexit", "contributions", "condolences", "honorees", "achievements", "village", "personalities", "magazine"];
 function orderKeys(){
   const known = [...SEC_ORDER_DEFAULT, ...(DB.custom || []).map(cs => "cs_" + cs.id)];
   const saved = setting("sec_order", "").split(",").map(x => x.trim()).filter(x => known.includes(x));
@@ -561,12 +562,12 @@ function render(){
     honorees: vHonorees, achievements: vAchievements, village: vVillage, personalities: vPersonalities, personality: vPersonalityDetail, magazine: vMagazine, magazinePost: vMagazineDetail,
     members: vMembers, memberDetail: vMemberDetail, memberPage: vMemberPage, search: vSearch, condolences: vCondolences, allmembers: vAllMembers,
     paid: vPaid, unpaid: vUnpaid,
-    expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings,
+    expenses: vExpenses, complaints: vComplaints, requests: vRequests, appusers: vAppUsers, warnings: vWarnings, notifs: vNotifs,
     customize: vCustomize
   };
   ["honorees", "achievements", "village"].forEach(k => { if(MEDIA_SECTIONS[k]) MEDIA_SECTIONS[k].title = secTitle(k, MEDIA_SECTIONS[k].title); });
   (DB.custom || []).forEach(cs => { const k = "cs_" + cs.id; MEDIA_SECTIONS[k] = {title: cs.title, icon: cs.icon || "📌"}; V[k] = () => vMedia(k); });
-  if(dismissedBlocked() && !["home", "myrecord", "warnings", "login", "register"].includes(view)){
+  if(dismissedBlocked() && !["home", "myrecord", "warnings", "notifs", "login", "register"].includes(view)){
     $app.innerHTML = headHTML() + backBtn() + `
   <div class="card" style="margin-top:14px"><div class="empty">🔒 هذا القسم متاح للأعضاء النشطين فقط — حسابك مفصول حالياً.<br>تقدر تشوف سجلك الشخصي من «الصفحة الشخصية» وخطابات الإنذار الموجهة ليك من «الإنذارات». ولأي استفسار تواصل مع اللجنة.</div></div>`;
     return;
@@ -695,6 +696,7 @@ function vHome(){
   _T("warnings", () => me && !me.is_admin_account && (DB.warnings || []).some(w => w.member_id === me.id) ? tile("warnings", "⚠️", "الإنذارات", (DB.warnings || []).filter(w => w.member_id === me.id).length) : "");
   if(!me){ _T("login", () => tile("login", "🔑", "تسجيل دخول العضو")); _T("register", () => tile("register", "📝", "تسجيل عضو جديد (الاسم ورقم الجوال)")); }
   _T("announcements", () => isAdminSession() || vis("announcements_visible") ? tile("announcements", "📣", "المناسبات والأخبار", unread || "") : "");
+  _T("notifs", () => (me || isAdminSession()) && vis("notifs_visible") ? tile("notifs", "🔔", "الإشعارات", notifUnreadCount() || "") : "");
   _T("allmembers", () => isAdminSession() || vis("allmembers_visible") ? tile("allmembers", "👥", "جميع الأعضاء") : "");
   _T("paid", () => isAdminSession() || (me && me.status === "active" && vis("paid_visible")) ? tile("paid", "✅", "المسددون") : "");
   _T("dismissed", () => isAdminSession() || vis("dismissed_visible") ? tile("dismissed", "⛔", "المفصولون") : "");
@@ -712,7 +714,7 @@ function vHome(){
   _T("magazine", () => isAdminSession() || vis("magazine_visible") ? tile("magazine", "📰", "مجلة أشكانية") : "");
   const _ord = orderKeys();
   _tiles.sort((x, y) => _ord.indexOf(x.key) - _ord.indexOf(y.key));
-  const tilesHTML = _tiles.filter(t => !_blockedHome || ["myrecord", "warnings"].includes(t.key)).map(t => t.fn()).filter(Boolean).join("\n");
+  const tilesHTML = _tiles.filter(t => !_blockedHome || ["myrecord", "warnings", "notifs"].includes(t.key)).map(t => t.fn()).filter(Boolean).join("\n");
   $app.innerHTML = headHTML() + `
   ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:190px; object-fit:cover; display:block">${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
@@ -1339,6 +1341,7 @@ async function notifyMembersNewPost(title, authorName, excludePhone){
     const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
     if(!phones.length) return;
     const body = (authorName ? authorName + ": " : "") + (title || "مقال جديد");
+    recordNotif("📚 مقال جديد في مجلة أشكانية", body, "push_mag", null);
     await Promise.all(phones.map(ph => fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
       method: "POST",
       headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
@@ -1436,6 +1439,7 @@ function vCondolences(){
 async function notifyCondolence(deceased, excludePhone){
   try{
     if(setting("push_cond", "1") === "0") return;
+    recordNotif("🕊️ تعزية", "تعزية جديدة: " + deceased, "push_cond", null);
     const subs = await q(sb.from("push_subscriptions").select("phone"));
     const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
     if(!phones.length) return;
@@ -1446,9 +1450,45 @@ async function notifyCondolence(deceased, excludePhone){
     }).catch(() => {})));
   }catch(e){ /* الإشعار لا يوقف النشر */ }
 }
+function recordNotif(title, body, kind, memberId){
+  try{ sb.from("notifications").insert({title, body: body || null, kind: kind || null, member_id: memberId || null}).then(() => {}, () => {}); }catch(e){}
+}
+function notifRowsFor(me, admin){
+  const rows = [];
+  (DB.notifs || []).forEach(n => { if(n.member_id == null || (me && n.member_id === me.id) || admin) rows.push({t: n.title, b: n.body, at: n.created_at}); });
+  const hasNotif = (b, at) => (DB.notifs || []).some(n => n.body === b && Math.abs(new Date(n.created_at) - new Date(at)) < 600000);
+  (DB.announcements || []).forEach(a => { if(!hasNotif(a.title, a.created_at)) rows.push({t: "📢 " + (a.title || "مناسبة / خبر"), b: a.body || "", at: a.created_at}); });
+  (DB.condol || []).forEach(c => { const b = "تعزية جديدة: " + (c.deceased_name || ""); if(!hasNotif(b, c.created_at)) rows.push({t: "🕊️ تعزية", b: "تعزية: " + (c.deceased_name || "") + (c.body ? "\n" + c.body : ""), at: c.created_at}); });
+  (DB.magazine || []).forEach(mp => { const b = (mp.author_name ? mp.author_name + ": " : "") + (mp.title || "مقال جديد"); if(!hasNotif(b, mp.created_at)) rows.push({t: "📚 مقال جديد في مجلة أشكانية", b, at: mp.created_at}); });
+  (DB.pers || []).forEach(pp => { if(!hasNotif(pp.name, pp.created_at)) rows.push({t: "🌟 رموز وشخصيات — شخصية جديدة", b: pp.name || "", at: pp.created_at}); });
+  (DB.media || []).forEach(mi => { const b = mi.title || "تمت إضافة صورة / فيديو جديد"; if(!hasNotif(b, mi.created_at)) rows.push({t: "📸 جديد في الوسائط", b, at: mi.created_at}); });
+  (DB.warnings || []).forEach(w => {
+    if(admin){ const wm = memberById(w.member_id); rows.push({t: "⚠️ " + w.title + (wm ? " — " + wm.name : ""), b: w.body, at: w.created_at}); }
+    else if(me && w.member_id === me.id) rows.push({t: "⚠️ " + w.title, b: w.body, at: w.created_at});
+  });
+  rows.sort((a, b) => new Date(b.at) - new Date(a.at));
+  return rows;
+}
+function notifUnreadCount(){
+  try{
+    const me = currentMember(); if(!me && !isAdminSession()) return 0;
+    const seen = +(localStorage.getItem("notifSeenAt") || 0);
+    return notifRowsFor(me, isAdminSession()).filter(n => new Date(n.at).getTime() > seen).length;
+  }catch(e){ return 0; }
+}
+function vNotifs(){
+  const me = currentMember(); const admin = isAdminSession();
+  if(!me && !admin){ go("login"); return; }
+  const rows = notifRowsFor(me, admin);
+  try{ localStorage.setItem("notifSeenAt", String(Date.now())); }catch(e){}
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔔 ${secTitle("notifs")}</h2>
+  ${rows.length ? rows.slice(0, 100).map(n => `<div class="card"><b>${esc(n.t)}</b>${n.b ? `<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc(n.b)}</div>` : ""}<div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(n.at)}</div></div>`).join("") : `<div class="card"><div class="empty">ما في إشعارات لسه — أي جديد (منشورات، مناسبات، تعازي، إنذارات…) بيصلك هنا وبيتحفظ تقدر ترجع ليهو أي وقت.</div></div>`}`;
+}
 async function notifyAllNew(title, body, settingKey, excludePhone){
   try{
     if(settingKey && setting(settingKey, "1") === "0") return;
+    recordNotif(title, body, settingKey || "general", null);
     const subs = await q(sb.from("push_subscriptions").select("phone"));
     const phones = [...new Set((subs || []).map(x => x.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
     if(!phones.length) return;
@@ -2120,6 +2160,8 @@ async function testPushLocal(msgId){
 function enablePushPending(){ const p = getPendingReg(); if(p) enablePush(p.phone, "push_msg"); }
 async function notifyAdminNewRequest(name){
   try{
+    const adm = (DB.members || []).find(x => x.is_admin_account);
+    if(adm) recordNotif("📱 طلب تسجيل دخول جديد", name, "admin", adm.id);
     const ph = setting("admin_notify_phone", "");
     if(!ph) return;
     await fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
@@ -2822,6 +2864,7 @@ async function approveRequest(id){
     }
     if(!m.phone) await q(sb.from("members").update({phone: r.phone}).eq("id", m.id));
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
+    recordNotif("✅ تمت الموافقة على طلبك", "تمت الموافقة على طلب تسجيلك — افتح التطبيق وأنشئ رقمك السري للدخول", "approval", m.id);
     fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
       method: "POST",
       headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
@@ -3229,6 +3272,7 @@ function vCustomize(){
     ${czPermRow("home_feed", "منشورات الأعضاء في الصفحة الرئيسية (الكل يقرأ ويتفاعل ويعلّق — والتحكم لصاحب المنشور والإدارة)")}
     ${czPermRow("profile_edit", "تعديل الملف الشخصي في «الصفحة الشخصية» (الرقم السري والسيرة الذاتية والصورة)")}
     ${czPermRow("search_visible", "البحث الشامل في الرئيسية")}
+    ${czPermRow("notifs_visible", "قسم الإشعارات")}
     ${czPermRow("dismissed_visible", "قائمة المفصولين")}
     ${czPermRow2("unemployed_visible", "tags_visible", "قائمة «لا يعمل»")}
     ${czPermRow2("finalexit_visible", "tags_visible", "قائمة «خروج نهائي»")}
