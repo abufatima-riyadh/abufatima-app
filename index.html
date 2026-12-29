@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-106";
+const APP_VERSION = "2026-12-29-107";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -660,7 +660,7 @@ function homeFeedHTML(){
   if(!posts.length) return `<h2 class="sec" style="margin-top:20px">📣 ${secTitle("feed")}</h2>` + bar + `<div class="card"><div class="empty">لسه ما في منشورات — كن أول واحد ينشر، وحيظهر منشوره هنا لكل الأعضاء</div></div>`;
   return `<h2 class="sec" style="margin-top:20px">📣 ${secTitle("feed")}</h2>` + bar + posts.map(p => {
     const a = memberById(p.member_id);
-    if(!a) return "";
+    if(!a || a.page_locked || a.page_visible === false) return "";
     const minePost = isAdminSession() || (me && me.id === p.member_id);
     return `<div class="card">
       <div style="display:flex; align-items:center; gap:10px; cursor:pointer" onclick="go('memberPage', '${a.id}')">
@@ -669,7 +669,7 @@ function homeFeedHTML(){
       </div>
       ${p.body ? `<div style="white-space:pre-wrap; margin-top:8px">${esc(p.body)}</div>` : ""}
       ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
-      ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "hfwho_" + p.id, true) : ""}
+      ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "hfwho_" + p.id, true) : ""}
       ${mpCommentsBox(p)}
       ${minePost ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
     </div>`;
@@ -1548,6 +1548,7 @@ function pubMemberRow(m, withClass, i){
 }
 function mpReactCounts(postId){ const c = {}; (DB.mpReacts || []).filter(r => r.post_id === postId).forEach(r => { c[r.emoji] = (c[r.emoji] || 0) + 1; }); return c; }
 function mpReactBar(p){
+  if(!mpReactVisible(p)) return "";
   const me = currentMember(); const counts = mpReactCounts(p.id);
   return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">${REACTS.map(e => {
     const mine = me && (DB.mpReacts || []).some(r => r.post_id === p.id && r.member_id === me.id && r.emoji === e);
@@ -1633,10 +1634,13 @@ function mpCommentsBox(p){
   const me = currentMember(); const admin = isAdminSession();
   const list = (DB.mpComments || []).filter(c => c.post_id === p.id);
   const key = "mp_" + p.id;
-  const canComment = admin || (me && me.status === "active" && setting("page_comments_open", "1") !== "0");
+  const author = memberById(p.member_id);
+  const authorOk = !author || author.page_comments !== false;
+  const canComment = authorOk && (admin || (me && me.status === "active" && setting("page_comments_open", "1") !== "0"));
   return `<div style="margin-top:10px"><button class="btn small" onclick="toggleCBox('${key}')">💬 التعليقات (${list.length})</button>
   <div id="cbox_${key}" style="display:none; margin-top:8px">
     ${commentTreeHTML("mp", p.id, list, { canComment, canReact: (admin || (me && me.status === "active")) && setting("page_react", "1") !== "0", delCall: c => "delMpComment('" + c.id + "')", canDel: c => admin || (me && (c.member_id === me.id || p.member_id === me.id)) })}
+    ${!authorOk ? `<div class="mut" style="margin-top:6px">التعليقات مقفلة من صاحب الصفحة</div>` : ""}
     ${canComment ? `<textarea class="inp" id="mpc_${key}" rows="2" placeholder="اكتب تعليقك هنا…" style="margin-top:8px"></textarea><div id="mpm_${key}"></div><button class="btn primary block" onclick="addMpComment('${p.id}')">نشر التعليق</button>` : `<div class="empty" style="margin-top:6px">التعليق متاح للأعضاء النشطين بعد تسجيل الدخول</div>`}
   </div></div>`;
 }
@@ -1704,10 +1708,29 @@ function mpWallHTML(m, mine){
     <div class="mut" style="font-size:13px">${fmtDateTime(p.created_at)}</div>
     ${p.body ? `<div style="white-space:pre-wrap; margin-top:4px">${esc(p.body)}</div>` : ""}
     ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%; border-radius:12px; margin-top:8px">` : ""}
-    ${setting("page_react", "1") !== "0" ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
+    ${setting("page_react", "1") !== "0" && mpReactVisible(p) ? mpReactBar(p) + whoListHTML((DB.mpReacts || []).filter(r => r.post_id === p.id), p.member_id, "who_" + p.id) : ""}
     ${mpCommentsBox(p)}
     ${(mine || isAdminSession()) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
   </div>`).join("") : `<div class="card"><div class="empty">لا توجد منشورات في الصفحة بعد</div></div>`}`;
+}
+async function setPageOpt(memberId, key, val){
+  try{ await q(sb.from("members").update({[key]: val}).eq("id", memberId)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function mpReactVisible(p){ const a = memberById(p.member_id); return !a || a.page_reactions !== false; }
+function pageSettingsCardHTML(m, isOwner){
+  const admin = isAdminSession();
+  if(!admin && !isOwner) return "";
+  const locked = !!m.page_locked;
+  return `<div class="card">
+    <b>⚙️ إعدادات الصفحة</b>
+    ${locked ? `<div class="mut" style="margin-top:6px">🔒 الصفحة مقفلة من الإدارة حالياً — الأعضاء ما بيقدروا يفتحوها.</div>` : ""}
+    ${admin ? `<div class="row" style="margin-top:10px"><span>قفل الصفحة (صلاحية الإدارة)</span><button class="btn small ${locked ? "danger" : "primary"}" onclick="setPageOpt('${m.id}', 'page_locked', ${locked ? "false" : "true"})">${locked ? "🔒 مقفلة — اضغط للفتح" : "🔓 مفتوحة — اضغط للقفل"}</button></div>` : ""}
+    <div class="row" style="margin-top:6px"><span>التعليقات على منشورات الصفحة</span><button class="btn small ${m.page_comments !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_comments', ${m.page_comments !== false ? "false" : "true"})">${m.page_comments !== false ? "مفتوحة" : "مقفلة"}</button></div>
+    <div class="row" style="margin-top:6px"><span>التفاعلات على منشورات الصفحة</span><button class="btn small ${m.page_reactions !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_reactions', ${m.page_reactions !== false ? "false" : "true"})">${m.page_reactions !== false ? "مفتوحة" : "مقفلة"}</button></div>
+    <div class="row" style="margin-top:6px"><span>إظهار الصفحة للأعضاء</span><button class="btn small ${m.page_visible !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_visible', ${m.page_visible !== false ? "false" : "true"})">${m.page_visible !== false ? "ظاهرة" : "خاصة"}</button></div>
+    ${!admin ? `<div class="mut" style="font-size:12.5px; margin-top:6px">الإدارة عندها الصلاحية تعدّل أي إعداد هنا وتقفل أو تفتح أي صفحة.</div>` : ""}
+  </div>`;
 }
 function vMemberPage(){
   const m = memberById(viewArg);
@@ -1718,6 +1741,14 @@ function vMemberPage(){
     $app.innerHTML = headHTML() + backBtn() + `<div class="card" style="text-align:center; padding:28px 18px"><div style="font-size:44px">🔒</div><div style="font-weight:800; font-size:17px; margin-top:8px">صفحتك الشخصية محظورة حالياً</div><p class="mut" style="line-height:1.9">عضويتك موقوفة حالياً (مفصول)، وبيانات صفحتك بتفتح معاك أول ما ترجع نشط.</p></div>`;
     return;
   }
+  if(m.page_locked && !isAdminSession()){
+    $app.innerHTML = headHTML() + backBtn() + `<div class="card" style="text-align:center; padding:28px 18px"><div style="font-size:44px">🔒</div><div style="font-weight:800; font-size:17px; margin-top:8px">هذه الصفحة مقفلة من الإدارة</div><p class="mut" style="line-height:1.9">صفحة «${esc(m.name)}» مقفلة حالياً بقرار من إدارة اللجنة. للاستفسار تواصل مع اللجنة.</p></div>`;
+    return;
+  }
+  if(m.page_visible === false && !mine && !isAdminSession()){
+    $app.innerHTML = headHTML() + backBtn() + `<div class="card" style="text-align:center; padding:28px 18px"><div style="font-size:44px">🔒</div><div style="font-weight:800; font-size:17px; margin-top:8px">صفحة خاصة</div><p class="mut" style="line-height:1.9">صاحب الصفحة مخلي صفحته خاصة — ما بتظهر إلا ليهو وللإدارة.</p></div>`;
+    return;
+  }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">صفحة العضو</h2>
   <div class="card" style="text-align:center">
@@ -1726,6 +1757,7 @@ function vMemberPage(){
     <div style="margin-top:5px">${m.status === "dismissed" ? '<span class="pill warn">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
     ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
   </div>
+  ${pageSettingsCardHTML(m, mine)}
   ${mpWallHTML(m, mine)}`;
 }
 function homeSearch(inp){
@@ -2328,6 +2360,7 @@ function vMyRecord(){
     ${me.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(me.bio)}</p>` : ""}
   </div>
   ${mpWallHTML(me, true)}
+  ${pageSettingsCardHTML(me, true)}
   ${setting("profile_edit", "1") !== "0" ? `
   <div class="card">
     <b>📝 ملفي الشخصي</b>
