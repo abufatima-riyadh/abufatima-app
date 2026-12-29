@@ -295,7 +295,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-127";
+const APP_VERSION = "2026-12-29-128";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -755,6 +755,8 @@ function czToggleBal(){
   _czVisDraft.balance_visible = !cur;
   czRefreshRow("czrow_balance_visible", _czVisDraft.balance_visible);
 }
+function toggleMemberMenu(){ const m = document.getElementById("memberMenu"); if(m) m.style.display = m.style.display === "none" ? "block" : "none"; }
+function goMyCard(id){ go("myrecord"); setTimeout(() => { const el = document.getElementById(id); if(el) el.scrollIntoView({behavior: "smooth", block: "start"}); }, 150); }
 function toggleNums(){
   const g = document.getElementById("numsGrid"); const c = document.getElementById("numsChev");
   if(!g) return;
@@ -833,15 +835,25 @@ function vHome(){
   const showNums = !!((me || isAdminSession() || vis("numbers_visible")) && !_blockedHome);
 
   $app.innerHTML = (vis("cover_visible") && setting("cover_image", "") ? "" : headHTML()) + `
-  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:210px; object-fit:cover; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right; background:linear-gradient(0deg, transparent, rgba(0,0,0,.48))"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"><div style="font-weight:800; font-size:17px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.65); margin-top:6px">${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</div><div style="font-size:12.5px; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.65)">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
+  ${vis("cover_visible") && setting("cover_image", "") ? `<div class="card" style="padding:0; overflow:hidden; position:relative"><img src="${esc(setting("cover_image", ""))}" alt="صورة الغلاف" style="width:100%; height:210px; object-fit:cover; display:block"><div style="position:absolute; top:0; right:0; left:0; padding:10px 12px; text-align:right"><img src="${LOGO}" alt="شعار الرابطة" style="width:52px; height:52px; border-radius:50%; border:2px solid var(--gold); background:#fff; object-fit:cover"><div style="font-weight:800; font-size:17px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.65); margin-top:6px">${esc(setting("app_name", "رابطة أبناء أبو فاطمة بالرياض"))}</div><div style="font-size:12.5px; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.65)">${esc(setting("app_tagline", "همة  ·  تواصل  ·  ترابط  ·  ثقافة"))}</div></div>${vis("clock_visible") ? `<div style="position:absolute; left:0; right:0; bottom:0; padding:24px 12px 10px; text-align:center; background:linear-gradient(180deg, transparent, rgba(0,0,0,.62)); color:#fff"><div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div><div id="clockHijri" style="font-size:13.5px; margin-top:2px; opacity:.92">${hijriText()}</div></div>` : ""}</div>` : ""}
   ${!(vis("cover_visible") && setting("cover_image", "")) && vis("clock_visible") ? `<div class="card" style="text-align:center; padding:10px 12px">
     <div id="clockNow" style="font-size:18.5px; font-weight:700">${clockText()}</div>
     <div id="clockHijri" class="mut" style="font-size:13.5px; margin-top:2px">${hijriText()}</div>
   </div>` : ""}
-  ${me && !me.is_admin_account ? `<div class="card" style="cursor:pointer; display:flex; align-items:center; gap:12px" onclick="go('myrecord')">
-    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:3px solid var(--gold)">` : `<div style="width:64px; height:64px; flex:none; border-radius:50%; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:27px; font-weight:800; color:var(--gold)">${esc((me.name || "؟").trim().charAt(0))}</div>`}
-    <div><div style="font-weight:800; font-size:16.5px">${esc(me.name)}</div>
-    <div class="mut" style="font-size:13px">اضغط هنا للدخول إلى صفحتك الشخصية</div></div>
+  ${me && !me.is_admin_account ? `<div style="position:relative; z-index:5; display:flex; align-items:flex-end; gap:12px; ${vis("cover_visible") && setting("cover_image", "") ? "margin:-32px 12px 0;" : "margin:2px 12px 0;"}">
+    <div style="cursor:pointer; display:flex; align-items:flex-end; gap:12px" onclick="go('myrecord')">
+      ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:var(--card2); box-shadow:0 6px 16px rgba(0,0,0,.35)">` : `<div style="width:64px; height:64px; flex:none; border-radius:50%; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:27px; font-weight:800; color:var(--gold); box-shadow:0 6px 16px rgba(0,0,0,.35)">${esc((me.name || "؟").trim().charAt(0))}</div>`}
+      <div style="padding-bottom:5px"><div style="font-weight:800; font-size:16.5px">${esc(me.name)}</div>
+      <div class="mut" style="font-size:13px">اضغط هنا للدخول إلى صفحتك الشخصية</div></div>
+    </div>
+    <button class="btn small" style="margin-inline-start:auto; margin-bottom:8px; font-size:16px; padding:7px 13px" onclick="toggleMemberMenu()">☰</button>
+    <div id="memberMenu" style="display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:130; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px; min-width:240px; box-shadow:0 14px 30px rgba(0,0,0,.45)">
+      <button class="btn block" style="text-align:start" onclick="go('myrecord')">👤 صفحتي الشخصية</button>
+      <button class="btn block" style="text-align:start" onclick="goMyCard('pfCard')">📝 ملفي الشخصي — الصورة والسيرة</button>
+      <button class="btn block" style="text-align:start" onclick="goMyCard('pgSetCard')">⚙️ إعدادات صفحتي</button>
+      <button class="btn block" style="text-align:start" onclick="goMyCard('pinCard')">🔑 تغيير الرقم السري</button>
+      <button class="btn block" style="text-align:start" onclick="goMyCard('pushCard')">🔔 إشعارات التطبيق</button>
+    </div>
   </div>` : ""}
   ${vis("welcome_visible") ? `<div class="card" style="border:1.5px solid var(--gold); text-align:center">
     <div style="font-size:18px; font-weight:800">👋 أهلاً وسهلاً بيكم</div>
@@ -2065,11 +2077,46 @@ async function setPageOpt(memberId, key, val){
   catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function mpReactVisible(p){ const a = memberById(p.member_id); return !a || a.page_reactions !== false; }
+function pageCoverHTML(m){
+  const cov = m.page_cover_url || setting("cover_image", "");
+  return `<div class="card" style="padding:0; overflow:hidden; position:relative; height:170px;${cov ? "" : " background:linear-gradient(135deg,#14532d,#0c1f16);"}">
+    ${cov ? `<img src="${esc(cov)}" alt="غلاف الصفحة" style="width:100%; height:170px; object-fit:cover; display:block">` : ""}
+  </div>
+  <div style="position:relative; z-index:5; margin:-40px 14px 0; display:flex; align-items:flex-end; gap:12px">
+    ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="الصورة الشخصية" style="width:80px; height:80px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:var(--card2); box-shadow:0 6px 16px rgba(0,0,0,.35)">` : `<div style="width:80px; height:80px; flex:none; border-radius:50%; border:3px solid var(--gold); background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:34px; box-shadow:0 6px 16px rgba(0,0,0,.35)">👤</div>`}
+    <div style="padding-bottom:6px"><div style="font-size:18.5px; font-weight:800">${esc(m.name)}</div>
+    <div style="margin-top:3px">${m.status === "dismissed" ? '<span class="pill bad">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div></div>
+  </div>`;
+}
+async function uploadPageCover(memberId){
+  const f = document.getElementById("pc_file").files[0];
+  if(!f) return showMsg("pc_msg", "اختر صورة أولاً");
+  if(f.size > 48 * 1024 * 1024) return showMsg("pc_msg", "الصورة كبيرة — أقصى حجم 48 ميجا");
+  try{
+    if(!(await filesAreClean([f], "pc_msg"))) return;
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = "covers/pages/" + memberId + "." + ext;
+    const up = await sb.storage.from("media").upload(path, f, {upsert: true});
+    if(up.error) throw up.error;
+    const url = sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+    await q(sb.from("members").update({page_cover_url: url, page_cover_path: path}).eq("id", memberId));
+    await loadAll(); render();
+  }catch(e){ showMsg("pc_msg", "حدث خطأ: " + e.message); }
+}
+async function delPageCover(memberId){
+  if(!confirm("حذف صورة غلاف الصفحة؟ بيرجع يظهر غلاف التطبيق العام.")) return;
+  try{
+    const m = memberById(memberId);
+    if(m && m.page_cover_path) await sb.storage.from("media").remove([m.page_cover_path]).catch(() => {});
+    await q(sb.from("members").update({page_cover_url: null, page_cover_path: null}).eq("id", memberId));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function pageSettingsCardHTML(m, isOwner){
   const admin = isAdminSession();
   if(!admin && !isOwner) return "";
   const locked = !!m.page_locked;
-  return `<div class="card">
+  return `<div class="card" id="pgSetCard">
     <b>⚙️ إعدادات الصفحة</b>
     ${locked ? `<div class="mut" style="margin-top:6px">🔒 الصفحة مقفلة من الإدارة حالياً — الأعضاء ما بيقدروا يفتحوها.</div>` : ""}
     ${admin ? `<div class="row" style="margin-top:10px"><span>قفل الصفحة (صلاحية الإدارة)</span><button class="btn small ${locked ? "danger" : "primary"}" onclick="setPageOpt('${m.id}', 'page_locked', ${locked ? "false" : "true"})">${locked ? "🔒 مقفلة — اضغط للفتح" : "🔓 مفتوحة — اضغط للقفل"}</button></div>` : ""}
@@ -2077,6 +2124,13 @@ function pageSettingsCardHTML(m, isOwner){
     <div class="row" style="margin-top:6px"><span>التفاعلات على منشورات الصفحة</span><button class="btn small ${m.page_reactions !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_reactions', ${m.page_reactions !== false ? "false" : "true"})">${m.page_reactions !== false ? "مفتوحة" : "مقفلة"}</button></div>
     <div class="row" style="margin-top:6px"><span>إظهار الصفحة للأعضاء</span><button class="btn small ${m.page_visible !== false ? "primary" : ""}" onclick="setPageOpt('${m.id}', 'page_visible', ${m.page_visible !== false ? "false" : "true"})">${m.page_visible !== false ? "ظاهرة" : "خاصة"}</button></div>
     ${!admin ? `<div class="mut" style="font-size:12.5px; margin-top:6px">الإدارة عندها الصلاحية تعدّل أي إعداد هنا وتقفل أو تفتح أي صفحة.</div>` : ""}
+    <div style="margin-top:14px; border-top:1px solid var(--line); padding-top:10px"><b style="font-size:14px">🖼️ صورة غلاف الصفحة</b>
+    ${m.page_cover_url ? `<img src="${esc(m.page_cover_url)}" alt="غلاف الصفحة" style="width:100%; height:90px; object-fit:cover; border-radius:10px; margin-top:8px; display:block">` : `<div class="mut" style="font-size:12.5px; margin-top:4px">ما في غلاف خاص بالصفحة — بيظهر غلاف التطبيق العام بدلاً عنو.</div>`}
+    <input class="inp" id="pc_file" type="file" accept="image/*" style="margin-top:8px">
+    ${msgHTML("pc_msg")}
+    <button class="btn block" onclick="uploadPageCover('${m.id}')">رفع غلاف الصفحة</button>
+    ${m.page_cover_url ? `<button class="btn block danger" onclick="delPageCover('${m.id}')">حذف غلاف الصفحة</button>` : ""}
+    </div>
   </div>`;
 }
 function magDeletedHTML(p){
@@ -2224,12 +2278,10 @@ function vMemberPage(){
   }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">صفحة العضو</h2>
-  <div class="card" style="text-align:center">
-    ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="الصورة الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
-    <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(m.name)}</div>
-    <div style="margin-top:5px">${m.status === "dismissed" ? '<span class="pill bad">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
-    ${!mine && (me || isAdminSession()) ? `<div style="margin-top:10px"><button class="btn small primary" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>` : ""}
-    ${m.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(m.bio)}</p>` : `<p class="mut" style="margin-top:10px">ما كتب سيرة ذاتية لسه</p>`}
+  ${pageCoverHTML(m)}
+  <div class="card" style="margin-top:12px">
+    ${!mine && (me || isAdminSession()) ? `<div style="margin-bottom:8px"><button class="btn small primary" onclick="go('chat', '${m.id}')">✉️ مراسلة</button></div>` : ""}
+    ${m.bio ? `<p style="white-space:pre-wrap; margin:0">${esc(m.bio)}</p>` : `<p class="mut" style="margin:0">ما كتب سيرة ذاتية لسه</p>`}
   </div>
   ${pageSettingsCardHTML(m, mine)}
   ${mpWallHTML(m, mine)}`;
@@ -2841,17 +2893,13 @@ function vMyRecord(){
   }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">${secTitle("myrecord")} — ${esc(me.name)}</h2>
-  <div class="card" style="text-align:center">
-    ${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="صورتي الشخصية" style="width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">👤</div>`}
-    <div style="font-size:19px; font-weight:800; margin-top:6px">${esc(me.name)}</div>
-    <div style="margin-top:5px">${me.status === "dismissed" ? '<span class="pill bad">مفصول</span>' : '<span class="pill ok">نشط</span>'}</div>
-    ${me.bio ? `<p style="white-space:pre-wrap; text-align:start; margin-top:12px">${esc(me.bio)}</p>` : ""}
-  </div>
+  ${pageCoverHTML(me)}
+  ${me.bio ? `<div class="card" style="margin-top:12px"><p style="white-space:pre-wrap; margin:0">${esc(me.bio)}</p></div>` : ""}
   ${mpWallHTML(me, true)}
   ${pageSettingsCardHTML(me, true)}
   <div class="card"><div class="row"><b>✉️ رسائلي</b><button class="btn small primary" onclick="go('messages')">فتح الرسائل${unreadMsgCount() ? " (" + unreadMsgCount() + " جديد)" : ""}</button></div><div class="mut" style="font-size:12.5px; margin-top:4px">تواصل خاص بينك وبين أي عضو أو الإدارة.</div></div>
   ${setting("profile_edit", "1") !== "0" ? `
-  <div class="card">
+  <div class="card" id="pfCard">
     <b>📝 ملفي الشخصي</b>
     <label class="f">صورتي الشخصية</label>
     <input class="inp" id="pf_photo" type="file" accept="image/*">
@@ -2862,7 +2910,7 @@ function vMyRecord(){
     <textarea class="inp" id="pf_bio" rows="4" placeholder="اكتب نبذة عنك…" ${lkBio}>${esc(me.bio || "")}</textarea>
     ${formSaveBtnHTML("mybio", "saveMyBio()", "حفظ السيرة الذاتية")}
   </div>
-  <div class="card">
+  <div class="card" id="pinCard">
     <b>🔑 تغيير الرقم السري</b>
     <label class="f">الرقم السري الحالي</label><input class="inp" id="pn_old" type="password" inputmode="numeric" autocomplete="off">
     <label class="f">الرقم السري الجديد (4–12 رقماً)</label><input class="inp" id="pn_new" type="password" inputmode="numeric" autocomplete="off">
@@ -2870,7 +2918,7 @@ function vMyRecord(){
     ${msgHTML("pn_msg")}
     <button class="btn block" id="pn_btn" onclick="changeMyPin()">تغيير الرقم السري</button>
   </div>` : ""}
-  <div class="card">
+  <div class="card" id="pushCard">
     <b>إشعارات التطبيق</b>
     <p class="mut">فعّل الإشعارات عشان يوصلك أي جديد يخصك برا التطبيق — في شريط الإشعارات وعلى الأيقونة.</p>
     <p class="mut" id="push_state">جارٍ فحص حالة الإشعارات…</p>
