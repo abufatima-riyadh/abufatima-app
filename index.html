@@ -274,7 +274,7 @@ function supabaseReady(){
 if(supabaseReady()) sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث — عشان ما تعلق نسخة قديمة في جوالات الأعضاء */
-const APP_VERSION = "2026-12-29-88";
+const APP_VERSION = "2026-12-29-89";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -793,6 +793,7 @@ async function addMedia(section){
       }));
       done++;
     }
+    await notifyAllNew("📸 جديد في «" + ((MEDIA_SECTIONS[section] && MEDIA_SECTIONS[section].title) || section) + "»", title || "تمت إضافة صورة / فيديو جديد", "push_media");
     await loadAll(); render();
   }catch(e){
     showMsg("md_msg", "حدث خطأ: " + e.message);
@@ -908,6 +909,7 @@ async function savePersonality(id){
     }else{
       await q(sb.from("personalities").insert({name, article, photo_url, photo_path}));
     }
+    if(!id) await notifyAllNew("🌟 رموز وشخصيات — شخصية جديدة", name, "push_pers");
     _formLock[id ? "pers_" + id : "pers_new"] = true; _formSavedAt[id ? "pers_" + id : "pers_new"] = Date.now();
     await loadAll(); render();
   }catch(e){
@@ -1254,6 +1256,7 @@ function vMagazineDetail(){
 }
 async function notifyMembersNewPost(title, authorName, excludePhone){
   try{
+    if(setting("push_mag", "1") === "0") return;
     const subs = await q(sb.from("push_subscriptions").select("phone"));
     const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
     if(!phones.length) return;
@@ -1354,6 +1357,7 @@ function vCondolences(){
 }
 async function notifyCondolence(deceased, excludePhone){
   try{
+    if(setting("push_cond", "1") === "0") return;
     const subs = await q(sb.from("push_subscriptions").select("phone"));
     const phones = [...new Set((subs || []).map(s => s.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
     if(!phones.length) return;
@@ -1361,6 +1365,19 @@ async function notifyCondolence(deceased, excludePhone){
       method: "POST",
       headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
       body: JSON.stringify({phone: ph, title: "🕊️ تعزية", body: "تعزية جديدة: " + deceased})
+    }).catch(() => {})));
+  }catch(e){ /* الإشعار لا يوقف النشر */ }
+}
+async function notifyAllNew(title, body, settingKey, excludePhone){
+  try{
+    if(settingKey && setting(settingKey, "1") === "0") return;
+    const subs = await q(sb.from("push_subscriptions").select("phone"));
+    const phones = [...new Set((subs || []).map(x => x.phone).filter(Boolean))].filter(ph => ph !== excludePhone);
+    if(!phones.length) return;
+    await Promise.all(phones.map(ph => fetch(CONFIG.SUPABASE_URL + "/functions/v1/send-push", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY, "apikey": CONFIG.SUPABASE_ANON_KEY},
+      body: JSON.stringify({phone: ph, title, body})
     }).catch(() => {})));
   }catch(e){ /* الإشعار لا يوقف النشر */ }
 }
@@ -1619,6 +1636,7 @@ async function addAnnouncement(){
     const rec = {title, body: document.getElementById("a_body").value.trim() || null};
     if(editing.ann){ await q(sb.from("announcements").update(rec).eq("id", editing.ann)); editing = {}; }
     else { await q(sb.from("announcements").insert(rec)); localStorage.removeItem(LS.readAnn); }
+    if(_lkA === "ann_new") await notifyAllNew("📢 مناسبة / خبر جديد", title, "push_ann");
     _formLock[_lkA] = true; _formSavedAt[_lkA] = Date.now();
     await loadAll(); render();
   }catch(e){ showMsg("a_msg", "حدث خطأ: " + e.message); }
@@ -2587,7 +2605,8 @@ let _czGroup = "vis";
 function czGrp(g){ _czGroup = g; return ""; }
 const CZ_HOME_KEYS = ["cover_visible", "clock_visible", "welcome_visible", "notice_visible", "yearbar_visible"];
 const CZ_INTER_KEYS = ["magazine_react", "magazine_comments_open", "pers_react", "pers_comments_open", "ann_react", "ann_comments_open", "cond_react", "condol_comments_open", "media_react", "media_comments_open", "new_badges", "profanity_filter", "image_filter"];
-function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
+const CZ_NOTIF_KEYS = ["push_ann", "push_mag", "push_pers", "push_media", "push_cond"];
+function visGroupOf(k){ if(CZ_HOME_KEYS.includes(k)) return "home_el"; if(CZ_INTER_KEYS.includes(k)) return "inter"; if(CZ_NOTIF_KEYS.includes(k)) return "notif"; if(k.indexOf("cs_") === 0) return "secs"; return "vis"; }
 async function saveVisGroup(g){
   try{
     for(const k of Object.keys(_czVisDraft).filter(k => visGroupOf(k) === g)){ await setSetting(k, _czVisDraft[k] ? "1" : "0"); delete _czVisDraft[k]; }
@@ -2893,6 +2912,18 @@ function vCustomize(){
     <button class="btn small danger" onclick="delCustomSection('${cs.id}', '${esc(cs.title)}')">حذف</button></span></div>`).join("") : ""}
     ${czSaveBtnHTML("secs", "saveVisGroup('secs')", "حفظ")}
     <p class="mut" style="margin-top:10px">حذف قسم أساسي من التطبيق ما بيتم من هنا — أخفيهو من «إظهار وإخفاء الأقسام» فوق وبيختفي من عند الأعضاء طوالي.</p>
+  </div>
+  <h2 class="sec">إشعارات الأعضاء الفورية</h2>
+  <div class="card">
+    <p class="mut" style="margin-top:0">أي جديد بيتنشر في التطبيق بيصل الأعضاء المشتركين في الإشعارات كتنبيه في جوالاتهم. فعّل أو أوقف كل نوع براهو — الإيقاف بيوقف التنبيه الفوري بس، والمحتوى بيظهر في التطبيق عادي مع علامة «جديد».</p>
+    ${czGrp("notif")}
+    ${czPermRow("push_ann", "مناسبة / خبر جديد (المناسبات والأخبار)")}
+    ${czPermRow("push_mag", "منشور جديد في مجلة أشكانية")}
+    ${czPermRow("push_pers", "شخصية جديدة في رموز وشخصيات")}
+    ${czPermRow("push_media", "صورة / فيديو جديد في أقسام الوسائط (تكريم، إنجازات، القرية، والأقسام المضافة)")}
+    ${czPermRow("push_cond", "تعزية جديدة")}
+    ${czSaveBtnHTML("notif", "saveVisGroup('notif')", "حفظ")}
+    <p class="mut" style="margin-top:10px">التنبيه بيصل بس للعضو الفعّل الإشعارات في جوالو بضغطة «سماح» — دا شرط نظام الجوال نفسه وما في تطبيق بيقدر يتجاوزو. والعضو الما فعّلها بيشوف الجديد بعلامة «جديد» جوة التطبيق.</p>
   </div>
   <h2 class="sec">إشعارات الإدارة</h2>
   <div class="card">
