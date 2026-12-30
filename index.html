@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-37";
+const APP_VERSION = "2026-12-30-38";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -305,7 +305,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -329,12 +329,13 @@ async function loadAll(){
     T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs"), T("message_reactions"),
     ord("app_posts_library", "created_at", true),
     ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments"),
-    ord("complaints", "created_at")
+    ord("complaints", "created_at"),
+    ord("game_scores", "created_at")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores};
   stampDelivered();
   maybeAutoAppPost();
 }
@@ -464,6 +465,7 @@ const SECTIONS = [
   {k:"personalities", t:"رموز وشخصيات", ic:"🌟"},
   {k:"village", t:"معرض القرية", ic:"🏡"},
   {k:"members", t:"الأعضاء", ic:"👥"},
+  {k:"games", t:"الألعاب", ic:"🎮"},
   {k:"mypage", t:"صفحتي الشخصية", ic:"🧾"},
   {k:"notifs", t:"الإشعارات", ic:"🔔"},
   {k:"messages", t:"الرسائل", ic:"✉️"},
@@ -537,7 +539,8 @@ function render(){
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
-    settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal
+    settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
+    games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory, game_xo: vGameXO
   };
   (V[view] || vHome)();
   updateChrome();
@@ -3199,6 +3202,187 @@ async function closeComplaint(id){
 async function delComplaint(id){
   if(!confirm("حذف الشكوى؟ (بتتحفظ عند الإدارة في المحذوفات)")) return;
   try{ await softDelRow("complaints", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+/* ================= الألعاب ولوحة الشرف ================= */
+const GAME_DEFS = [
+  {k: "quiz", t: "مسابقة أشكانية", ic: "🧠", d: "١٠ أسئلة دينية وثقافية وعن السودان — كل صح بـ١٠ نقاط"},
+  {k: "memory", t: "لعبة الذاكرة", ic: "🃏", d: "طابِق ٨ أزواج بأقل حركات وأسرع وقت"},
+  {k: "xo", t: "إكس أو ضد الجهاز", ic: "❌", d: "الفوز ٣٠ نقطة والتعادل ١٠"}
+];
+async function saveGameScore(game, score){
+  const me = currentMember(); if(!me || score <= 0) return;
+  try{ await q(sb.from("game_scores").insert({member_id: me.id, member_name: me.name, game, score})); }catch(e){}
+}
+function bestScores(game){
+  const best = {};
+  (DB.gameScores || []).filter(s => s.game === game).forEach(s => { if(!best[s.member_id] || s.score > best[s.member_id].score) best[s.member_id] = s; });
+  return Object.values(best).sort((a, b) => b.score - a.score).slice(0, 10);
+}
+function boardHTML(game){
+  const rows = bestScores(game);
+  if(!rows.length) return `<div class="empty">لسه ما في نتائج — كون أول واحد يلعب 🏆</div>`;
+  const medal = i => i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + ".";
+  return rows.map((s, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${medal(i)}</span><b style="flex:1">${esc(s.member_name || "عضو")}</b><span class="pill">${s.score} نقطة</span></div>`).join("");
+}
+function championsHTML(){
+  const totals = {};
+  ["quiz", "memory", "xo"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
+  const rows = Object.values(totals).sort((a, b) => b.total - a.total).slice(0, 5);
+  if(!rows.length) return "";
+  return `<div class="card"><b>👑 أبطال اشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
+}
+function vGames(){
+  const me = currentMember();
+  if(!me){ loginNotice = true; go("login"); return; }
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec" style="text-align:center">🎮 ${esc(secTitle("games"))}</h2>
+  ${GAME_DEFS.map(g => `<div class="card" style="cursor:pointer" onclick="go('game_' + '${g.k}')"><div class="rowflex"><span style="font-size:30px">${g.ic}</span><div style="flex:1"><b style="font-size:16.5px">${g.t}</b><div class="mut" style="font-size:12.5px; line-height:1.7">${g.d}</div></div><span class="mut">‹</span></div></div>`).join("")}
+  ${championsHTML()}`;
+}
+/* ---- مسابقة أشكانية ---- */
+const QUIZ_BANK = [
+  {q: "ما أول سورة نزلت من القرآن الكريم؟", o: ["الفاتحة", "العلق", "المدثر", "القلم"], a: 1},
+  {q: "كم عدد أجزاء القرآن الكريم؟", o: ["٢٠", "٢٥", "٣٠", "٤٠"], a: 2},
+  {q: "من أول من أسلم من الرجال الأحرار؟", o: ["عمر بن الخطاب", "علي بن أبي طالب", "أبو بكر الصديق", "عثمان بن عفان"], a: 2},
+  {q: "في أي شهر يصوم المسلمون؟", o: ["شعبان", "رمضان", "شوال", "ذو الحجة"], a: 1},
+  {q: "ما عاصمة السودان؟", o: ["أم درمان", "بورتسودان", "الخرطوم", "دنقلا"], a: 2},
+  {q: "مدينة دنقلا تقع في أي ولاية؟", o: ["نهر النيل", "الشمالية", "كسلا", "الجزيرة"], a: 1},
+  {q: "أطول أنهار العالم هو؟", o: ["الأمازون", "النيل", "اليانغتسي", "المسيسيبي"], a: 1},
+  {q: "النيل الأزرق ينبع من؟", o: ["بحيرة فكتوريا", "بحيرة تانا", "جبال روينزوري", "بحيرة ألبرت"], a: 1},
+  {q: "عملة السودان الرسمية؟", o: ["الريال", "الدينار", "الجنيه السوداني", "الفرنك"], a: 2},
+  {q: "ميناء السودان الرئيسي على البحر الأحمر؟", o: ["سواكن", "بورتسودان", "أرقين", "حلايب"], a: 1},
+  {q: "أكبر كواكب المجموعة الشمسية؟", o: ["زحل", "الأرض", "المشتري", "نبتون"], a: 2},
+  {q: "أسرع حيوان بري في العالم؟", o: ["الأسد", "الفهد", "الغزال", "الحصان"], a: 1},
+  {q: "كم عدد أركان الإسلام؟", o: ["٤", "٥", "٦", "٧"], a: 1},
+  {q: "أول الخلفاء الراشدين؟", o: ["عمر بن الخطاب", "أبو بكر الصديق", "عثمان بن عفان", "علي بن أبي طالب"], a: 1},
+  {q: "في أي غار كان يتعبد النبي ﷺ؟", o: ["ثور", "حراء", "الكهف", "النور"], a: 1},
+  {q: "عدد سور القرآن الكريم؟", o: ["١١٠", "١١٤", "١١٦", "١٢٠"], a: 1},
+  {q: "أكبر دولة عربية من حيث المساحة؟", o: ["السعودية", "السودان", "الجزائر", "ليبيا"], a: 2},
+  {q: "البحر الذي يفصل السودان عن السعودية؟", o: ["البحر المتوسط", "البحر الأحمر", "بحر العرب", "الخليج العربي"], a: 1},
+  {q: "من بنى الأهرامات؟", o: ["الرومان", "الفراعنة", "الإغريق", "الفرس"], a: 1},
+  {q: "كم لاعباً في فريق كرة القدم داخل الملعب؟", o: ["٩", "١٠", "١١", "١٢"], a: 2},
+  {q: "أول رئيس للسودان بعد الاستقلال؟", o: ["إسماعيل الأزهري", "جعفر نميري", "إبراهيم عبود", "عبد الله خليل"], a: 0},
+  {q: "استقل السودان في أي عام؟", o: ["١٩٥٣", "١٩٥٦", "١٩٦٠", "١٩٥٨"], a: 1},
+  {q: "أطول سورة في القرآن؟", o: ["آل عمران", "النساء", "البقرة", "المائدة"], a: 2},
+  {q: "الصلاة التي لا ركوع فيها ولا سجود؟", o: ["الجنازة", "الكسوف", "الاستسقاء", "الوتر"], a: 0}
+];
+let _quiz = null;
+function startQuiz(){
+  const picks = QUIZ_BANK.slice().sort(() => Math.random() - 0.5).slice(0, 10);
+  _quiz = {qs: picks, i: 0, score: 0, picked: -1, saved: false};
+  go("game_quiz");
+}
+function vGameQuiz(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_quiz){ startQuiz(); return; }
+  const z = _quiz;
+  if(z.i >= z.qs.length){
+    if(!z.saved){ z.saved = true; saveGameScore("quiz", z.score).then(() => loadAll()); }
+    $app.innerHTML = headHTML() + backBtn() + `<div class="card" style="text-align:center">
+      <div style="font-size:44px">${z.score >= 80 ? "🏆" : z.score >= 50 ? "🎉" : "💪"}</div>
+      <h3>انتهت المسابقة</h3>
+      <p style="font-size:19px">نتيجتك: <b>${z.score}</b> من ١٠٠</p>
+      <button class="btn gold block" onclick="startQuiz()">🔄 العب من جديد</button>
+      <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button></div>
+      <div class="card"><b>🏆 لوحة شرف المسابقة</b>${boardHTML("quiz")}</div>`;
+    return;
+  }
+  const cur = z.qs[z.i];
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🧠 مسابقة أشكانية — سؤال ${z.i + 1} من ${z.qs.length}</h2>
+  <div class="card">
+    <p style="font-size:17px; line-height:1.9; margin-top:0"><b>${esc(cur.q)}</b></p>
+    ${cur.o.map((op, oi) => {
+      let st = "";
+      if(z.picked >= 0){ if(oi === cur.a) st = "background:#1d5c38; color:#fff; border-color:#2e7d4f"; else if(oi === z.picked) st = "background:#6e1f1f; color:#fff; border-color:#8c2b2b"; }
+      return `<button class="btn block" style="margin-top:8px; text-align:start; ${st}" onclick="answerQuiz(${oi})" ${z.picked >= 0 ? "disabled" : ""}>${esc(op)}</button>`;
+    }).join("")}
+    ${z.picked >= 0 ? `<button class="btn gold block" style="margin-top:10px" onclick="nextQuiz()">${z.i + 1 >= z.qs.length ? "عرض النتيجة" : "السؤال التالي ←"}</button>` : ""}
+    <p class="mut" style="text-align:center; margin-bottom:0">النقاط حتى الآن: ${z.score}</p>
+  </div>`;
+}
+function answerQuiz(oi){ if(!_quiz || _quiz.picked >= 0) return; _quiz.picked = oi; if(oi === _quiz.qs[_quiz.i].a) _quiz.score += 10; render(); }
+function nextQuiz(){ if(!_quiz) return; _quiz.i++; _quiz.picked = -1; render(); }
+/* ---- لعبة الذاكرة ---- */
+let _mem = null;
+function startMemory(){
+  const icons = ["🌴", "🐪", "🌾", "☕", "🐐", "🦅", "🍉", "🏺"];
+  const deck = icons.concat(icons).map((ic, i) => ({ic, id: i})).sort(() => Math.random() - 0.5);
+  _mem = {deck, open: [], matched: [], moves: 0, started: Date.now(), done: false, saved: false, lock: false};
+  go("game_memory");
+}
+function vGameMemory(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_mem){ startMemory(); return; }
+  const m = _mem;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🃏 لعبة الذاكرة</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">الحركات: <b>${m.moves}</b></span><span class="mut" style="margin-inline-start:auto">الأزواج: <b>${m.matched.length / 2}</b> من ٨</span></div>
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px">
+      ${m.deck.map((c, i) => {
+        const shown = m.open.includes(i) || m.matched.includes(i);
+        return `<button onclick="flipCard(${i})" style="aspect-ratio:1; font-size:30px; border-radius:14px; border:1px solid var(--line); background:${m.matched.includes(i) ? "#1d5c38" : "var(--surface2, rgba(255,255,255,.06))"}; cursor:pointer">${shown ? c.ic : "🌴"}</button>`;
+      }).join("")}
+    </div>
+    ${m.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:36px">🏆</div><p>خلّصتها في <b>${m.moves}</b> حركة و<b>${m.secs}</b> ثانية — نتيجتك <b>${m.finalScore}</b> نقطة</p><button class="btn gold block" onclick="startMemory()">🔄 العب من جديد</button></div>` : ""}
+    <button class="btn block" style="margin-top:10px" onclick="startMemory()">🔀 خلط من جديد</button>
+    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف الذاكرة</b>${boardHTML("memory")}</div>`;
+}
+function flipCard(i){
+  const m = _mem; if(!m || m.lock || m.done) return;
+  if(m.open.includes(i) || m.matched.includes(i)) return;
+  m.open.push(i);
+  if(m.open.length === 2){
+    m.moves++;
+    const [a, b] = m.open;
+    if(m.deck[a].ic === m.deck[b].ic){ m.matched.push(a, b); m.open = []; if(m.matched.length === 16){ m.done = true; m.secs = Math.round((Date.now() - m.started) / 1000); m.finalScore = Math.max(200 - m.moves * 5 - m.secs, 20); if(!m.saved){ m.saved = true; saveGameScore("memory", m.finalScore).then(() => loadAll()); } } render(); }
+    else { m.lock = true; render(); setTimeout(() => { m.open = []; m.lock = false; render(); }, 750); }
+  } else render();
+}
+/* ---- إكس أو ضد الجهاز ---- */
+let _xo = null;
+function startXO(){ _xo = {b: Array(9).fill(""), over: false, msg: "دورك — إنت ❌", saved: false}; go("game_xo"); }
+function xoWinner(b){ const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(const l of L){ if(b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return b[l[0]]; } return b.every(x => x) ? "draw" : null; }
+function xoAiMove(b){
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const find = sym => { for(const l of L){ const vals = l.map(i => b[i]); if(vals.filter(v => v === sym).length === 2 && vals.includes("")) return l[vals.indexOf("")]; } return -1; };
+  let mv = find("O"); if(mv < 0) mv = find("X");
+  if(mv < 0 && !b[4]) mv = 4;
+  if(mv < 0){ const free = b.map((v, i) => v ? -1 : i).filter(i => i >= 0); mv = free[Math.floor(Math.random() * free.length)]; }
+  return mv;
+}
+function vGameXO(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_xo){ startXO(); return; }
+  const x = _xo;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">❌⭕ إكس أو ضد الجهاز</h2>
+  <div class="card" style="text-align:center">
+    <p style="font-size:16.5px"><b>${esc(x.msg)}</b></p>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:300px; margin:10px auto">
+      ${x.b.map((v, i) => `<button onclick="playXO(${i})" style="aspect-ratio:1; font-size:34px; border-radius:14px; border:1px solid var(--line); background:var(--surface2, rgba(255,255,255,.06)); cursor:pointer">${v === "X" ? "❌" : v === "O" ? "⭕" : ""}</button>`).join("")}
+    </div>
+    <button class="btn gold block" onclick="startXO()">🔄 جولة جديدة</button>
+    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف إكس أو</b>${boardHTML("xo")}</div>`;
+}
+function playXO(i){
+  const x = _xo; if(!x || x.over || x.b[i]) return;
+  x.b[i] = "X";
+  let w = xoWinner(x.b);
+  if(!w){ const mv = xoAiMove(x.b); if(mv >= 0) x.b[mv] = "O"; w = xoWinner(x.b); }
+  if(w){
+    x.over = true;
+    if(w === "X"){ x.msg = "🎉 فزت! +٣٠ نقطة"; if(!x.saved){ x.saved = true; saveGameScore("xo", 30).then(() => loadAll()); } }
+    else if(w === "O") x.msg = "😅 الجهاز فاز — جرّب تاني";
+    else { x.msg = "🤝 تعادل! +١٠ نقاط"; if(!x.saved){ x.saved = true; saveGameScore("xo", 10).then(() => loadAll()); } }
+  } else x.msg = "دورك — إنت ❌";
+  render();
 }
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
