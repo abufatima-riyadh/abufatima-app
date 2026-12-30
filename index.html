@@ -114,6 +114,11 @@ body.hasbar #app{padding-bottom:96px}
 .chatMenu{position:absolute; top:calc(env(safe-area-inset-top,0px) + 62px); inset-inline-end:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:6px; z-index:410; min-width:220px}
 .chatMenu button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:14.5px; font-weight:700; padding:10px 12px; border-radius:9px; cursor:pointer}
 .msgSheet{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 86px); background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
+.rchip{display:inline-block; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:1px 8px; font-size:12.5px; margin:3px 2px 0; cursor:pointer; color:var(--txt)}
+.rchip.mine{border-color:var(--gold); background:rgba(212,175,55,.20)}
+.reactRow{display:flex; justify-content:space-around; padding:8px 4px; border-bottom:1px solid var(--line)}
+.remj{font-size:25px; background:none; border:0; cursor:pointer; padding:4px; line-height:1}
+.remj.on{transform:scale(1.3)}
 .msgSheet button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:15px; font-weight:700; padding:12px; border-radius:10px; cursor:pointer}
 .convSheet{position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 88px); max-width:540px; margin:0 auto; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
 .convSheet button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:15px; font-weight:700; padding:12px; border-radius:10px; cursor:pointer}
@@ -209,7 +214,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-16";
+const APP_VERSION = "2026-12-30-17";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -271,7 +276,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -292,12 +297,12 @@ async function loadAll(){
     q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => []),
     q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => []),
     T("chat_blocks"),
-    T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs")
+    T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs"), T("message_reactions")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts};
 }
 
 /* ================= الثيمات والتصميم ================= */
@@ -397,7 +402,7 @@ function render(){
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
-    notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
+    notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin
   };
   (V[view] || vHome)();
@@ -1550,7 +1555,7 @@ function vMessages(){
   const callsHTML = `<div class="card"><input class="inp" id="call_q" placeholder="🔍 ابحث في مكالماتك بالاسم…" oninput="filterCalls()"></div><div id="call_list">${callsListHTML()}</div>`;
   $app.innerHTML = backBtn() + `
   <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
-  <div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>
+  ${_msgTab !== "calls" ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>` : ""}
   ${tabsHTML}
   ${_msgTab === "calls" ? callsHTML : shown.length ? shown.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
     <div class="rowflex">${avatarHTML(it.c.m, "sm")}
@@ -1688,13 +1693,100 @@ async function createGroup(){
     go("groupChat", g.id);
   }catch(e){ showMsg("grp_msg", "حدث خطأ: " + e.message); }
 }
+const MSG_EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🙏"];
+function myMsgReact(mid){ const me = currentMember(); if(!me) return null; return (DB.msgReacts || []).find(r => r.message_id === mid && r.member_id === me.id) || null; }
+function msgReactsHTML(mid){
+  const me = currentMember(); if(!me) return "";
+  const by = {};
+  (DB.msgReacts || []).filter(r => r.message_id === mid).forEach(r => { by[r.emoji] = (by[r.emoji] || 0) + 1; });
+  const keys = Object.keys(by); if(!keys.length) return "";
+  const mine = myMsgReact(mid);
+  return `<div>` + keys.map(e => `<button class="rchip ${mine && mine.emoji === e ? "mine" : ""}" onpointerdown="event.stopPropagation()" onclick="toggleMsgReact('${mid}', '${e}')">${e} ${by[e]}</button>`).join("") + `</div>`;
+}
+function toggleMsgReact(mid, emoji){
+  const me = currentMember(); if(!me) return;
+  const cur = myMsgReact(mid);
+  DB.msgReacts = (DB.msgReacts || []).filter(r => !(r.message_id === mid && r.member_id === me.id));
+  const turningOff = cur && cur.emoji === emoji;
+  if(!turningOff) DB.msgReacts.push({message_id: mid, member_id: me.id, emoji});
+  _msgAct = "";
+  render();
+  (async () => {
+    try{
+      await q(sb.from("message_reactions").delete().eq("message_id", mid).eq("member_id", me.id));
+      if(!turningOff) await q(sb.from("message_reactions").insert({message_id: mid, member_id: me.id, emoji}));
+    }catch(e){}
+  })();
+}
+function toast(txt){
+  let t = document.getElementById("af_toast");
+  if(!t){ t = document.createElement("div"); t.id = "af_toast"; t.style.cssText = "position:fixed; bottom:110px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:9px 18px; border-radius:20px; z-index:999; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.35)"; document.body.appendChild(t); }
+  t.textContent = txt; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = "none"; }, 1800);
+}
+function fallbackCopy(txt, done){
+  const ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  ta.remove(); done();
+}
+function copyMsg(id){
+  const m = (DB.messages || []).find(x => x.id === id); if(!m) return;
+  const done = () => { _msgAct = ""; render(); toast("اتنسخت الرسالة 📋"); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.body || "").then(done, () => fallbackCopy(m.body || "", done));
+  else fallbackCopy(m.body || "", done);
+}
+let _fwdMsg = "";
+function startForward(id){ _fwdMsg = id; _msgAct = ""; go("forwardPick"); }
+function filterFwd(){
+  const qv = normKey(document.getElementById("fwd_q").value || "");
+  document.querySelectorAll(".fwdRow").forEach(el => { el.style.display = !qv || (el.getAttribute("data-name") || "").includes(qv) ? "" : "none"; });
+}
+function vForwardPick(){
+  const me = currentMember(); if(!me) return go("login");
+  const m = (DB.messages || []).find(x => x.id === _fwdMsg);
+  if(!m) return go("messages");
+  const others = (DB.members || []).filter(x => x.id !== me.id && x.status === "active").slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const groups = myGroups();
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">↪️ تحويل الرسالة</h2>
+  <div class="card"><div class="mut" style="line-height:1.9; white-space:pre-wrap">«${esc(m.body)}»</div></div>
+  <div class="card"><input class="inp" id="fwd_q" placeholder="🔍 ابحث باسم العضو أو القروب…" oninput="filterFwd()"></div>
+  ${groups.map(g => `<div class="card fwdRow" data-name="${esc(normKey(g.name))}" style="cursor:pointer" onclick="doForward('g', '${g.id}')"><div class="rowflex"><span style="width:42px; height:42px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:20px; flex:none">👥</span><b>${esc(g.name)}</b><span style="margin-inline-start:auto">↪️</span></div></div>`).join("")}
+  ${others.map(x => `<div class="card fwdRow" data-name="${esc(normKey(x.name))}" style="cursor:pointer" onclick="doForward('m', '${x.id}')"><div class="rowflex">${avatarHTML(x, "sm")}<b>${esc(x.name)}</b><span style="margin-inline-start:auto">↪️</span></div></div>`).join("")}`;
+  window.scrollTo(0, 0);
+}
+async function doForward(kind, targetId){
+  const me = currentMember(); if(!me) return;
+  const m = (DB.messages || []).find(x => x.id === _fwdMsg); if(!m) return;
+  if(kind === "m" && (iBlocked(targetId) || blockedMe(targetId))) return toast("ما بتقدر تحوّل لعضو بينكم حظر 🚫");
+  const row = {sender_id: me.id, body: m.body, is_forwarded: true};
+  if(kind === "g") row.group_id = targetId; else row.recipient_id = targetId;
+  try{
+    await q(sb.from("messages").insert(row));
+    _fwdMsg = "";
+    await loadAll();
+    toast("اتحوّلت الرسالة ↪️");
+    if(kind === "g") go("groupChat", targetId); else go("chat", targetId);
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function msgSheetHTML(me){
-  return _msgAct ? `<div class="msgSheet">
-    ${(DB.messages || []).some(m => m.id === _msgAct && m.sender_id === me.id) ? `<button onclick="startEditMsg('${_msgAct}')">✏️ تعديل الرسالة</button>
-    <button onclick="askDeleteMsg('${_msgAct}', 'all')">🗑️ حذف لدى الجميع</button>` : ""}
-    <button onclick="askDeleteMsg('${_msgAct}', 'me')">🗑️ حذف لديّ</button>
+  if(!_msgAct) return "";
+  const m = (DB.messages || []).find(x => x.id === _msgAct);
+  if(!m) return "";
+  const mine = m.sender_id === me.id;
+  const gone = !!m.deleted_at;
+  const myR = myMsgReact(m.id);
+  return `<div class="msgSheet">
+    ${!gone ? `<div class="reactRow">${MSG_EMOJIS.map(e => `<button class="remj ${myR && myR.emoji === e ? "on" : ""}" onclick="toggleMsgReact('${m.id}', '${e}')">${e}</button>`).join("")}</div>
+    <button onclick="copyMsg('${m.id}')">📋 نسخ الرسالة</button>
+    <button onclick="startForward('${m.id}')">↪️ تحويل الرسالة</button>` : ""}
+    ${mine && !gone ? `<button onclick="startEditMsg('${m.id}')">✏️ تعديل الرسالة</button>
+    <button onclick="askDeleteMsg('${m.id}', 'all')">🗑️ حذف لدى الجميع</button>` : ""}
+    <button onclick="askDeleteMsg('${m.id}', 'me')">🗑️ حذف لديّ</button>
     <button onclick="closeMsgAct()">إلغاء</button>
-  </div>` : "";
+  </div>`;
 }
 function vGroupChat(){
   const me = currentMember();
@@ -1732,8 +1824,8 @@ function vGroupChat(){
     ${thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
       : x.sender_id === me.id
-      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
-      : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')"><div style="color:var(--gold); font-size:12px; font-weight:800">${esc((memberById(x.sender_id) || {}).name || "عضو")}</div>${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div></div>`).join("")
+      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div>${msgReactsHTML(x.id)}</div>`
+      : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')"><div style="color:var(--gold); font-size:12px; font-weight:800">${esc((memberById(x.sender_id) || {}).name || "عضو")}</div>${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div>${msgReactsHTML(x.id)}</div>`).join("")
     : `<div class="empty">القروب فاضي — ابدأ الكلام 👋</div>`}
     </div>
     <div style="background:var(--card)">${msgHTML("chat_msg")}</div>
@@ -1824,7 +1916,7 @@ function setChatPriv(patch){
 }
 function chatUnlocked(){ try{ return sessionStorage.getItem("af_chatunlocked") === "1"; }catch(e){ return false; } }
 function setChatUnlocked(v){ try{ v ? sessionStorage.setItem("af_chatunlocked", "1") : sessionStorage.removeItem("af_chatunlocked"); }catch(e){} }
-const CHAT_VIEWS = ["messages", "chat", "groupChat", "groupNew", "groupInfo", "msgSettings"];
+const CHAT_VIEWS = ["messages", "chat", "groupChat", "groupNew", "groupInfo", "msgSettings", "forwardPick"];
 function logCall(calleeId){
   const me = currentMember(); if(!me || !calleeId || calleeId === me.id) return;
   const row = {caller_id: me.id, callee_id: calleeId, created_at: new Date().toISOString()};
@@ -2012,8 +2104,8 @@ function vChat(){
     : thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
       : x.sender_id === me.id
-      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
-      : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div></div>`).join("")
+      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div>${msgReactsHTML(x.id)}</div>`
+      : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div>${msgReactsHTML(x.id)}</div>`).join("")
     : `<div class="empty">ابدأ المحادثة مع ${esc(partner.name)}</div>`}
     </div>
     <div style="background:var(--card)">${msgHTML("chat_msg")}</div>
@@ -2022,12 +2114,7 @@ function vChat(){
       <textarea class="inp" id="chat_body" rows="2" placeholder="اكتب رسالتك…"></textarea>
       <button class="btn primary" onclick="sendChat('${partner.id}')">${_editingMsg ? "حفظ التعديل" : "إرسال"}</button>
     </div>`}
-    ${_msgAct ? `<div class="msgSheet">
-      ${(DB.messages || []).some(m => m.id === _msgAct && m.sender_id === me.id) ? `<button onclick="startEditMsg('${_msgAct}')">✏️ تعديل الرسالة</button>
-      <button onclick="askDeleteMsg('${_msgAct}', 'all')">🗑️ حذف لدى الجميع</button>` : ""}
-      <button onclick="askDeleteMsg('${_msgAct}', 'me')">🗑️ حذف لديّ</button>
-      <button onclick="closeMsgAct()">إلغاء</button>
-    </div>` : ""}
+    ${msgSheetHTML(me)}
     ${_pendingDel ? `<div class="undoBar"><span style="flex:1">اتمسحت الرسالة</span><button class="btn small gold" onclick="undoDelete()">↩️ تراجع</button></div>` : ""}
   </div>`;
   const th = document.getElementById("chatThread");
