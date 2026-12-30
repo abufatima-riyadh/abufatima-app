@@ -106,6 +106,14 @@ body.hasbar #app{padding-bottom:96px}
 .pill{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:2px 9px; background:rgba(217,180,91,.18); color:var(--gold); border:1px solid rgba(217,180,91,.5)}
 .pill.red{background:rgba(216,64,46,.15); color:#ff9d8f; border-color:rgba(216,64,46,.5)}
 .chatMe{background:#1d4a2c; border:1px solid var(--line); border-radius:14px; padding:9px 12px; margin:6px 0; max-width:85%; margin-inline-start:auto; line-height:1.8; white-space:pre-wrap}
+.chatWrap{position:fixed; inset:0; z-index:400; display:flex; flex-direction:column; background:var(--bg); max-width:560px; margin:0 auto; box-shadow:0 0 40px rgba(0,0,0,.5)}
+.chatHead{display:flex; align-items:center; gap:7px; padding:calc(env(safe-area-inset-top,0px) + 10px) 10px 10px; background:#0c1f16; border-bottom:1px solid rgba(217,180,91,.4)}
+.chatThread{flex:1; overflow-y:auto; padding:12px; -webkit-overflow-scrolling:touch}
+.chatComposer{display:flex; gap:8px; align-items:flex-end; padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px); background:var(--card); border-top:1px solid var(--line)}
+.chatComposer textarea{flex:1}
+.chatMenu{position:absolute; top:calc(env(safe-area-inset-top,0px) + 62px); inset-inline-end:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:6px; z-index:410; min-width:220px}
+.chatMenu button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:14.5px; font-weight:700; padding:10px 12px; border-radius:9px; cursor:pointer}
+.bgSwatch{width:46px; height:46px; border-radius:12px; border:2px solid var(--line); cursor:pointer}
 .chatOther{background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:9px 12px; margin:6px 0; max-width:85%; line-height:1.8; white-space:pre-wrap}
 html.noanim *, html.noanim *::before, html.noanim *::after{transition:none !important; animation:none !important}
 @media (max-width:480px){ .apphead h1{font-size:26px} }
@@ -196,7 +204,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-3";
+const APP_VERSION = "2026-12-30-4";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -258,7 +266,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages] = await Promise.all([
+         cReacts, notifs, messages, blocks] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -277,12 +285,13 @@ async function loadAll(){
     T("media_reactions"), T("media_comments"),
     T("comment_reactions"),
     q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => []),
-    q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => [])
+    q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => []),
+    T("chat_blocks")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages};
+        cReacts, notifs, messages, blocks};
 }
 
 /* ================= الثيمات والتصميم ================= */
@@ -344,6 +353,7 @@ function secIcon(k){ const d = secDef(k); return d ? d.ic : "📌"; }
 
 /* ================= التنقل والعرض ================= */
 function go(v, arg, isBack){
+  _chatMenu = false; _chatBgPick = false;
   if(!isBack && view !== v) navStack.push({view, viewArg});
   view = v; if(arg !== undefined) viewArg = arg;
   render();
@@ -1469,6 +1479,8 @@ function vMessages(){
   (DB.messages || []).forEach(x => {
     const other = x.sender_id === me.id ? x.recipient_id : (x.recipient_id === me.id ? x.sender_id : null);
     if(!other) return;
+    const hts = myHideMap()[other];
+    if(hts && new Date(x.created_at) <= new Date(hts)) return;
     if(!byPartner[other]) byPartner[other] = {last: x, unread: 0};
     if(new Date(x.created_at) > new Date(byPartner[other].last.created_at)) byPartner[other].last = x;
     if(x.recipient_id === me.id && !x.read_at) byPartner[other].unread++;
@@ -1484,7 +1496,7 @@ function vMessages(){
   </div>
   ${convs.length ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث في محادثاتك باسم العضو…" oninput="filterConvs()"></div>` + convs.map(c => `<div class="card convRow" data-name="${esc(normKey(c.m.name))}" style="cursor:pointer" onclick="go('chat', '${c.m.id}')">
     <div class="rowflex">${avatarHTML(c.m, "sm")}
-      <div style="flex:1"><b>${esc(c.m.name)}</b>${c.unread ? ` <span class="pill red">${c.unread} جديد</span>` : ""}
+      <div style="flex:1"><b>${esc(c.m.name)}</b>${iBlocked(c.m.id) ? ` <span class="pill red">🚫 محظور</span>` : ""}${myMuteList().includes(c.m.id) ? ` 🔕` : ""}${c.unread && !myMuteList().includes(c.m.id) ? ` <span class="pill red">${c.unread} جديد</span>` : ""}
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${c.last.sender_id === me.id ? "إنت: " : ""}${esc(c.last.body)}</div></div>
       <span class="mut" style="font-size:11.5px">${fmtDateTime(c.last.created_at)}</span>
     </div></div>`).join("")
@@ -1500,34 +1512,101 @@ function renderMsgPicker(){
     : `<div class="mut" style="padding-top:6px">ما في عضو بالاسم دا</div>`;
 }
 let _chatMarkedFor = "";
+let _chatMenu = false, _chatBgPick = false;
+function chatLocal(key, dflt){ try{ const v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? dflt : v; }catch(e){ return dflt; } }
+function chatLocalSet(key, v){ try{ localStorage.setItem(key, JSON.stringify(v)); }catch(e){} }
+const CHAT_BGS = { sand:"background:#e7dcc0", night:"background:#0d1117", nile:"background:linear-gradient(180deg,#0b3d5c,#07293f)", rose:"background:#33202c", olive:"background:#272d16", paper:"background:#f2e9d5" };
+const CHAT_BG_NAMES = { sand:"رملية", night:"ليلية", nile:"نيلية", rose:"وردية", olive:"زيتونية", paper:"فاتحة" };
+function chatBgFor(pid){ const me = currentMember(); const all = chatLocal("af_chatbg_v1", {}); return me ? ((all[me.id] || {})[pid] || "") : ""; }
+function setChatBg(pid, key){
+  const me = currentMember(); if(!me) return;
+  const all = chatLocal("af_chatbg_v1", {}); all[me.id] = all[me.id] || {};
+  if(key) all[me.id][pid] = key; else delete all[me.id][pid];
+  chatLocalSet("af_chatbg_v1", all); _chatBgPick = false; render();
+}
+function myMuteList(){ const me = currentMember(); const all = chatLocal("af_chatmute_v1", {}); return me ? (all[me.id] || []) : []; }
+function toggleChatMute(pid){
+  const me = currentMember(); if(!me) return;
+  const all = chatLocal("af_chatmute_v1", {}); let l = all[me.id] || [];
+  l = l.includes(pid) ? l.filter(x => x !== pid) : l.concat([pid]);
+  all[me.id] = l; chatLocalSet("af_chatmute_v1", all); _chatMenu = false; render();
+}
+function myHideMap(){ const me = currentMember(); const all = chatLocal("af_chathide_v1", {}); return me ? (all[me.id] || {}) : {}; }
+function hideChatLocal(pid){
+  const me = currentMember(); if(!me) return;
+  if(!confirm("إخفاء المحادثة دي من جهازك؟ الرسائل القديمة بتختفي من عندك بس، وبتظهر من جديد لو وصلك أو رسلت رسالة جديدة.")) return;
+  const all = chatLocal("af_chathide_v1", {}); all[me.id] = all[me.id] || {};
+  all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_chathide_v1", all);
+  _chatMenu = false; go("messages");
+}
+function iBlocked(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === me.id && b.blocked_id === pid); }
+function blockedMe(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === pid && b.blocked_id === me.id); }
+async function blockPartner(pid){
+  const me = currentMember(); if(!me) return;
+  const p = memberById(pid);
+  if(!confirm("حظر " + (p ? p.name : "العضو") + "؟ ما حيقدر يراسلك ولا إنت تراسلو لحد ما تلغي الحظر.")) return;
+  try{ await q(sb.from("chat_blocks").insert({blocker_id: me.id, blocked_id: pid})); await loadAll(); _chatMenu = false; render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function unblockPartner(pid){
+  const me = currentMember(); if(!me) return;
+  try{ await q(sb.from("chat_blocks").delete().eq("blocker_id", me.id).eq("blocked_id", pid)); await loadAll(); _chatMenu = false; render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function toggleChatMenu(){ _chatMenu = !_chatMenu; _chatBgPick = false; render(); }
+function toggleBgPick(){ _chatBgPick = !_chatBgPick; render(); }
 function vChat(){
   const me = currentMember();
   if(!me){ loginNotice = true; go("login"); return; }
   const partner = memberById(viewArg);
   if(!partner){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">العضو غير موجود</div></div>`; return; }
+  const hideTs = myHideMap()[partner.id] || "";
   const thread = (DB.messages || []).filter(x =>
-    (x.sender_id === me.id && x.recipient_id === partner.id) || (x.sender_id === partner.id && x.recipient_id === me.id))
+    ((x.sender_id === me.id && x.recipient_id === partner.id) || (x.sender_id === partner.id && x.recipient_id === me.id))
+    && (!hideTs || new Date(x.created_at) > new Date(hideTs)))
     .slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  $app.innerHTML = headHTML() + backBtn() + `
-  <div class="card">
-    <div class="rowflex">${avatarHTML(partner, "sm")}
-      <div style="flex:1"><b class="nameLink" onclick="go('memberPage', '${partner.id}')">${esc(partner.name)}</b></div>
-      ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}">📞 مكالمة جوال</a>` : ""}
+  const bgKey = chatBgFor(partner.id);
+  const bgStyle = bgKey && CHAT_BGS[bgKey] ? CHAT_BGS[bgKey] : "";
+  const muted = myMuteList().includes(partner.id);
+  const iBlk = iBlocked(partner.id), blkMe = blockedMe(partner.id);
+  $app.innerHTML = `
+  <div class="chatWrap">
+    <div class="chatHead">
+      <button class="btn small" onclick="go('messages')">→</button>
+      <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff">${esc(partner.name)}</b></div>
+      ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}">📞 مكالمة</a>` : ""}
       ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener">💬 واتساب</a>` : ""}
+      <button class="btn small" onclick="toggleChatMenu()">☰</button>
     </div>
-  </div>
-  <div id="thread">
-  ${thread.length ? thread.map(x => x.sender_id === me.id
-    ? `<div class="chatMe">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
-    : `<div class="chatOther">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("")
-  : `<div class="empty">ابدأ المحادثة مع ${esc(partner.name)}</div>`}
-  </div>
-  <div class="card">
-    <textarea class="inp" id="chat_body" rows="2" placeholder="اكتب رسالتك…"></textarea>
-    ${msgHTML("chat_msg")}
-    <button class="btn primary block" onclick="sendChat('${partner.id}')">إرسال</button>
+    ${_chatMenu ? `<div class="chatMenu">
+      <button onclick="go('memberPage', '${partner.id}')">👤 صفحة العضو</button>
+      <button onclick="toggleBgPick()">🖼️ تغيير خلفية الدردشة</button>
+      <button onclick="toggleChatMute('${partner.id}')">${muted ? "🔔 إلغاء كتم المحادثة" : "🔕 كتم المحادثة"}</button>
+      <button onclick="hideChatLocal('${partner.id}')">🗑️ إخفاء المحادثة من جهازي</button>
+      ${iBlk ? `<button onclick="unblockPartner('${partner.id}')">↩️ إلغاء الحظر</button>` : `<button onclick="blockPartner('${partner.id}')">🚫 حظر العضو</button>`}
+    </div>` : ""}
+    ${_chatBgPick ? `<div class="card" style="margin:10px; position:relative; z-index:405">
+      <b>🖼️ خلفية الدردشة مع ${esc(partner.name)}</b>
+      <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:10px">
+        <div style="text-align:center"><div class="bgSwatch" style="background:var(--bg)" onclick="setChatBg('${partner.id}', '')"></div><div class="mut" style="font-size:11px">الافتراضية</div></div>
+        ${Object.keys(CHAT_BGS).map(k => `<div style="text-align:center"><div class="bgSwatch" style="${CHAT_BGS[k]}" onclick="setChatBg('${partner.id}', '${k}')"></div><div class="mut" style="font-size:11px">${CHAT_BG_NAMES[k]}</div></div>`).join("")}
+      </div>
+    </div>` : ""}
+    <div class="chatThread" id="chatThread" style="${bgStyle}">
+    ${iBlk ? `<div class="card" style="text-align:center"><b>🚫 إنت حاظر ${esc(partner.name)}</b><div class="mut" style="margin:6px 0; line-height:1.9">رسائلو ما بتظهر ليك وما بتقدر تراسلو لحد ما تلغي الحظر.</div><button class="btn" onclick="unblockPartner('${partner.id}')">إلغاء الحظر</button></div>`
+    : thread.length ? thread.map(x => x.sender_id === me.id
+      ? `<div class="chatMe">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
+      : `<div class="chatOther">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("")
+    : `<div class="empty">ابدأ المحادثة مع ${esc(partner.name)}</div>`}
+    </div>
+    <div style="background:var(--card)">${msgHTML("chat_msg")}</div>
+    ${iBlk ? "" : blkMe ? `<div class="chatComposer"><div class="mut" style="flex:1; text-align:center">ما بتقدر تراسل ${esc(partner.name)} هسي</div></div>` : `<div class="chatComposer">
+      <textarea class="inp" id="chat_body" rows="2" placeholder="اكتب رسالتك…"></textarea>
+      <button class="btn primary" onclick="sendChat('${partner.id}')">إرسال</button>
+    </div>`}
   </div>`;
-  setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
+  const th = document.getElementById("chatThread");
+  if(th) setTimeout(() => { th.scrollTop = th.scrollHeight; }, 30);
   if(_chatMarkedFor !== partner.id){
     _chatMarkedFor = partner.id;
     const unread = (DB.messages || []).filter(x => x.recipient_id === me.id && x.sender_id === partner.id && !x.read_at);
@@ -1540,6 +1619,8 @@ function vChat(){
 async function sendChat(partnerId){
   const me = currentMember(); if(!me) return;
   const partner = memberById(partnerId); if(!partner) return;
+  if(iBlocked(partnerId)) return showMsg("chat_msg", "إنت حاظر العضو دا — ألغي الحظر أولاً");
+  if(blockedMe(partnerId)) return showMsg("chat_msg", "ما بتقدر تراسل العضو دا هسي");
   const body = document.getElementById("chat_body").value.trim();
   if(!body) return showMsg("chat_msg", "اكتب الرسالة أولاً");
   if(badWordHit(body)) return showMsg("chat_msg", CLEAN_MSG);
