@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-50";
+const APP_VERSION = "2026-12-30-51";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -547,6 +547,7 @@ function render(){
   if(_locked && !window._wasLocked) window._lockScrollY = window.scrollY || 0;
   document.body.classList.toggle("chatLock", _locked);
   document.body.classList.toggle("gameFull", view === "ludoRoom");
+  if(view !== "ludoRoom" && typeof ludoStopAnim === "function") ludoStopAnim();
   if(!_locked && window._wasLocked) window.scrollTo(0, window._lockScrollY || 0);
   window._wasLocked = _locked;
   applyDesign();
@@ -3550,9 +3551,12 @@ async function ludoLeaveRoom(id){
   await loadAll();
   go("games");
 }
-function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } ludoStopAnim(); stopLudoMusic(); }
+function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } _ludoPollRoom = null; stopLudoMusic(); }
+let _ludoPollRoom = null;
 function startLudoPoll(id){
+  if(_ludoPoll && _ludoPollRoom === id) return;
   stopLudoPoll();
+  _ludoPollRoom = id;
   _ludoPoll = setInterval(async () => {
     if(view !== "ludoRoom" || viewArg !== id){ stopLudoPoll(); return; }
     const before = _ludoRoomCache ? _ludoRoomCache.updated_at : "";
@@ -3571,7 +3575,7 @@ function ludoMovable(st, pid, dice){
   return out;
 }
 async function ludoRoll(id){
-  primeAudio();
+  primeAudio(); primeSounds();
   if(_dieRolling) return;
   return ludoRollAnimated(id, () => ludoRollReal(id));
 }
@@ -3600,7 +3604,7 @@ async function ludoPassTurn(id){
   _ludoRoomCache = room; if(view === "ludoRoom") render();
 }
 async function ludoMove(id, ti){
-  primeAudio();
+  primeAudio(); primeSounds();
   if(id === "local") return ludoLocalMove(ti);
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
@@ -3787,7 +3791,12 @@ function vLudoRoom(){
   const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
   if(viewArg === "local"){ vLudoLocal(); return; }
   const id = viewArg;
-  const room = ludoRoomById(id);
+  let room = ludoRoomById(id);
+  if(_ludoRoomCache && _ludoRoomCache.id === id && (!room || (_ludoRoomCache.updated_at || "") >= (room.updated_at || ""))){
+    room = _ludoRoomCache;
+    const ix = (DB.ludoRooms || []).findIndex(r => r.id === id);
+    if(ix >= 0) DB.ludoRooms[ix] = room;
+  }
   if(!room){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">الغرفة غير موجودة — ارجع لقسم الألعاب</div></div>`; return; }
   _ludoRoomCache = room;
   if(_ludoFxRoom !== id){ _ludoFxRoom = id; _ludoFxTs = room.state && room.state.fx ? room.state.fx.ts : 0; _ludoTokSig = room.state ? JSON.stringify(room.state.tokens || {}) : ""; }
@@ -4006,6 +4015,13 @@ function primeAudio(){
   }catch(e){}
 }
 let _stepAudio = null, _diceAudio = null;
+function primeSounds(){
+  try{
+    _stepAudio = _stepAudio || new Audio("snd-step.mp3");
+    _diceAudio = _diceAudio || new Audio("snd-dice.mp3");
+    [_stepAudio, _diceAudio].forEach(a => { if(a.paused){ const v = a.volume; a.volume = 0; const p = a.play(); if(p) p.then(() => { a.pause(); a.currentTime = 0; a.volume = v; }).catch(() => { a.volume = v; }); } });
+  }catch(e){}
+}
 function playMoveTok(){
   if(!ludoSndOn()) return;
   try{
