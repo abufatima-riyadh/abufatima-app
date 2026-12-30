@@ -144,6 +144,8 @@ body.chatLock{position:fixed; inset:0; width:100%; overflow:hidden}
 .chatOther{background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:9px 12px; margin:6px 0; max-width:85%; line-height:1.8; white-space:pre-wrap}
 html.noanim *, html.noanim *::before, html.noanim *::after{transition:none !important; animation:none !important}
 @media (max-width:480px){ .apphead h1{font-size:26px} }
+@keyframes ludoPulse{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.22)}}
+@keyframes ludoPulseD{0%{transform:scale(1)}50%{transform:scale(1.14)}}
 </style>
 </head>
 <body>
@@ -243,7 +245,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-42";
+const APP_VERSION = "2026-12-30-43";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3429,22 +3431,9 @@ const LUDO_COLORS = [
   {k: "yellow", n: "الأصفر", bg: "#e3b505", em: "🟡"},
   {k: "blue", n: "الأزرق", bg: "#2f6fd0", em: "🔵"}
 ];
-const LUDO_OFF = {red: 0, green: 13, yellow: 26, blue: 39};
-const LUDO_SAFE = [0, 13, 26, 39];
+const LUDO_OFF = {red: 0, blue: 13, yellow: 26, green: 39};
+const LUDO_SAFE = [0, 8, 13, 20, 26, 34, 39, 47];
 let _ludoPoll = null, _ludoRoomCache = null, _ludoSavedWin = "";
-function ludoCellRC(i){
-  if(i <= 13) return [13 - i, 0];
-  if(i <= 26) return [0, i - 13];
-  if(i <= 39) return [i - 26, 13];
-  return [13, 13 - (i - 39)];
-}
-function ludoLaneRC(color, p){ /* p من 51 إلى 55 */
-  const s = p - 51;
-  if(color === "red") return [12, 1 + s];
-  if(color === "green") return [1 + s, 1];
-  if(color === "yellow") return [1, 12 - s];
-  return [12, 12 - s];
-}
 function ludoRoomById(id){ return (DB.ludoRooms || []).find(r => r.id === id); }
 async function ludoFetchRoom(id){
   try{
@@ -3526,7 +3515,7 @@ async function ludoJoinByCode(){
 async function ludoStartGame(room){
   const players = room.players || [];
   const tokens = {}; players.forEach(p => tokens[p.id] = [-1, -1, -1, -1]);
-  const st = {size: (room.state && room.state.size) || players.length, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, log: "بدأت اللعبة — دور " + (players[0] ? players[0].name : "")};
+  const st = {size: (room.state && room.state.size) || players.length, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, lastDice: {}, log: "بدأت اللعبة! 🎲"};
   await ludoSaveRoom(room, {status: "playing", state: st});
 }
 async function ludoStartNow(id){
@@ -3572,7 +3561,7 @@ async function ludoRoll(id){
   const st = JSON.parse(JSON.stringify(room.state));
   const cur = room.players[st.turn]; if(!cur || cur.id !== me.id || st.phase !== "roll") return;
   const dice = 1 + Math.floor(Math.random() * 6);
-  st.dice = dice;
+  st.dice = dice; st.lastDice = Object.assign({}, st.lastDice, {[me.id]: dice});
   const mv = ludoMovable(st, me.id, dice);
   st.phase = mv.length ? "move" : "pass";
   st.log = me.name + " رمى " + dice + (mv.length ? "" : " — ما عندو حركة ممكنة");
@@ -3585,7 +3574,7 @@ async function ludoPassTurn(id){
   const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = room.state; if(st.phase !== "pass") return;
   st.turn = (st.turn + 1) % room.players.length; st.dice = null; st.phase = "roll";
-  st.log = "دور " + room.players[st.turn].name;
+  st.log = "";
   await ludoSaveRoom(room, {state: st});
   _ludoRoomCache = room; if(view === "ludoRoom") render();
 }
@@ -3624,54 +3613,81 @@ async function ludoMove(id, ti){
   }
   _ludoRoomCache = room; render();
 }
+const LUDO_TRACK = [[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
+const LUDO_LANES = {red: [[7,1],[7,2],[7,3],[7,4],[7,5]], blue: [[1,7],[2,7],[3,7],[4,7],[5,7]], yellow: [[7,13],[7,12],[7,11],[7,10],[7,9]], green: [[13,7],[12,7],[11,7],[10,7],[9,7]]};
+const LUDO_BASE_SPOTS = {red: [[2,2],[2,4],[4,2],[4,4]], blue: [[2,11],[2,13],[4,11],[4,13]], green: [[11,2],[11,4],[13,2],[13,4]], yellow: [[11,11],[11,13],[13,11],[13,13]]};
+const LUDO_FIN_POS = {red: [7.5,6.5], blue: [6.5,7.5], yellow: [7.5,8.5], green: [8.5,7.5]};
+const LUDO_START_COLOR = {0: "red", 13: "blue", 26: "yellow", 39: "green"};
+const LUDO_STARS = [8, 20, 34, 47];
+function ludoTokenPos(color, p, ti){
+  if(p === -1){ const s = LUDO_BASE_SPOTS[color][ti]; return [s[0] + 0.5, s[1] + 0.5]; }
+  if(p <= 50){ const c = LUDO_TRACK[(LUDO_OFF[color] + p) % 52]; return [c[0] + 0.5, c[1] + 0.5]; }
+  if(p <= 55){ const c = LUDO_LANES[color][p - 51]; return [c[0] + 0.5, c[1] + 0.5]; }
+  const f = LUDO_FIN_POS[color];
+  return [f[0] + (ti % 2) * 0.38 - 0.19, f[1] + Math.floor(ti / 2) * 0.38 - 0.19];
+}
 function ludoBoardHTML(room, st, me){
-  const byCell = {}, byLane = {}, byBase = {}, finished = {};
-  (room.players || []).forEach(p => {
-    const toks = (st.tokens && st.tokens[p.id]) || [-1, -1, -1, -1];
-    toks.forEach((pos, ti) => {
-      const tok = {pid: p.id, color: p.color, ti};
-      if(pos === -1){ (byBase[p.color] = byBase[p.color] || []).push(tok); }
-      else if(pos <= 50){ const cell = (LUDO_OFF[p.color] + pos) % 52; (byCell[cell] = byCell[cell] || []).push(tok); }
-      else if(pos <= 55){ const rc = ludoLaneRC(p.color, pos).join(","); (byLane[rc] = byLane[rc] || []).push(tok); }
-      else { (finished[p.color] = finished[p.color] || []).push(tok); }
+  const players = room.players || [];
+  const cmOf = k => LUDO_COLORS.find(c => c.k === k);
+  const trackIdx = {}, laneColor = {};
+  LUDO_TRACK.forEach((c, i) => trackIdx[c[0] + "," + c[1]] = i);
+  Object.entries(LUDO_LANES).forEach(([k, cells]) => cells.forEach(c => laneColor[c[0] + "," + c[1]] = k));
+  let cells = "";
+  for(let r = 0; r < 15; r++) for(let c = 0; c < 15; c++){
+    let bg = "#fff", inner = "";
+    const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+    const quad = (r < 6 && c < 6) ? "red" : (r < 6 && c > 8) ? "blue" : (r > 8 && c < 6) ? "green" : (r > 8 && c > 8) ? "yellow" : null;
+    if(inCenter) bg = "transparent";
+    else if(quad){
+      const ir = quad === "red" || quad === "blue" ? r : r - 9;
+      const ic = quad === "red" || quad === "green" ? c : c - 9;
+      bg = (ir >= 1 && ir <= 4 && ic >= 1 && ic <= 4) ? "#fff" : cmOf(quad).bg;
+    }
+    else {
+      const ti = trackIdx[r + "," + c];
+      if(ti !== undefined){
+        if(LUDO_START_COLOR[ti]) bg = cmOf(LUDO_START_COLOR[ti]).bg;
+        else if(LUDO_STARS.includes(ti)) inner = `<span style="color:#8a8a8a; font-size:9px">★</span>`;
+      } else if(laneColor[r + "," + c]) bg = cmOf(laneColor[r + "," + c]).bg;
+    }
+    cells += `<div style="background:${bg}; border:1px solid rgba(0,0,0,.14); box-sizing:border-box; display:flex; align-items:center; justify-content:center">${inner}</div>`;
+  }
+  const tris = [["blue", "0 0, 100% 0, 50% 100%"], ["yellow", "100% 0, 100% 100%, 0 50%"], ["green", "0 100%, 100% 100%, 50% 0"], ["red", "0 0, 0 100%, 100% 50%"]]
+    .map(([k, poly]) => `<div style="position:absolute; left:40%; top:40%; width:20%; height:20%; background:${cmOf(k).bg}; clip-path:polygon(${poly})"></div>`).join("");
+  const spots = Object.entries(LUDO_BASE_SPOTS).map(([k, arr]) => arr.map(s =>
+    `<div style="position:absolute; left:${(s[1] + 0.5) / 15 * 100}%; top:${(s[0] + 0.5) / 15 * 100}%; width:5%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:${cmOf(k).bg}; box-shadow:inset 0 0 0 2px rgba(255,255,255,.65)"></div>`).join("")).join("");
+  const cur = players[st.turn];
+  const movable = (cur && cur.id === me.id && st.phase === "move" && room.status === "playing") ? ludoMovable(st, me.id, st.dice) : [];
+  const myColor = (players.find(p => p.id === me.id) || {}).color;
+  const groups = {};
+  players.forEach(p => { (st.tokens[p.id] || []).forEach((tp, ti) => { const pos = ludoTokenPos(p.color, tp, ti); const key = pos[0].toFixed(2) + "," + pos[1].toFixed(2); (groups[key] = groups[key] || []).push({p, ti, pos}); }); });
+  let toks = "";
+  Object.values(groups).forEach(g => {
+    g.forEach((t, gi) => {
+      const cm = cmOf(t.p.color);
+      const isMine = t.p.id === me.id, canMove = isMine && movable.includes(t.ti);
+      const n = g.length;
+      const off = n > 1 ? [(gi % 2) * 1.7 - 0.85, Math.floor(gi / 2) * 1.7 - 0.85] : [0, 0];
+      const size = n > 1 ? 4.3 : 6.1;
+      toks += `<div ${canMove ? `onclick="ludoMove('${room.id}', ${t.ti})"` : ""} title="${esc(t.p.name)}" style="position:absolute; left:${(t.pos[1] / 15 * 100) + off[0]}%; top:${(t.pos[0] / 15 * 100) + off[1]}%; width:${size}%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle at 35% 30%, ${cm.bg}ee, ${cm.bg}); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.45)${canMove ? "; cursor:pointer; animation:ludoPulse .8s infinite; z-index:5" : ""}"></div>`;
     });
   });
-  const cur = room.players[st.turn];
-  const myMove = st.phase === "move" && cur && me && cur.id === me.id;
-  const movable = myMove ? ludoMovable(st, me.id, st.dice) : [];
-  const tokHTML = (t, small) => {
-    const cm = LUDO_COLORS.find(c => c.k === t.color);
-    const isMov = myMove && t.pid === me.id && movable.includes(t.ti);
-    return `<span ${isMov ? `onclick="event.stopPropagation(); ludoMove('${room.id}', ${t.ti})"` : ""} style="display:inline-flex; align-items:center; justify-content:center; width:${small ? "11px" : "17px"}; height:${small ? "11px" : "17px"}; border-radius:50%; background:${cm.bg}; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.5); ${isMov ? "outline:3px solid #ffd94d; cursor:pointer; animation:afpulse 0.7s infinite alternate" : ""}"></span>`;
-  };
-  let h = `<style>@keyframes afpulse{from{transform:scale(1)}to{transform:scale(1.25)}}</style><div style="position:relative; width:100%; aspect-ratio:1; background:#0d2b1b; border-radius:16px; border:1px solid var(--line); overflow:hidden">`;
-  const cellPct = 100 / 14;
-  for(let i = 0; i < 52; i++){
-    const [r, c] = ludoCellRC(i);
-    const startColor = LUDO_COLORS.find(x => LUDO_OFF[x.k] === i);
-    const toks = byCell[i] || [];
-    h += `<div style="position:absolute; left:${c * cellPct}%; top:${r * cellPct}%; width:${cellPct}%; height:${cellPct}%; border:1px solid rgba(255,255,255,.14); background:${startColor ? startColor.bg + "55" : "rgba(255,255,255,.05)"}; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:1px">${toks.map(t => tokHTML(t, toks.length > 1)).join("")}</div>`;
-  }
-  ["red", "green", "yellow", "blue"].forEach(color => {
-    for(let p = 51; p <= 55; p++){
-      const [r, c] = ludoLaneRC(color, p);
-      const toks = byLane[r + "," + c] || [];
-      const cm = LUDO_COLORS.find(x => x.k === color);
-      h += `<div style="position:absolute; left:${c * cellPct}%; top:${r * cellPct}%; width:${cellPct}%; height:${cellPct}%; border:1px solid rgba(255,255,255,.14); background:${cm.bg}44; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:1px">${toks.map(t => tokHTML(t, toks.length > 1)).join("")}</div>`;
-    }
-  });
-  const bases = {red: [8, 1], green: [1, 1], yellow: [1, 8], blue: [8, 8]};
-  Object.keys(bases).forEach(color => {
-    const [br, bc] = bases[color];
-    const cm = LUDO_COLORS.find(x => x.k === color);
-    const toks = byBase[color] || [];
-    h += `<div style="position:absolute; left:${bc * cellPct}%; top:${br * cellPct}%; width:${5 * cellPct}%; height:${5 * cellPct}%; background:${cm.bg}30; border:1.5px solid ${cm.bg}; border-radius:12px; display:grid; grid-template-columns:1fr 1fr; align-items:center; justify-items:center; padding:6%">${toks.map(t => tokHTML(t, false)).join("")}</div>`;
-  });
-  const finCount = Object.values(finished).reduce((a, x) => a + x.length, 0);
-  h += `<div style="position:absolute; left:${5 * cellPct}%; top:${5 * cellPct}%; width:${4 * cellPct}%; height:${4 * cellPct}%; background:rgba(255,217,77,.13); border:1.5px solid #ffd94d; border-radius:12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:1px; font-size:15px">${finCount ? Object.keys(finished).map(color => finished[color].map(t => tokHTML(t, true)).join("")).join("") : "🏆"}</div>`;
-  h += `</div>`;
-  return h;
+  const faces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+  const cornerOf = {red: "top:1%; left:1%", blue: "top:1%; right:1%", green: "bottom:1%; left:1%", yellow: "bottom:1%; right:1%"};
+  const dice = players.map(p => {
+    const cm = cmOf(p.color);
+    const isTurn = cur && cur.id === p.id && room.status === "playing";
+    const mine = p.id === me.id;
+    const canRoll = mine && isTurn && st.phase === "roll";
+    const val = (st.lastDice && st.lastDice[p.id]) || null;
+    return `<div ${canRoll ? `onclick="ludoRoll('${room.id}')"` : ""} title="${esc(p.name)}" style="position:absolute; ${cornerOf[p.color]}; width:10.5%; aspect-ratio:1; background:#fff; border:2.5px solid ${cm.bg}; border-radius:18%; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; box-shadow:0 2px 8px rgba(0,0,0,.4); z-index:6; opacity:${isTurn ? 1 : 0.35}; ${canRoll ? "cursor:pointer; animation:ludoPulseD .8s infinite" : ""}">${val ? faces[val] : "🎲"}</div>`;
+  }).join("");
+  return `<div style="position:relative; width:100%; aspect-ratio:1; background:#fdfdf8; overflow:hidden">
+    <div style="position:absolute; inset:0; display:grid; grid-template-columns:repeat(15,1fr); grid-template-rows:repeat(15,1fr)">${cells}</div>
+    ${tris}${spots}${toks}${dice}
+  </div>`;
 }
+
 function ludoChatHTML(id){
   const msgs = (DB.ludoMsgs || []).filter(m => m.room_id === id).slice(-40);
   if(!msgs.length) return `<div class="empty">ما في كلام لسه — قولوا حاجة 🎤</div>`;
@@ -3744,22 +3760,15 @@ function vLudoRoom(){
     const cur = players[st.turn];
     const winner = st.winner ? players.find(p => p.id === st.winner) : null;
     const diceFaces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-    main = `<div class="card">
-      <div class="rowflex" style="flex-wrap:wrap; gap:6px">${players.map(p => { const cm = LUDO_COLORS.find(c => c.k === p.color); const isTurn = cur && cur.id === p.id && room.status === "playing"; return `<span class="pill" style="${isTurn ? "background:" + cm.bg + "; color:#fff" : ""}">${cm.em} ${esc(p.name)}${isTurn ? " — الدور عليهو" : ""}</span>`; }).join("")}</div>
-      <div style="margin-top:10px">${ludoBoardHTML(room, st, me)}</div>
-      ${room.status === "finished" ? `<div style="text-align:center; margin-top:10px"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز باللعبة! +٥٠ نقطة في لوحة الشرف</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
-      : `<div style="text-align:center; margin-top:12px">
-          <div style="font-size:44px; line-height:1">${st.dice ? diceFaces[st.dice] : "🎲"}</div>
-          <p class="mut" style="min-height:24px; line-height:1.8">${esc(st.log || "")}</p>
-          ${cur && cur.id === me.id && st.phase === "roll" ? `<button class="btn gold block" style="font-size:17px; padding:13px" onclick="ludoRoll('${room.id}')">🎲 ارمِ النرد</button>` : ""}
-          ${cur && cur.id === me.id && st.phase === "move" ? `<p><b>اختر القطعة الذهبية المتحركة عشان تتحرك ${st.dice} خطوات</b></p>` : ""}
-          ${!(cur && cur.id === me.id) ? `<p class="mut">منتظرين ${esc(cur ? cur.name : "")} يلعب…</p>` : ""}
-        </div>`}
-      <button class="btn block" style="margin-top:8px" onclick="stopLudoPoll(); go('games')">خروج من الغرفة (اللعبة بتكمل)</button>
+    main = `<div style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+    <div class="card" style="margin-top:10px">
+      ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز باللعبة! +٥٠ نقطة في لوحة الشرف</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
+      : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
+      <button class="btn block" style="margin-top:8px" onclick="stopLudoPoll(); go('games')">خروج (اللعبة بتكمل)</button>
     </div>`;
   }
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec" style="text-align:center">🎲 غرفة الليدو ${esc(room.code)}</h2>
+  <h2 class="sec" style="text-align:center">🎲 الليدو</h2>
   <div style="display:flex; gap:8px; margin-bottom:10px">
     <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
   </div>
@@ -4111,7 +4120,7 @@ function startLudoLocal(size){
   for(let i = 1; i < size; i++) players.push({id: "cpu" + i, name: names[i - 1], color: LUDO_COLORS[i].k, cpu: true});
   const tokens = {}; players.forEach(p => tokens[p.id] = [-1, -1, -1, -1]);
   _ludoLocal = {id: "local", code: "🤖", status: "playing", host_id: me.id, players,
-    state: {size, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, log: "لعبة ضد الكمبيوتر — دورك إنت أول"}};
+    state: {size, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, lastDice: {}, lastDice: {}, log: "لعبة ضد الكمبيوتر 🤖"}};
   go("ludoRoom", "local");
   playLudoFx({k: "start"});
 }
@@ -4128,17 +4137,10 @@ function vLudoLocal(){
   <div style="display:flex; gap:8px; margin-bottom:10px">
     <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
   </div>
-  <div class="card">
-    <div class="rowflex" style="flex-wrap:wrap; gap:6px">${players.map(p => { const cm = LUDO_COLORS.find(c => c.k === p.color); const isTurn = cur && cur.id === p.id && room.status === "playing"; return `<span class="pill" style="${isTurn ? "background:" + cm.bg + "; color:#fff" : ""}">${cm.em} ${esc(p.name)}${isTurn ? " — الدور عليهو" : ""}</span>`; }).join("")}</div>
-    <div style="margin-top:10px">${ludoBoardHTML(room, st, me)}</div>
-    ${room.status === "finished" ? `<div style="text-align:center; margin-top:10px"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز!${st.winner === me.id ? " +٥٠ نقطة في لوحة الشرف" : ""}</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
-    : `<div style="text-align:center; margin-top:12px">
-        <div style="font-size:44px; line-height:1">${st.dice ? diceFaces[st.dice] : "🎲"}</div>
-        <p class="mut" style="min-height:24px; line-height:1.8">${esc(st.log || "")}</p>
-        ${cur && !cur.cpu && st.phase === "roll" ? `<button class="btn gold block" style="font-size:17px; padding:13px" onclick="ludoRoll('local')">🎲 ارمِ النرد</button>` : ""}
-        ${cur && !cur.cpu && st.phase === "move" ? `<p><b>اختر القطعة الذهبية المتحركة</b></p>` : ""}
-        ${cur && cur.cpu ? `<p class="mut">الكمبيوتر بيفكر… 🤖</p>` : ""}
-      </div>`}
+  <div style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+  <div class="card" style="margin-top:10px">
+    ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز!${st.winner === me.id ? " +٥٠ نقطة في لوحة الشرف" : ""}</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
+    : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
     <button class="btn danger block" style="margin-top:8px" onclick="endLudoLocal()">إنهاء اللعبة</button>
   </div>`;
 }
@@ -4148,7 +4150,7 @@ function ludoLocalRoll(){
   const st = room.state, cur = room.players[st.turn];
   if(cur.cpu || st.phase !== "roll") return;
   const dice = 1 + Math.floor(Math.random() * 6);
-  st.dice = dice;
+  st.dice = dice; st.lastDice = Object.assign({}, st.lastDice, {[cur.id]: dice});
   if(dice === 6){ st.fx = {k: "six", ts: Date.now()}; playLudoFx(st.fx); }
   const mv = ludoMovable(st, cur.id, dice);
   st.phase = mv.length ? "move" : "pass";
@@ -4216,7 +4218,7 @@ function cpuPlay(){
   if(!cur.cpu) return;
   if(st.phase === "roll"){
     const dice = 1 + Math.floor(Math.random() * 6);
-    st.dice = dice;
+    st.dice = dice; st.lastDice = Object.assign({}, st.lastDice, {[cur.id]: dice});
     if(dice === 6){ st.fx = {k: "six", ts: Date.now()}; playLudoFx(st.fx); }
     const mv = ludoMovable(st, cur.id, dice);
     st.phase = mv.length ? "move" : "pass";
