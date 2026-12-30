@@ -230,7 +230,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-20";
+const APP_VERSION = "2026-12-30-21";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -319,6 +319,23 @@ async function loadAll(){
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts};
+  stampDelivered();
+}
+function ticksHTML(x){
+  if(x.read_at && (x.group_id || showReadOn())) return ` · <span style="color:#53bdeb; font-weight:900" title="اتقرأت">✓✓</span>`;
+  if(x.delivered_at) return ` · <span style="opacity:.8" title="وصلت">✓✓</span>`;
+  return ` · <span style="opacity:.8" title="اترسلت">✓</span>`;
+}
+function stampDelivered(){
+  try{
+    const me = currentMember(); if(!me || !DB || !DB.messages) return;
+    const myGroupIds = (DB.gmembers || []).filter(gm => gm.member_id === me.id).map(gm => gm.group_id);
+    const ids = DB.messages.filter(x => x.sender_id !== me.id && !x.delivered_at && (x.recipient_id === me.id || (x.group_id && myGroupIds.includes(x.group_id)))).map(x => x.id);
+    if(!ids.length) return;
+    const now = new Date().toISOString();
+    ids.forEach(id => { const m = DB.messages.find(x => x.id === id); if(m) m.delivered_at = now; });
+    sb.from("messages").update({delivered_at: now}).in("id", ids).then(() => {}, () => {});
+  }catch(e){}
 }
 
 /* ================= الثيمات والتصميم ================= */
@@ -1531,7 +1548,7 @@ function vNotifs(){
 /* ================= الرسائل ================= */
 function unreadMsgCount(){
   const me = currentMember(); if(!me) return 0;
-  return (DB.messages || []).filter(x => x.recipient_id === me.id && !x.read_at).length;
+  return (DB.messages || []).filter(x => isUnreadForMe(x)).length;
 }
 function callsListHTML(){
   const me = currentMember(); if(!me) return "";
@@ -1573,7 +1590,7 @@ function vMessages(){
     if(dts && new Date(x.created_at) <= new Date(dts)) return;
     if(!byPartner[other]) byPartner[other] = {last: x, unread: 0};
     if(new Date(x.created_at) > new Date(byPartner[other].last.created_at)) byPartner[other].last = x;
-    if(x.recipient_id === me.id && !x.read_at) byPartner[other].unread++;
+    if(isUnreadForMe(x)) byPartner[other].unread++;
   });
   const convs = Object.keys(byPartner).map(id => ({m: memberById(id), ...byPartner[id]})).filter(c => c.m)
     .sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
@@ -1695,7 +1712,8 @@ function vMsgSettings(){
     ${p.lockChats ? `<button class="btn block" onclick="lockChatsNow()">🔒 اقفل الدردشات الآن</button>` : ""}
     <div class="rowflex" style="padding:10px 0; border-top:1px solid var(--line)"><span style="flex:1">🙈 إخفاء نص الرسائل في قائمة المحادثات</span><button class="btn small ${p.hidePreview ? "gold" : ""}" onclick="togglePriv('hidePreview')">${p.hidePreview ? "مفعّل ✅" : "معطّل"}</button></div>
     <div class="rowflex" style="padding:10px 0; border-top:1px solid var(--line)"><span style="flex:1">🔕 إخفاء شارة الرسائل الجديدة</span><button class="btn small ${p.hideBadges ? "gold" : ""}" onclick="togglePriv('hideBadges')">${p.hideBadges ? "مفعّل ✅" : "معطّل"}</button></div>
-    <p class="mut" style="margin-top:6px">ولكل دردشة إعداداتها الخاصة من زر ☰ داخل الدردشة نفسها: تغيير الخلفية، كتم المحادثة، إخفاؤها، وحظر العضو.</p>
+    <div class="rowflex" style="padding:10px 0; border-top:1px solid var(--line)"><span style="flex:1">👁️ إظهار قراءة الرسائل (الصح الأزرق ✓✓)</span><button class="btn small ${p.showRead === false ? "" : "gold"}" onclick="togglePriv('showRead')">${p.showRead === false ? "معطّل" : "مفعّل ✅"}</button></div>
+    <p class="mut" style="margin-top:6px">لو عطّلت إظهار القراءة: الطرف التاني ما بيشوف الصح الأزرق لما تقرأ رسائلو، وإنت كمان ما بتشوفو على رسائلك — وفي القروبات القراءة بتظهر دائماً زي الواتساب. ولكل دردشة إعداداتها الخاصة من زر ☰ داخل الدردشة نفسها: تغيير الخلفية، كتم المحادثة، إخفاؤها، وحظر العضو.</p>
   </div>
   ${hiddenListHTML(me) || `<div class="card"><span class="mut">ما في دردشات مخفية.</span></div>`}`;
   window.scrollTo(0, 0);
@@ -2099,7 +2117,7 @@ function vGroupChat(){
     ${thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
       : x.sender_id === me.id
-      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div>${msgReactsHTML(x.id)}</div>`
+      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${ticksHTML(x)}</div>${msgReactsHTML(x.id)}</div>`
       : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')"><div style="color:var(--gold); font-size:12px; font-weight:800">${esc((memberById(x.sender_id) || {}).name || "عضو")}</div>${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div>${msgReactsHTML(x.id)}</div>`).join("")
     : `<div class="empty">القروب فاضي — ابدأ الكلام 👋</div>`}
     </div>
@@ -2193,6 +2211,14 @@ function setChatPriv(patch){
   const all = chatLocal("af_chatprivacy_v1", {});
   all[me.id] = Object.assign({}, all[me.id] || {}, patch);
   chatLocalSet("af_chatprivacy_v1", all);
+}
+function showReadOn(){ return chatPriv().showRead !== false; }
+function myDmReadMap(){ const me = currentMember(); const all = chatLocal("af_dread_v1", {}); return me ? (all[me.id] || {}) : {}; }
+function markDmLocalRead(pid){ const me = currentMember(); if(!me) return; const all = chatLocal("af_dread_v1", {}); all[me.id] = all[me.id] || {}; all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_dread_v1", all); }
+function isUnreadForMe(x){
+  const me = currentMember(); if(!me || x.recipient_id !== me.id || x.read_at) return false;
+  const ts = myDmReadMap()[x.sender_id];
+  return !(ts && new Date(x.created_at) <= new Date(ts));
 }
 function chatUnlocked(){ try{ return sessionStorage.getItem("af_chatunlocked") === "1"; }catch(e){ return false; } }
 function setChatUnlocked(v){ try{ v ? sessionStorage.setItem("af_chatunlocked", "1") : sessionStorage.removeItem("af_chatunlocked"); }catch(e){} }
@@ -2438,7 +2464,7 @@ function vChat(){
     : thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
       : x.sender_id === me.id
-      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div>${msgReactsHTML(x.id)}</div>`
+      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${ticksHTML(x)}</div>${msgReactsHTML(x.id)}</div>`
       : `<div class="chatOther" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none${x.media_type === "sticker" ? "; background:transparent; border-color:transparent" : ""}" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${x.is_forwarded ? `<div style="font-size:11px; opacity:.85">↪️ محوّلة</div>` : ""}${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div>${msgReactsHTML(x.id)}</div>`).join("")
     : `<div class="empty">ابدأ المحادثة مع ${esc(partner.name)}</div>`}
     </div>
@@ -2460,10 +2486,13 @@ function vChat(){
   if(th) setTimeout(() => { th.scrollTop = th.scrollHeight; const cb = document.getElementById("chat_body"); if(cb) composerType(cb); }, 30);
   if(_chatMarkedFor !== partner.id){
     _chatMarkedFor = partner.id;
-    const unread = (DB.messages || []).filter(x => x.recipient_id === me.id && x.sender_id === partner.id && !x.read_at);
-    if(unread.length){
-      sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", me.id).eq("sender_id", partner.id).is("read_at", null)
-        .then(() => loadAll().then(() => updateChrome()).catch(() => {}), () => {});
+    markDmLocalRead(partner.id);
+    if(showReadOn()){
+      const unread = (DB.messages || []).filter(x => x.recipient_id === me.id && x.sender_id === partner.id && !x.read_at);
+      if(unread.length){
+        sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", me.id).eq("sender_id", partner.id).is("read_at", null)
+          .then(() => loadAll().then(() => updateChrome()).catch(() => {}), () => {});
+      }
     }
   }
 }
