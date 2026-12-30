@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-36";
+const APP_VERSION = "2026-12-30-37";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -537,7 +537,7 @@ function render(){
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
-    settings: vSettings, admin: vAdmin, adminPage: vAdminPage
+    settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal
   };
   (V[view] || vHome)();
   updateChrome();
@@ -711,6 +711,42 @@ function stepsHTML(active){
   };
   return `<div class="steps">${st(1, "طلب التسجيل")}<div class="stepline"></div>${st(2, "موافقة الإدارة")}<div class="stepline"></div>${st(3, "تسجيل الدخول")}</div>`;
 }
+
+/* ================= سياسة الخصوصية وشروط الاستخدام ================= */
+function vLegal(){
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec" style="text-align:center">📜 سياسة الخصوصية وشروط الاستخدام</h2>
+  <div class="card">
+    <h3 style="margin-top:0">🔒 سياسة الخصوصية</h3>
+    <p style="line-height:1.9">تطبيق «اشكانية» مجتمع خاص لأهل قرية أشكان، والتسجيل فيه بموافقة الإدارة. الصفحة دي بتوضح ببساطة: شنو البيانات البنجمعها، وليه، ومنو بيشوفها، وحقوقك عليها.</p>
+    <p style="line-height:1.9"><b>البيانات البنجمعها:</b></p>
+    <ul style="line-height:2; padding-inline-start:20px; margin:0">
+      <li>الاسم الحقيقي ورقم الجوال — عشان نعرفك ونفتح ليك حسابك.</li>
+      <li>صورتك الشخصية ونبذتك لو أضفتهم في صفحتك.</li>
+      <li>المحتوى البتنشرو: المنشورات والتعليقات والصور والرسائل داخل التطبيق.</li>
+      <li>بيانات تقنية بسيطة لتشغيل التطبيق وحفظ دخولك على جهازك.</li>
+    </ul>
+    <p style="line-height:1.9"><b>بنستخدمها ليه؟</b> لتشغيل التطبيق بس: الدخول، التواصل بين الأعضاء، الإشعارات، وحماية المجتمع من الإساءة. <b>ما بنبيع بياناتك لأي جهة، وما في إعلانات ولا تتبّع لأغراض تسويقية.</b></p>
+    <p style="line-height:1.9"><b>منو بيشوف بياناتك؟</b> الأعضاء المسجلون والمقبولة طلباتهم بس — بيشوفوا اسمك وصورتك ومنشوراتك جوه التطبيق، ورقم جوالك بيظهر في سياق المراسلة والمكالمات داخل التطبيق. الزوار من بره ما بيقدروا يفتحوا أي محتوى.</p>
+    <p style="line-height:1.9"><b>رقمك السري</b> محفوظ مشفّراً — لا الإدارة ولا أي زول بيقدر يشوفو، ولو نسيتو الإدارة بتصفّرو ليك وبتختار واحد جديد بنفسك.</p>
+    <p style="line-height:1.9"><b>التخزين:</b> البيانات محفوظة على خوادم مزوّد خدمة سحابية (Supabase) في أوروبا، وبنتعامل معاها بعناية وبأذونات مقيدة.</p>
+    <p style="line-height:1.9"><b>حقوقك:</b> من حقك في أي وقت تطلب حذف حسابك وبياناتك نهائياً، أو تصحيح اسمك — راسلنا من صفحة «إدارة اشكانية» (خانة الشكاوى والملاحظات) وبننفذ طلبك.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">📋 شروط الاستخدام</h3>
+    <ul style="line-height:2; padding-inline-start:20px; margin:0">
+      <li>التسجيل بالاسم الحقيقي الكامل، وفتح الحساب بموافقة الإدارة.</li>
+      <li>إنت المسؤول قانونياً عن أي منشور أو تعليق أو رسالة تكتبها من حسابك.</li>
+      <li>ممنوع: الإساءة أو التشهير بأي شخص، المحتوى المخالف للقانون أو الآداب العامة، انتحال شخصية غيرك، ونشر معلومات خاصة بناس تانيين بدون إذنهم.</li>
+      <li>التطبيق فيه فلترة تلقائية للألفاظ غير اللائقة، وللإدارة حق حذف أي محتوى مخالف وإيقاف حساب صاحبه دون إشعار مسبق عند التكرار.</li>
+      <li>الأخبار والمقاطع البتنشرها الإدارة تلقائياً منقولة من مصادر عامة وروابطها مرفقة معها؛ بنحرص على المصادر الموثوقة، ودقة الخبر مسؤولية مصدره الأصلي.</li>
+      <li>الخدمة مجانية ومقدَّمة «كما هي» لخدمة أهل القرية، وقد تتعدل أو تتوقف لأسباب فنية.</li>
+      <li>قد نحدّث هذه الشروط، وأي تحديث جوهري بنعلن عنو داخل التطبيق، واستمرارك في الاستخدام بعدها يعني موافقتك.</li>
+    </ul>
+    <p style="line-height:1.9">لأي سؤال عن الخصوصية أو الشروط: صفحة «إدارة اشكانية» من قائمة ☰ أو من منشورات الإدارة.</p>
+  </div>
+  <p class="mut" style="text-align:center">آخر تحديث: 30 ديسمبر 2026</p>`;
+}
 function vRegister(){
   const s = pendingState();
   if(s && !getSession()){
@@ -759,6 +795,7 @@ function vRegister(){
     <p class="mut" style="margin:4px 0 0">اكتب الرقم بدون الصفر الأول وبدون المفتاح — بيتركّب مع مفتاح الدولة تلقائياً وبيتسجل كاملاً بالمفتاح.</p>
     <label class="f">الرقم السري (٤ أرقام على الأقل)</label><input class="inp" id="r_pin" type="password" inputmode="numeric" autocomplete="new-password">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="r_pin2" type="password" inputmode="numeric" autocomplete="new-password">
+    <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0; line-height:1.8; cursor:pointer"><input type="checkbox" id="r_agree" style="width:20px; height:20px; margin-top:3px; flex:none"> <span>أوافق على <span style="text-decoration:underline; color:var(--gold)" onclick="event.preventDefault(); go('legal')">سياسة الخصوصية وشروط الاستخدام</span> الخاصة بتطبيق اشكانية</span></label>
     ${msgHTML("r_msg")}
     <button class="btn gold block" id="r_btn" onclick="submitRegister()">طلب التسجيل</button>
     <button class="btn block" onclick="go('login')">عندك حساب؟ تسجيل الدخول</button>
@@ -775,6 +812,7 @@ async function submitRegister(){
     if(!/^\+\d{8,16}$/.test(phone)) return showMsg("r_msg", "أدخل رقم جوال صحيح واختر مفتاح دولة الرقم");
     if(!/^\d{4,12}$/.test(pin)) return showMsg("r_msg", "الرقم السري يجب أن يكون ٤–١٢ رقماً");
     if(pin !== pin2) return showMsg("r_msg", "الرقم السري وتأكيده غير متطابقين");
+    if(!document.getElementById("r_agree").checked) return showMsg("r_msg", "لازم توافق على سياسة الخصوصية وشروط الاستخدام أولاً");
     if((DB.members || []).some(m => m.phone && waNum(m.phone) === waNum(phone)))
       return showMsg("r_msg", "رقم الجوال دا مسجل عندو حساب — ادخل من «تسجيل الدخول»");
     if(findMemberByName(name))
@@ -2785,6 +2823,7 @@ function vSettings(){
       ${msgHTML("adm_msg")}
       <button class="btn gold block" onclick="setupAdminPin()">تعيين الرقم السري للإدارة</button>`}
   </div>` : ""}
+  <div class="card" style="cursor:pointer" onclick="go('legal')"><div class="rowflex"><span style="font-size:20px">📜</span><b style="flex:1">سياسة الخصوصية وشروط الاستخدام</b><span class="mut">‹</span></div></div>
   ${me ? `<button class="btn danger block" onclick="logout()">🚪 تسجيل الخروج</button>` : ""}`;
 }
 function pageToggleRow(field, label, on){
