@@ -146,6 +146,16 @@ html.noanim *, html.noanim *::before, html.noanim *::after{transition:none !impo
 @media (max-width:480px){ .apphead h1{font-size:26px} }
 @keyframes ludoPulse{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.22)}}
 @keyframes ludoPulseD{0%{transform:scale(1)}50%{transform:scale(1.14)}}
+body.gameFull{overflow:hidden}
+body.gameFull .apphead, body.gameFull #tabbar, body.gameFull #topbar, body.gameFull #homehead{display:none !important}
+body.gameFull .wrap{height:100dvh; max-height:100dvh; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 !important}
+body.gameFull .ludoBoardWrap{width:100% !important; margin:0 !important}
+body.gameFull .ludoChatCard{flex:1; min-height:0; display:flex; flex-direction:column}
+body.gameFull #ludoChatBox{flex:1; max-height:none !important; min-height:40px}
+.ludoExitBtn{position:fixed; top:calc(env(safe-area-inset-top, 0px) + 10px); inset-inline-start:10px; z-index:600; width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; border:1px solid rgba(255,255,255,.4); font-size:21px; cursor:pointer; opacity:.28; transition:opacity .25s; display:flex; align-items:center; justify-content:center}
+.ludoExitBtn.show{opacity:1}
+.ludoSndBtn{position:fixed; top:calc(env(safe-area-inset-top, 0px) + 10px); inset-inline-end:10px; z-index:600; width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; border:1px solid rgba(255,255,255,.4); font-size:20px; cursor:pointer; opacity:.28; transition:opacity .25s; display:flex; align-items:center; justify-content:center}
+.ludoSndBtn.show{opacity:1}
 @keyframes diceShake{0%{transform:rotate(-14deg) translate(0,0)}25%{transform:rotate(10deg) translate(1px,-2px)}50%{transform:rotate(-8deg) translate(-2px,1px)}75%{transform:rotate(12deg) translate(2px,2px)}100%{transform:rotate(-10deg) translate(-1px,-1px)}}
 </style>
 </head>
@@ -246,7 +256,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-47";
+const APP_VERSION = "2026-12-30-48";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -533,6 +543,7 @@ function render(){
   const _locked = CHAT_VIEWS.includes(view);
   if(_locked && !window._wasLocked) window._lockScrollY = window.scrollY || 0;
   document.body.classList.toggle("chatLock", _locked);
+  document.body.classList.toggle("gameFull", view === "ludoRoom");
   if(!_locked && window._wasLocked) window.scrollTo(0, window._lockScrollY || 0);
   window._wasLocked = _locked;
   applyDesign();
@@ -3743,6 +3754,19 @@ async function ludoVoiceToggle(id){
     if(btn){ btn.textContent = "⏹️"; btn.style.background = "#d8402e"; }
   }catch(e){ alert("لازم تسمح بالميكروفون عشان ترسل صوتية"); }
 }
+function ludoFullChrome(){
+  return `<button class="ludoExitBtn" id="ludoExitBtn" onclick="event.stopPropagation(); ludoExitFull()" title="خروج">✕</button><button class="ludoSndBtn" id="ludoSndBtn" onclick="event.stopPropagation(); ludoSndToggle()" title="الصوت">${ludoSndOn() ? "🔊" : "🔇"}</button>`;
+}
+function ludoExitFull(){
+  if(viewArg === "local"){ endLudoLocal(); return; }
+  stopLudoPoll(); go("games");
+}
+let _exitShowT = null;
+function ludoTapShowExit(){
+  ["ludoExitBtn", "ludoSndBtn"].forEach(id => { const b = document.getElementById(id); if(b) b.classList.add("show"); });
+  if(_exitShowT) clearTimeout(_exitShowT);
+  _exitShowT = setTimeout(() => { ["ludoExitBtn", "ludoSndBtn"].forEach(id => { const b = document.getElementById(id); if(b) b.classList.remove("show"); }); }, 2600);
+}
 function vLudoRoom(){
   const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
   if(viewArg === "local"){ vLudoLocal(); return; }
@@ -3773,20 +3797,17 @@ function vLudoRoom(){
     const cur = players[st.turn];
     const winner = st.winner ? players.find(p => p.id === st.winner) : null;
     const diceFaces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-    main = `<div style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+    main = `<div class="ludoBoardWrap" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
     <div class="card" style="margin-top:10px">
       ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز باللعبة! +٥٠ نقطة في لوحة الشرف</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
       : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
       <button class="btn block" style="margin-top:8px" onclick="stopLudoPoll(); go('games')">خروج (اللعبة بتكمل)</button>
     </div>`;
   }
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec" style="text-align:center">🎲 الليدو</h2>
-  <div style="display:flex; gap:8px; margin-bottom:10px">
-    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
-  </div>
+  $app.innerHTML = ludoFullChrome() + `
+  <div onclick="ludoTapShowExit()">
   ${main}
-  <div class="card">
+  <div class="card ludoChatCard">
     <b>💬 كلام الغرفة — نص وصوتيات 🎤</b>
     <div id="ludoChatBox" style="max-height:260px; overflow-y:auto; margin-top:6px">${ludoChatHTML(room.id)}</div>
     <div style="display:flex; gap:6px; margin-top:10px">
@@ -3795,6 +3816,7 @@ function vLudoRoom(){
       <button class="btn" id="ludo_mic" onclick="ludoVoiceToggle('${room.id}')" title="رسالة صوتية">🎤</button>
     </div>
     <p class="mut" style="font-size:12px; margin-bottom:0">اضغط 🎤 للتسجيل و⏹️ للإرسال — صوتك بيصل اللاعبين طوالي.</p>
+  </div>
   </div>
   <script>setTimeout(() => { const b = document.getElementById("ludoChatBox"); if(b) b.scrollTop = b.scrollHeight; }, 60)<\/script>`;
 }
@@ -4189,16 +4211,14 @@ function vLudoLocal(){
   const cur = players[st.turn];
   const winner = st.winner ? players.find(p => p.id === st.winner) : null;
   const diceFaces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec" style="text-align:center">🎲 ليدو ضد الكمبيوتر 🤖</h2>
-  <div style="display:flex; gap:8px; margin-bottom:10px">
-    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
-  </div>
-  <div style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
-  <div class="card" style="margin-top:10px">
+  $app.innerHTML = ludoFullChrome() + `
+  <div onclick="ludoTapShowExit()">
+  <div class="ludoBoardWrap" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+  <div class="card" style="margin:10px 14px 0">
     ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز!${st.winner === me.id ? " +٥٠ نقطة في لوحة الشرف" : ""}</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
     : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
     <button class="btn danger block" style="margin-top:8px" onclick="endLudoLocal()">إنهاء اللعبة</button>
+  </div>
   </div>`;
 }
 function endLudoLocal(){ if(_cpuTimer){ clearTimeout(_cpuTimer); _cpuTimer = null; } _ludoLocal = null; stopLudoMusic(); go("games"); }
