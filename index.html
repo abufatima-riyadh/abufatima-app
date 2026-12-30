@@ -209,7 +209,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-14";
+const APP_VERSION = "2026-12-30-15";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -271,7 +271,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -292,12 +292,12 @@ async function loadAll(){
     q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => []),
     q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => []),
     T("chat_blocks"),
-    T("chat_groups"), T("chat_group_members")
+    T("chat_groups"), T("chat_group_members"), T("name_change_requests")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs};
 }
 
 /* ================= الثيمات والتصميم ================= */
@@ -600,8 +600,9 @@ function vRegister(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📝 طلب تسجيل جديد</h2>
   <div class="card">
-    <p class="mut" style="margin-top:0; line-height:1.9">ثلاث خانات بس: اسمك ورقم جوالك ورقم سري بتختارو إنت. طلبك بيصل الإدارة، وبعد الموافقة بيجيك إشعار وبتدخل بنفس الاسم والرقم السري.</p>
-    <label class="f">الاسم الكامل</label><input class="inp" id="r_name" autocomplete="name">
+    <p class="mut" style="margin-top:0; line-height:1.9">ثلاث خانات بس: اسمك ورقم جوالك ورقم سري بتختارو إنت. طلبك بيصل الإدارة، وبعد الموافقة بيجيك إشعار وبتدخل بنفس الاسم والرقم السري. سجّل باسمك الحقيقي — تغيير الاسم بعدين بيكون بطلب من إعدادات صفحتك وموافقة الإدارة.</p>
+    <label class="f">الاسم الحقيقي الكامل (بيظهر للأعضاء زي ما هو)</label><input class="inp" id="r_name" autocomplete="name">
+    <p style="margin:2px 0 0; line-height:1.9; color:#e8a13a">⚠️ أي اسم مستعار أو لقب بيترفض من الإدارة قبل فتح الحساب — ادخل باسمك الحقيقي.</p>
     <label class="f">رقم الجوال</label><input class="inp" id="r_phone" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
     <label class="f">الرقم السري (٤ أرقام على الأقل)</label><input class="inp" id="r_pin" type="password" inputmode="numeric" autocomplete="new-password">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="r_pin2" type="password" inputmode="numeric" autocomplete="new-password">
@@ -2078,6 +2079,12 @@ function vSettings(){
   <div class="card">
     <b>👤 بياناتي وصفحتي</b>
     <div class="rowflex" style="margin-top:10px">${avatarHTML(me)}<div><b>${esc(me.name)}</b><div class="mut">${esc(me.phone || "")}</div></div></div>
+    <label class="f">✏️ تغيير اسمي (بموافقة الإدارة)</label>
+    <p class="mut" style="line-height:1.9; margin:2px 0 6px">الاسم الجديد لازم يكون اسمك الحقيقي — الأسماء المستعارة والألقاب بتترفض من الإدارة.</p>
+    ${(() => { const pr = (DB.nameReqs || []).find(r => r.member_id === me.id && r.status === "pending"); return pr
+      ? `<p class="mut" style="line-height:1.9">⏳ عندك طلب قيد الانتظار: تغيير الاسم إلى «${esc(pr.new_name)}» — أول ما الإدارة توافق بيظهر اسمك الجديد.</p>`
+      : `<input class="inp" id="pf_newname" placeholder="اكتب اسمك الحقيقي الجديد">
+    <button class="btn small" onclick="requestNameChange()">إرسال طلب تغيير الاسم للإدارة</button>`; })()}
     <label class="f">صورتي الشخصية</label>
     <input class="inp" id="pf_photo" type="file" accept="image/*">
     <button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
@@ -2139,6 +2146,20 @@ async function toggleMyPageSetting(field){
     await q(sb.from("members").update({[field]: !(me[field] !== false)}).eq("id", me.id));
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function requestNameChange(){
+  const me = currentMember(); if(!me) return;
+  const el = document.getElementById("pf_newname");
+  const nn = (el ? el.value : "").trim();
+  if(nn.length < 3) return showMsg("pf_msg", "اكتب الاسم الجديد كامل — ٣ أحرف على الأقل");
+  if(nn === me.name) return showMsg("pf_msg", "دا اسمك الحالي نفسه");
+  if(badWordHit(nn)) return showMsg("pf_msg", CLEAN_MSG);
+  if((DB.nameReqs || []).some(r => r.member_id === me.id && r.status === "pending")) return showMsg("pf_msg", "عندك طلب قيد الانتظار لسه");
+  try{
+    await q(sb.from("name_change_requests").insert({member_id: me.id, new_name: nn, status: "pending"}));
+    await loadAll(); render();
+    showMsg("pf_msg", "وصل طلبك للإدارة ✅ — اسمك بيتغير أول ما توافق", true);
+  }catch(e){ showMsg("pf_msg", "حدث خطأ: " + e.message); }
 }
 async function saveMyBio(){
   try{
@@ -2251,7 +2272,7 @@ function vAdmin(){
     $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">🔐 لوحة الإدارة مقفلة — افتحها من «الإعدادات ← الإدارة» برقم الإدارة السري.</div></div>`;
     return;
   }
-  const pending = (DB.requests || []).filter(r => r.status === "pending").length;
+  const pending = (DB.requests || []).filter(r => r.status === "pending").length + (DB.nameReqs || []).filter(r => r.status === "pending").length;
   const tab = (k, label, badge) => `<button class="btn small ${_adminTab === k ? "gold" : ""}" onclick="_adminTab = '${k}'; render()">${label}${badge ? ` (${badge})` : ""}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🔐 لوحة إدارة اشكانية</h2>
@@ -2264,6 +2285,35 @@ function vAdmin(){
     <button class="btn small danger" onclick="lockAdmin()">🔒 قفل الإدارة</button>
   </div>
   ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : adminPinHTML()}`;
+}
+function adminNameReqsHTML(){
+  const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
+  const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
+  if(!pend.length && !hist.length) return "";
+  return `<h2 class="sec">✏️ طلبات تغيير الاسم</h2>
+  ${pend.length ? pend.map(r => { const m = memberById(r.member_id); return `<div class="card"><div class="rowflex"><div style="flex:1"><b>${esc(m ? m.name : "عضو محذوف")}</b> <span class="mut">➡️</span> <b>${esc(r.new_name)}</b><div class="mut">${fmtDateTime(r.created_at)}</div></div></div>
+  <div class="rowflex" style="margin-top:8px; gap:8px"><button class="btn primary" style="flex:1" onclick="approveNameReq('${r.id}')">✅ موافقة وتغيير الاسم</button><button class="btn danger" style="flex:1" onclick="rejectNameReq('${r.id}')">رفض</button></div></div>`; }).join("") : `<div class="card"><div class="empty">ما في طلبات تغيير اسم بانتظار الموافقة</div></div>`}
+  ${hist.length ? hist.map(r => { const m = memberById(r.member_id); return `<div class="card"><div class="rowflex"><div style="flex:1"><b>${esc(m ? m.name : "عضو")}</b> <span class="mut">➡️</span> ${esc(r.new_name)}</div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`; }).join("") : ""}`;
+}
+async function approveNameReq(id){
+  const r = (DB.nameReqs || []).find(x => x.id === id); if(!r) return;
+  const m = memberById(r.member_id); if(!m) return alert("العضو ما موجود");
+  if(!confirm("تغيير اسم «" + m.name + "» إلى «" + r.new_name + "»؟")) return;
+  try{
+    await q(sb.from("members").update({name: r.new_name}).eq("id", r.member_id));
+    await q(sb.from("name_change_requests").update({status: "approved"}).eq("id", id));
+    recordNotif("تغيير الاسم", "وافقت الإدارة على تغيير اسمك إلى «" + r.new_name + "» ✅", "name", r.member_id);
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function rejectNameReq(id){
+  const r = (DB.nameReqs || []).find(x => x.id === id); if(!r) return;
+  if(!confirm("رفض طلب تغيير الاسم دا؟")) return;
+  try{
+    await q(sb.from("name_change_requests").update({status: "rejected"}).eq("id", id));
+    recordNotif("تغيير الاسم", "الإدارة ما وافقت على طلب تغيير الاسم — اسمك فضل زي ما هو 🙏", "name", r.member_id);
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function adminRequestsHTML(){
   const pend = (DB.requests || []).filter(r => r.status === "pending");
@@ -2279,7 +2329,8 @@ function adminRequestsHTML(){
       <button class="btn danger" style="flex:1" onclick="rejectRequest('${r.id}')">رفض</button>
     </div>
   </div>`).join("") : `<div class="card"><div class="empty">ما في طلبات بانتظار الموافقة</div></div>`}
-  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}`;
+  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}
+  ${adminNameReqsHTML()}`;
 }
 async function approveRequest(id){
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
