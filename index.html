@@ -204,7 +204,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-5";
+const APP_VERSION = "2026-12-30-6";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -354,6 +354,7 @@ function secIcon(k){ const d = secDef(k); return d ? d.ic : "📌"; }
 /* ================= التنقل والعرض ================= */
 function go(v, arg, isBack){
   _chatMenu = false; _chatBgPick = false;
+  if(v !== "messages") _showHidden = false;
   if(!isBack && view !== v) navStack.push({view, viewArg});
   view = v; if(arg !== undefined) viewArg = arg;
   render();
@@ -1489,6 +1490,7 @@ function vMessages(){
     .sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
+  ${hiddenListHTML(me)}
   <div class="card">
     <b>✉️ رسالة جديدة</b>
     <input class="inp" id="msg_q" placeholder="ابحث باسم العضو…" oninput="renderMsgPicker()">
@@ -1538,6 +1540,20 @@ function hideChatLocal(pid){
   const all = chatLocal("af_chathide_v1", {}); all[me.id] = all[me.id] || {};
   all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_chathide_v1", all);
   _chatMenu = false; go("messages");
+}
+let _showHidden = false;
+function toggleHiddenList(){ _showHidden = !_showHidden; render(); }
+function hiddenListHTML(me){
+  const hm = myHideMap();
+  const ids = Object.keys(hm).filter(pid => memberById(pid) && (DB.messages || []).some(x => (x.sender_id === pid && x.recipient_id === me.id) || (x.sender_id === me.id && x.recipient_id === pid)));
+  if(!ids.length) return "";
+  return `<div class="card">
+    <button class="btn block" onclick="toggleHiddenList()">🙈 الدردشات المخفية (${ids.length})</button>
+    ${_showHidden ? ids.map(pid => { const m = memberById(pid); return `<div class="rowflex" style="padding:9px 0; border-top:1px solid var(--line)">
+      <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('chat', '${pid}')">${avatarHTML(m, "sm")}<b>${esc(m.name)}</b></div>
+      <button class="btn small gold" onclick="unhideChatLocal('${pid}')">👁️ إظهار الدردشة</button>
+    </div>`; }).join("") : ""}
+  </div>`;
 }
 function unhideChatLocal(pid){
   const me = currentMember(); if(!me) return;
@@ -1589,8 +1605,8 @@ function vChat(){
       <button onclick="go('memberPage', '${partner.id}')">👤 صفحة العضو</button>
       <button onclick="toggleBgPick()">🖼️ تغيير خلفية الدردشة</button>
       <button onclick="toggleChatMute('${partner.id}')">${muted ? "🔔 إلغاء كتم المحادثة" : "🔕 كتم المحادثة"}</button>
-      <button onclick="hideChatLocal('${partner.id}')">🗑️ إخفاء المحادثة من جهازي</button>
-      ${hideTs ? `<button onclick="unhideChatLocal('${partner.id}')">👁️ إظهار الرسائل القديمة</button>` : ""}
+      <button onclick="hideChatLocal('${partner.id}')">🙈 إخفاء الدردشة</button>
+      ${hideTs ? `<button onclick="unhideChatLocal('${partner.id}')">👁️ إظهار الدردشة</button>` : ""}
       ${iBlk ? `<button onclick="unblockPartner('${partner.id}')">↩️ إلغاء الحظر</button>` : `<button onclick="blockPartner('${partner.id}')">🚫 حظر العضو</button>`}
     </div>` : ""}
     ${_chatBgPick ? `<div class="card" style="margin:10px; position:relative; z-index:405">
