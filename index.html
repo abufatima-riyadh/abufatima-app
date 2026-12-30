@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-39";
+const APP_VERSION = "2026-12-30-40";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -542,7 +542,8 @@ function render(){
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory, game_xo: vGameXO,
-    ludoLobby: vLudoLobby, ludoRoom: vLudoRoom, ludoInvite: vLudoInvite
+    ludoLobby: vLudoLobby, ludoRoom: vLudoRoom, ludoInvite: vLudoInvite,
+    game_rps: vGameRPS, game_guess: vGameGuess, game_speed: vGameSpeed
   };
   (V[view] || vHome)();
   updateChrome();
@@ -3212,6 +3213,9 @@ const GAME_DEFS = [
   {k: "quiz", t: "مسابقة أشكانية", ic: "🧠", d: "١٠ أسئلة دينية وثقافية وعن السودان — كل صح بـ١٠ نقاط"},
   {k: "memory", t: "لعبة الذاكرة", ic: "🃏", d: "طابِق ٨ أزواج بأقل حركات وأسرع وقت"},
   {k: "xo", t: "إكس أو ضد الجهاز", ic: "❌", d: "الفوز ٣٠ نقطة والتعادل ١٠"},
+  {k: "rps", t: "حجر ورقة مقص", ic: "✊", d: "ضد الجهاز — الفوز +١٠ والتعادل +٣، اجمع واحفظ نتيجتك", v: "game_rps"},
+  {k: "guess", t: "تخمين الرقم", ic: "🔢", d: "رقم من ١ لـ١٠٠ في ٧ محاولات — كل ما قلّت المحاولات زادت نقاطك", v: "game_guess"},
+  {k: "speed", t: "سرعة الضغط", ic: "⚡", d: "استنى الأخضر واضغط بأسرع ما عندك — ردود فعلك كم مللي ثانية؟", v: "game_speed"},
   {k: "ludo", t: "الليدو مع الأعضاء", ic: "🎲", d: "العب مع الأعضاء من أي مكان — بحث تلقائي يجمع ٢ أو ٣ أو ٤ لاعبين، أو غرفة بدعوات، وكلام نصي وصوتي جوه الغرفة", v: "ludoLobby"}
 ];
 async function saveGameScore(game, score){
@@ -3231,7 +3235,7 @@ function boardHTML(game){
 }
 function championsHTML(){
   const totals = {};
-  ["quiz", "memory", "xo", "ludo"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
+  ["quiz", "memory", "xo", "ludo", "rps", "guess", "speed"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
   const rows = Object.values(totals).sort((a, b) => b.total - a.total).slice(0, 5);
   if(!rows.length) return "";
   return `<div class="card"><b>👑 أبطال اشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
@@ -3497,7 +3501,7 @@ async function ludoJoinByCode(){
 async function ludoStartGame(room){
   const players = room.players || [];
   const tokens = {}; players.forEach(p => tokens[p.id] = [-1, -1, -1, -1]);
-  const st = {size: (room.state && room.state.size) || players.length, turn: 0, dice: null, phase: "roll", tokens, winner: null, log: "بدأت اللعبة — دور " + (players[0] ? players[0].name : "")};
+  const st = {size: (room.state && room.state.size) || players.length, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, log: "بدأت اللعبة — دور " + (players[0] ? players[0].name : "")};
   await ludoSaveRoom(room, {status: "playing", state: st});
 }
 async function ludoStartNow(id){
@@ -3517,7 +3521,7 @@ async function ludoLeaveRoom(id){
   await loadAll();
   go("games");
 }
-function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } }
+function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } stopLudoMusic(); }
 function startLudoPoll(id){
   stopLudoPoll();
   _ludoPoll = setInterval(async () => {
@@ -3546,6 +3550,7 @@ async function ludoRoll(id){
   const mv = ludoMovable(st, me.id, dice);
   st.phase = mv.length ? "move" : "pass";
   st.log = me.name + " رمى " + dice + (mv.length ? "" : " — ما عندو حركة ممكنة");
+  if(dice === 6) st.fx = {k: "six", ts: Date.now()};
   await ludoSaveRoom(room, {state: st});
   _ludoRoomCache = room; render();
   if(!mv.length) setTimeout(() => ludoPassTurn(id), 1500);
@@ -3567,15 +3572,17 @@ async function ludoMove(id, ti){
   const from = toks[ti];
   const to = from === -1 ? 0 : from + dice;
   toks[ti] = to;
-  let captured = false;
+  let captured = false, victimName = "";
   if(to <= 50){
     const cell = (LUDO_OFF[cur.color] + to) % 52;
     if(!LUDO_SAFE.includes(cell)){
-      room.players.forEach(p => { if(p.id === me.id) return; const ot = st.tokens[p.id]; ot.forEach((op, oi) => { if(op >= 0 && op <= 50 && (LUDO_OFF[p.color] + op) % 52 === cell){ ot[oi] = -1; captured = true; } }); });
+      room.players.forEach(p => { if(p.id === me.id) return; const ot = st.tokens[p.id]; ot.forEach((op, oi) => { if(op >= 0 && op <= 50 && (LUDO_OFF[p.color] + op) % 52 === cell){ ot[oi] = -1; captured = true; victimName = p.name; } }); });
     }
   }
   const reached = to === 56;
   const won = toks.every(t => t === 56);
+  const fxk = won ? "win" : captured ? "capture" : reached ? "home" : from === -1 ? "out" : null;
+  if(fxk) st.fx = {k: fxk, ts: Date.now(), victim: victimName || "", by: me.name};
   st.log = me.name + " حرّك قطعة" + (captured ? " وأكل قطعة خصم! 🍽️" : "") + (reached ? " ووصل قطعة للبيت 🏠" : "");
   if(won){
     st.winner = me.id; st.phase = "done";
@@ -3686,6 +3693,8 @@ function vLudoRoom(){
   const room = ludoRoomById(id);
   if(!room){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">الغرفة غير موجودة — ارجع لقسم الألعاب</div></div>`; return; }
   _ludoRoomCache = room;
+  if(_ludoFxRoom !== id){ _ludoFxRoom = id; _ludoFxTs = room.state && room.state.fx ? room.state.fx.ts : 0; }
+  else if(room.state && room.state.fx && room.state.fx.ts > _ludoFxTs){ _ludoFxTs = room.state.fx.ts; playLudoFx(room.state.fx); }
   startLudoPoll(id);
   const players = room.players || [];
   const inRoom = players.some(p => p.id === me.id);
@@ -3725,6 +3734,10 @@ function vLudoRoom(){
   }
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec" style="text-align:center">🎲 غرفة الليدو ${esc(room.code)}</h2>
+  <div style="display:flex; gap:8px; margin-bottom:10px">
+    <button class="btn" style="flex:1" onclick="ludoMusicToggle()">${ludoMusicOn() ? "🎵 الموسيقى شغالة — إيقاف" : "🎵 تشغيل موسيقى اللعبة"}</button>
+    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 الأصوات مفتوحة" : "🔇 الأصوات مقفولة"}</button>
+  </div>
   ${main}
   <div class="card">
     <b>💬 كلام الغرفة — نص وصوتيات 🎤</b>
@@ -3757,6 +3770,192 @@ async function ludoInviteMember(roomId, memberId){
   if(m.phone) sendPushTo([m.phone], "🎲 دعوة ليدو — اشكانية", me.name + " يدعوك للعبة ليدو");
   alert("اترسلت الدعوة لـ" + m.name + " ✅");
 }
+
+/* ---- حجر ورقة مقص ---- */
+let _rps = null;
+function startRPS(){ _rps = {total: 0, rounds: 0, wins: 0, last: "", saved: false}; go("game_rps"); }
+function vGameRPS(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_rps){ startRPS(); return; }
+  const r = _rps;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">✊✋✌️ حجر ورقة مقص</h2>
+  <div class="card" style="text-align:center">
+    <p class="mut">الفوز +١٠ نقاط، التعادل +٣ — العب جولات واجمع نقاطك وبعدين احفظها</p>
+    <div style="display:flex; gap:10px; justify-content:center; margin:14px 0">
+      <button class="btn" style="font-size:38px; padding:14px 20px" onclick="playRPS('✊')">✊</button>
+      <button class="btn" style="font-size:38px; padding:14px 20px" onclick="playRPS('✋')">✋</button>
+      <button class="btn" style="font-size:38px; padding:14px 20px" onclick="playRPS('✌️')">✌️</button>
+    </div>
+    ${r.last ? `<p style="font-size:16.5px; line-height:1.9">${r.last}</p>` : ""}
+    <p>نقاط الجلسة: <b style="font-size:19px">${r.total}</b> · جولات: ${r.rounds} · فوز: ${r.wins}</p>
+    <button class="btn gold block" onclick="saveRPS()" ${r.total <= 0 || r.saved ? "disabled" : ""}>${r.saved ? "✅ اتحفظت" : "💾 احفظ نتيجتي في لوحة الشرف"}</button>
+    <button class="btn block" style="margin-top:6px" onclick="startRPS()">🔄 جلسة جديدة</button>
+    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف حجر ورقة مقص</b>${boardHTML("rps")}</div>`;
+}
+function playRPS(mine){
+  const r = _rps; if(!r) return;
+  const opts = ["✊", "✋", "✌️"];
+  const his = opts[Math.floor(Math.random() * 3)];
+  const beats = {"✊": "✌️", "✋": "✊", "✌️": "✋"};
+  r.rounds++;
+  if(mine === his) { r.total += 3; r.last = `إنت ${mine} والجهاز ${his} — 🤝 تعادل (+٣)`; }
+  else if(beats[mine] === his) { r.total += 10; r.wins++; r.last = `إنت ${mine} والجهاز ${his} — 🎉 فزت! (+١٠)`; }
+  else r.last = `إنت ${mine} والجهاز ${his} — 😅 خسرت الجولة دي`;
+  r.saved = false;
+  render();
+}
+function saveRPS(){ const r = _rps; if(!r || r.total <= 0) return; r.saved = true; saveGameScore("rps", r.total).then(() => loadAll()); render(); }
+/* ---- تخمين الرقم ---- */
+let _guess = null;
+function startGuess(){ _guess = {n: 1 + Math.floor(Math.random() * 100), left: 7, msg: "خمّن رقم من ١ لـ١٠٠ — عندك ٧ محاولات", over: false, saved: false}; go("game_guess"); }
+function vGameGuess(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_guess){ startGuess(); return; }
+  const g = _guess;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔢 تخمين الرقم</h2>
+  <div class="card" style="text-align:center">
+    <p style="font-size:16.5px; line-height:1.9">${esc(g.msg)}</p>
+    <p class="mut">المحاولات الباقية: <b>${g.left}</b></p>
+    ${g.over ? `<button class="btn gold block" onclick="startGuess()">🔄 رقم جديد</button>` : `<div style="display:flex; gap:8px"><input class="inp" id="guess_in" type="number" min="1" max="100" placeholder="اكتب رقمك" style="flex:1; text-align:center; font-size:18px" onkeydown="if(event.key==='Enter') tryGuess()"><button class="btn primary" onclick="tryGuess()">خمّن</button></div>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف التخمين</b>${boardHTML("guess")}</div>`;
+}
+function tryGuess(){
+  const g = _guess; if(!g || g.over) return;
+  const inp = document.getElementById("guess_in");
+  const v = parseInt(inp.value, 10);
+  if(!v || v < 1 || v > 100) return alert("اكتب رقم من ١ لـ١٠٠");
+  g.left--;
+  if(v === g.n){
+    const used = 7 - g.left;
+    const score = (8 - used) * 15;
+    g.over = true; g.msg = `🎉 صح! الرقم ${g.n} — جبته في ${used} محاولات ونتيجتك ${score} نقطة`;
+    if(!g.saved){ g.saved = true; saveGameScore("guess", score).then(() => loadAll()); }
+  } else if(g.left <= 0){ g.over = true; g.msg = `😅 خلصت محاولاتك — الرقم كان ${g.n}. جرّب تاني!`; }
+  else g.msg = v < g.n ? `⬆️ أكتر من ${v} — زيد شوية` : `⬇️ أقل من ${v} — نقص شوية`;
+  render();
+}
+/* ---- سرعة الضغط ---- */
+let _speed = null, _speedTimer = null;
+function startSpeed(){
+  if(_speedTimer){ clearTimeout(_speedTimer); _speedTimer = null; }
+  _speed = {phase: "ready", ms: 0, score: 0, msg: "اضغط «ابدأ» وبعدين استنى اللون الأخضر… أول ما يظهر اضغط المربع طوالي!", saved: false};
+  go("game_speed");
+}
+function vGameSpeed(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_speed){ startSpeed(); return; }
+  const s = _speed;
+  const bg = s.phase === "go" ? "#2e9e5b" : s.phase === "wait" ? "#a33327" : "var(--surface2, rgba(255,255,255,.06))";
+  const label = s.phase === "go" ? "اضغط هسي! 👆" : s.phase === "wait" ? "استنى الأخضر…" : s.phase === "done" ? `⚡ ${s.ms} مللي ثانية` : "ابدأ";
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">⚡ سرعة الضغط</h2>
+  <div class="card" style="text-align:center">
+    <p class="mut" style="line-height:1.9">${esc(s.msg)}</p>
+    <div onclick="tapSpeed()" style="background:${bg}; border-radius:18px; height:190px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; cursor:pointer; user-select:none; -webkit-user-select:none; border:1px solid var(--line)">${label}</div>
+    ${s.phase === "done" ? `<p style="font-size:16.5px">نتيجتك: <b>${s.score}</b> نقطة</p><button class="btn gold block" onclick="startSpeed()">🔄 حاول تاني</button>` : ""}
+    ${s.phase === "ready" ? `<button class="btn gold block" style="margin-top:10px" onclick="armSpeed()">▶️ ابدأ</button>` : ""}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف السرعة</b>${boardHTML("speed")}</div>`;
+}
+function armSpeed(){
+  const s = _speed; if(!s) return;
+  s.phase = "wait"; s.msg = "استنى… ما تضغط لحد ما يبقى أخضر 👀"; render();
+  _speedTimer = setTimeout(() => { if(_speed !== s) return; s.phase = "go"; s.t0 = Date.now(); s.msg = "أخضر! اضغط بأسرع ما عندك ⚡"; if(view === "game_speed") render(); }, 1200 + Math.random() * 3000);
+}
+function tapSpeed(){
+  const s = _speed; if(!s) return;
+  if(s.phase === "wait"){ if(_speedTimer){ clearTimeout(_speedTimer); _speedTimer = null; } s.phase = "ready"; s.msg = "😅 ضغطت بدري! استنى الأخضر أولاً — اضغط «ابدأ» من جديد"; render(); return; }
+  if(s.phase !== "go") return;
+  s.ms = Date.now() - s.t0;
+  s.score = s.ms <= 200 ? 100 : s.ms <= 280 ? 85 : s.ms <= 350 ? 70 : s.ms <= 450 ? 55 : s.ms <= 600 ? 40 : 25;
+  s.phase = "done"; s.msg = s.ms <= 300 ? "🔥 ردود فعلك نار!" : s.ms <= 450 ? "👏 سرعة كويسة!" : "💪 محاولة طيبة — التمرين بيحسّنها";
+  if(!s.saved){ s.saved = true; saveGameScore("speed", s.score).then(() => loadAll()); }
+  render();
+}
+
+/* ---- أصوات وموسيقى الليدو ---- */
+let _ludoFxTs = 0, _ludoFxRoom = "";
+function ludoSndOn(){ try{ return localStorage.getItem("af_ludo_sound") !== "0"; }catch(e){ return true; } }
+function ludoSndToggle(){ try{ localStorage.setItem("af_ludo_sound", ludoSndOn() ? "0" : "1"); }catch(e){} render(); }
+function playLudoClip(file){
+  if(!ludoSndOn()) return;
+  try{ const a = new Audio(file); a.play().catch(() => {}); }catch(e){}
+}
+function tauntSpeak(victim){
+  if(!ludoSndOn()) return;
+  const line = "تف عليك! قوم شوف شغلك يا " + (victim || "عاطل") + " يا عاطل يا جربان!";
+  try{
+    const synth = window.speechSynthesis;
+    if(synth){
+      const voices = synth.getVoices() || [];
+      const ar = voices.find(v => v.lang && v.lang.toLowerCase().indexOf("ar") === 0);
+      if(ar){
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(line);
+        u.voice = ar; u.lang = ar.lang; u.rate = 1.15; u.pitch = 1.05;
+        u.onerror = () => playLudoClip("taunt-fast2.mp3");
+        synth.speak(u);
+        return;
+      }
+    }
+  }catch(e){}
+  playLudoClip("taunt-fast2.mp3");
+}
+function playLudoFx(fx){
+  if(!fx || !ludoSndOn()) return;
+  if(fx.k === "capture") tauntSpeak(fx.victim);
+  else if(fx.k === "six") playLudoClip("six.mp3");
+  else if(fx.k === "out") playLudoClip("out.mp3");
+  else if(fx.k === "home") playLudoClip("home.mp3");
+  else if(fx.k === "win") playLudoClip("win.mp3");
+  else if(fx.k === "start") playLudoClip("start.mp3");
+}
+let _musCtx = null, _musTimer = null, _musStep = 0;
+function ludoMusicOn(){ return !!_musTimer; }
+function ludoMusicToggle(){ if(_musTimer) stopLudoMusic(); else startLudoMusic(); render(); }
+function startLudoMusic(){
+  try{
+    _musCtx = _musCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _musCtx;
+    if(ctx.state === "suspended") ctx.resume();
+    const scale = [220, 261.6, 293.7, 329.6, 392, 440];
+    const mel = [0, 2, 4, 3, 2, 1, 2, 4, 5, 4, 2, 1, 0, 1, 2, -1];
+    _musStep = 0;
+    _musTimer = setInterval(() => {
+      const t = ctx.currentTime, s = _musStep % 16;
+      if(s % 4 === 0){
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+        g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+      }
+      if(s % 4 === 2){
+        const b = ctx.createBuffer(1, 2205, ctx.sampleRate), d = b.getChannelData(0);
+        for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+        const src = ctx.createBufferSource(); src.buffer = b;
+        const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1500;
+        const g2 = ctx.createGain(); g2.gain.value = 0.1;
+        src.connect(f); f.connect(g2); g2.connect(ctx.destination); src.start(t);
+      }
+      const mi = mel[s];
+      if(mi >= 0){
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "triangle"; o.frequency.value = scale[mi];
+        g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.24);
+      }
+      _musStep++;
+    }, 210);
+  }catch(e){ alert("المتصفح منع تشغيل الموسيقى"); }
+}
+function stopLudoMusic(){ if(_musTimer){ clearInterval(_musTimer); _musTimer = null; } }
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
   const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
