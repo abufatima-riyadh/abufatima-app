@@ -21,6 +21,7 @@
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
+html{background:#0c1f16; color-scheme:dark}
 body{
   font-family:"Segoe UI", Tahoma, "Noto Kufi Arabic", Arial, sans-serif;
   background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
@@ -242,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-24";
+const APP_VERSION = "2026-12-30-25";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
