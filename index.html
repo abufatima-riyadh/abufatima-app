@@ -245,7 +245,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-44";
+const APP_VERSION = "2026-12-30-45";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3535,7 +3535,7 @@ async function ludoLeaveRoom(id){
   await loadAll();
   go("games");
 }
-function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } stopLudoMusic(); }
+function stopLudoPoll(){ if(_ludoPoll){ clearInterval(_ludoPoll); _ludoPoll = null; } ludoStopAnim(); stopLudoMusic(); }
 function startLudoPoll(id){
   stopLudoPoll();
   _ludoPoll = setInterval(async () => {
@@ -3545,7 +3545,7 @@ function startLudoPoll(id){
     const msgs = await q(sb.from("ludo_msgs").select("*").eq("room_id", id).order("created_at")).catch(() => null);
     if(msgs){ DB.ludoMsgs = (DB.ludoMsgs || []).filter(m => m.room_id !== id).concat(msgs); }
     const typing = document.activeElement && document.activeElement.id === "ludo_text";
-    if(room && room.updated_at !== before){ _ludoRoomCache = room; if(!typing) render(); }
+    if(room && room.updated_at !== before){ const prevTokens = _ludoRoomCache && _ludoRoomCache.state ? _ludoRoomCache.state.tokens : null; _ludoRoomCache = room; if(!typing){ ludoMaybeAnimate(id, prevTokens, room.state, room.players); render(); } }
     else if(msgs && !typing){ const box = document.getElementById("ludoChatBox"); if(box){ const h = ludoChatHTML(id); if(box.innerHTML !== h){ box.innerHTML = h; box.scrollTop = box.scrollHeight; } } }
   }, 2500);
 }
@@ -3611,7 +3611,9 @@ async function ludoMove(id, ti){
     st.dice = null; st.phase = "roll";
     await ludoSaveRoom(room, {state: st});
   }
-  _ludoRoomCache = room; render();
+  _ludoRoomCache = Object.assign({}, room, {state: st});
+  ludoMaybeAnimate(id, room.state.tokens, st, room.players);
+  render();
 }
 const LUDO_TRACK = [[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
 const LUDO_LANES = {red: [[7,1],[7,2],[7,3],[7,4],[7,5]], blue: [[1,7],[2,7],[3,7],[4,7],[5,7]], yellow: [[7,13],[7,12],[7,11],[7,10],[7,9]], green: [[13,7],[12,7],[11,7],[10,7],[9,7]]};
@@ -3647,7 +3649,7 @@ function ludoBoardHTML(room, st, me){
       const ti = trackIdx[r + "," + c];
       if(ti !== undefined){
         if(LUDO_START_COLOR[ti]) bg = cmOf(LUDO_START_COLOR[ti]).bg;
-        else if(LUDO_STARS.includes(ti)) inner = `<span style="color:#8a8a8a; font-size:9px">★</span>`;
+        else if(LUDO_STARS.includes(ti)) inner = `<span style="color:#f5a800; font-size:15px; font-weight:900; text-shadow:0 0 3px rgba(0,0,0,.5)">★</span>`;
       } else if(laneColor[r + "," + c]) bg = cmOf(laneColor[r + "," + c]).bg;
     }
     cells += `<div style="background:${bg}; border:1px solid rgba(0,0,0,.14); box-sizing:border-box; display:flex; align-items:center; justify-content:center">${inner}</div>`;
@@ -3660,7 +3662,7 @@ function ludoBoardHTML(room, st, me){
   const movable = (cur && cur.id === me.id && st.phase === "move" && room.status === "playing") ? ludoMovable(st, me.id, st.dice) : [];
   const myColor = (players.find(p => p.id === me.id) || {}).color;
   const groups = {};
-  players.forEach(p => { (st.tokens[p.id] || []).forEach((tp, ti) => { const pos = ludoTokenPos(p.color, tp, ti); const key = pos[0].toFixed(2) + "," + pos[1].toFixed(2); (groups[key] = groups[key] || []).push({p, ti, pos}); }); });
+  players.forEach(p => { (st.tokens[p.id] || []).forEach((tp, ti) => { if(_ludoAnim && _ludoAnim.roomId === room.id && _ludoAnim.pid === p.id && _ludoAnim.ti === ti) tp = _ludoAnim.pos; const pos = ludoTokenPos(p.color, tp, ti); const key = pos[0].toFixed(2) + "," + pos[1].toFixed(2); (groups[key] = groups[key] || []).push({p, ti, pos}); }); });
   let toks = "";
   Object.values(groups).forEach(g => {
     g.forEach((t, gi) => {
@@ -4167,13 +4169,28 @@ function ludoLocalMove(ti){
   ludoLocalApply(ti);
 }
 function ludoLocalApply(ti){
-  playMoveTok();
+  const room = _ludoLocal, st = room.state;
+  const cur = room.players[st.turn], dice = st.dice;
+  const from = st.tokens[cur.id][ti];
+  const to = from === -1 ? 0 : from + dice;
+  st.phase = "anim";
+  render();
+  let step = from;
+  const stepOnce = () => {
+    if(!_ludoLocal || _ludoLocal.state !== st) return;
+    step = step === -1 ? 0 : step + 1;
+    st.tokens[cur.id][ti] = step;
+    playMoveTok();
+    render();
+    if(step < to) _cpuTimer = setTimeout(stepOnce, 250);
+    else ludoLocalFinishMove(ti, from, to);
+  };
+  _cpuTimer = setTimeout(stepOnce, 250);
+}
+function ludoLocalFinishMove(ti, from, to){
   const room = _ludoLocal, st = room.state, players = room.players;
   const cur = players[st.turn], dice = st.dice;
   const toks = st.tokens[cur.id];
-  const from = toks[ti];
-  const to = from === -1 ? 0 : from + dice;
-  toks[ti] = to;
   let captured = false, victimName = "";
   if(to <= 50){
     const cell = (LUDO_OFF[cur.color] + to) % 52;
@@ -4249,6 +4266,32 @@ function cpuPlay(){
     ludoLocalApply(best);
   }
 }
+
+/* ---- تحريك الكلب مربع مربع مع صوت في كل خطوة ---- */
+let _ludoAnim = null, _ludoAnimTimer = null;
+function ludoMaybeAnimate(roomId, prevTokens, newState, players){
+  if(!prevTokens || !newState || _ludoAnim) return;
+  for(const p of (players || [])){
+    const nt = (newState.tokens || {})[p.id] || [], ot = prevTokens[p.id] || [];
+    for(let ti = 0; ti < 4; ti++){
+      const a = ot[ti], b = nt[ti];
+      if(typeof a === "number" && typeof b === "number" && b > a && b - a <= 6){
+        _ludoAnim = {roomId, pid: p.id, ti, pos: a, target: b};
+        if(_ludoAnimTimer) clearInterval(_ludoAnimTimer);
+        _ludoAnimTimer = setInterval(ludoAnimStep, 250);
+        return;
+      }
+    }
+  }
+}
+function ludoAnimStep(){
+  if(!_ludoAnim){ if(_ludoAnimTimer){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; } return; }
+  _ludoAnim.pos = _ludoAnim.pos === -1 ? 0 : _ludoAnim.pos + 1;
+  playMoveTok();
+  if(_ludoAnim.pos >= _ludoAnim.target){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; _ludoAnim = null; }
+  if(view === "ludoRoom") render();
+}
+function ludoStopAnim(){ if(_ludoAnimTimer){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; } _ludoAnim = null; }
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
   const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
