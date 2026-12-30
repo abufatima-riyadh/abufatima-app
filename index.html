@@ -113,6 +113,11 @@ body.hasbar #app{padding-bottom:96px}
 .chatComposer textarea{flex:1}
 .chatMenu{position:absolute; top:calc(env(safe-area-inset-top,0px) + 62px); inset-inline-end:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:6px; z-index:410; min-width:220px}
 .chatMenu button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:14.5px; font-weight:700; padding:10px 12px; border-radius:9px; cursor:pointer}
+.msgSheet{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 86px); background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
+.msgSheet button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:15px; font-weight:700; padding:12px; border-radius:10px; cursor:pointer}
+.convSheet{position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 88px); max-width:540px; margin:0 auto; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
+.convSheet button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:15px; font-weight:700; padding:12px; border-radius:10px; cursor:pointer}
+.undoBar{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 86px); background:#20242b; color:#fff; border-radius:12px; padding:11px 14px; display:flex; align-items:center; gap:10px; z-index:420; box-shadow:0 10px 26px rgba(0,0,0,.5)}
 .bgSwatch{width:46px; height:46px; border-radius:12px; border:2px solid var(--line); cursor:pointer}
 .chatOther{background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:9px 12px; margin:6px 0; max-width:85%; line-height:1.8; white-space:pre-wrap}
 html.noanim *, html.noanim *::before, html.noanim *::after{transition:none !important; animation:none !important}
@@ -204,7 +209,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-7";
+const APP_VERSION = "2026-12-30-9";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -354,6 +359,8 @@ function secIcon(k){ const d = secDef(k); return d ? d.ic : "📌"; }
 /* ================= التنقل والعرض ================= */
 function go(v, arg, isBack){
   _chatMenu = false; _chatBgPick = false;
+  if(_pendingDel) commitPendingDelete();
+  _msgAct = ""; _editingMsg = ""; _convAct = "";
   if(v !== "messages") _showHidden = false;
   if(!isBack && view !== v) navStack.push({view, viewArg});
   view = v; if(arg !== undefined) viewArg = arg;
@@ -1482,6 +1489,8 @@ function vMessages(){
     if(!other) return;
     const hts = myHideMap()[other];
     if(hts && new Date(x.created_at) <= new Date(hts)) return;
+    const dts = myDelMap()[other];
+    if(dts && new Date(x.created_at) <= new Date(dts)) return;
     if(!byPartner[other]) byPartner[other] = {last: x, unread: 0};
     if(new Date(x.created_at) > new Date(byPartner[other].last.created_at)) byPartner[other].last = x;
     if(x.recipient_id === me.id && !x.read_at) byPartner[other].unread++;
@@ -1496,13 +1505,19 @@ function vMessages(){
     <input class="inp" id="msg_q" placeholder="ابحث باسم العضو…" oninput="renderMsgPicker()">
     <div id="msg_picker"></div>
   </div>
-  ${convs.length ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث في محادثاتك باسم العضو…" oninput="filterConvs()"></div>` + convs.map(c => `<div class="card convRow" data-name="${esc(normKey(c.m.name))}" style="cursor:pointer" onclick="go('chat', '${c.m.id}')">
+  ${convs.length ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث في محادثاتك باسم العضو…" oninput="filterConvs()"></div>` + convs.map(c => `<div class="card convRow" data-name="${esc(normKey(c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${c.m.id}')" onpointerdown="convPressStart(event, '${c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${c.m.id}')">
     <div class="rowflex">${avatarHTML(c.m, "sm")}
       <div style="flex:1"><b>${esc(c.m.name)}</b>${iBlocked(c.m.id) ? ` <span class="pill red">🚫 محظور</span>` : ""}${myMuteList().includes(c.m.id) ? ` 🔕` : ""}${c.unread && !myMuteList().includes(c.m.id) ? ` <span class="pill red">${c.unread} جديد</span>` : ""}
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${c.last.deleted_at ? "🚫 حُذفت رسالة" : (c.last.sender_id === me.id ? "إنت: " : "") + esc(c.last.body)}</div></div>
       <span class="mut" style="font-size:11.5px">${fmtDateTime(c.last.created_at)}</span>
     </div></div>`).join("")
-  : `<div class="card"><div class="empty">ما في محادثات لسه — ابحث عن اسم عضو فوق وابدأ مراسلته</div></div>`}`;
+  : `<div class="card"><div class="empty">ما في محادثات لسه — ابحث عن اسم عضو فوق وابدأ مراسلته</div></div>`}
+  ${_convAct ? `<div class="convSheet">
+    <button onclick="go('chat', '${_convAct}')">💬 فتح الدردشة</button>
+    <button onclick="hideChatFromList('${_convAct}')">🙈 إخفاء الدردشة</button>
+    <button onclick="deleteChatForever('${_convAct}')">🗑️ حذف الدردشة</button>
+    <button onclick="closeConvAct()">إلغاء</button>
+  </div>` : ""}`;
 }
 function renderMsgPicker(){
   const me = currentMember(); if(!me) return;
@@ -1533,6 +1548,29 @@ function toggleChatMute(pid){
   l = l.includes(pid) ? l.filter(x => x !== pid) : l.concat([pid]);
   all[me.id] = l; chatLocalSet("af_chatmute_v1", all); _chatMenu = false; render();
 }
+function myDelMap(){ const me = currentMember(); const all = chatLocal("af_chatdel_v1", {}); return me ? (all[me.id] || {}) : {}; }
+let _convAct = "", _convLong = false, _convPressTimer = null;
+function convPressStart(e, pid){ convPressEnd(); _convPressTimer = setTimeout(() => { _convLong = true; _convAct = pid; render(); }, 550); }
+function convPressEnd(){ if(_convPressTimer){ clearTimeout(_convPressTimer); _convPressTimer = null; } }
+function convCtx(e, pid){ e.preventDefault(); _convAct = pid; render(); return false; }
+function convRowClick(pid){ if(_convLong){ _convLong = false; return; } go('chat', pid); }
+function closeConvAct(){ _convAct = ""; render(); }
+function hideChatFromList(pid){
+  const me = currentMember(); if(!me) return;
+  const all = chatLocal("af_chathide_v1", {}); all[me.id] = all[me.id] || {};
+  all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_chathide_v1", all);
+  _convAct = ""; render();
+}
+function deleteChatForever(pid){
+  const me = currentMember(); if(!me) return;
+  const p = memberById(pid);
+  _convAct = "";
+  if(!confirm("حذف الدردشة مع " + (p ? p.name : "العضو") + " نهائياً من عندك؟ كل الرسائل القديمة بيناتكم بتختفي من جهازك وما بترجع تاني — عند الطرف التاني بتفضل موجودة.")){ render(); return; }
+  const all = chatLocal("af_chatdel_v1", {}); all[me.id] = all[me.id] || {};
+  all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_chatdel_v1", all);
+  const hides = chatLocal("af_chathide_v1", {}); if(hides[me.id]) delete hides[me.id][pid]; chatLocalSet("af_chathide_v1", hides);
+  render();
+}
 function myHideMap(){ const me = currentMember(); const all = chatLocal("af_chathide_v1", {}); return me ? (all[me.id] || {}) : {}; }
 function hideChatLocal(pid){
   const me = currentMember(); if(!me) return;
@@ -1562,13 +1600,40 @@ function unhideChatLocal(pid){
   chatLocalSet("af_chathide_v1", all);
   _chatMenu = false; render();
 }
-async function deleteChatMsg(id){
+let _msgAct = "", _editingMsg = "", _pendingDel = null, _pendingDelTimer = null, _pressTimer = null;
+function msgPressStart(e, id){ msgPressEnd(); _pressTimer = setTimeout(() => { _msgAct = id; render(); }, 550); }
+function msgPressEnd(){ if(_pressTimer){ clearTimeout(_pressTimer); _pressTimer = null; } }
+function msgCtx(e, id){ e.preventDefault(); _msgAct = id; render(); return false; }
+function closeMsgAct(){ _msgAct = ""; render(); }
+function startEditMsg(id){
+  const x = (DB.messages || []).find(m => m.id === id); if(!x) return;
+  _editingMsg = id; _msgAct = ""; render();
+  const ta = document.getElementById("chat_body");
+  if(ta){ ta.value = x.body; ta.focus(); }
+}
+function cancelEditMsg(){ _editingMsg = ""; render(); }
+function askDeleteMsg(id){
+  _msgAct = "";
+  if(!confirm("مسح الرسالة دي نهائياً؟ بتختفي من عندك وعند الطرف التاني.")){ render(); return; }
+  if(_pendingDel) commitPendingDelete();
+  _pendingDel = {id};
+  render();
+  _pendingDelTimer = setTimeout(() => { commitPendingDelete(); }, 3000);
+}
+async function commitPendingDelete(){
+  if(!_pendingDel) return;
+  const id = _pendingDel.id; _pendingDel = null;
+  if(_pendingDelTimer){ clearTimeout(_pendingDelTimer); _pendingDelTimer = null; }
   const me = currentMember(); if(!me) return;
-  if(!confirm("حذف الرسالة دي؟ بتتحذف عندك وعند الطرف التاني وبتظهر مكانها «حُذفت الرسالة».")) return;
   try{
     await q(sb.from("messages").update({deleted_at: new Date().toISOString(), deleted_by: me.id}).eq("id", id));
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
+    await loadAll(); if(view === "chat") render();
+  }catch(e){}
+}
+function undoDelete(){
+  _pendingDel = null;
+  if(_pendingDelTimer){ clearTimeout(_pendingDelTimer); _pendingDelTimer = null; }
+  render();
 }
 function iBlocked(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === me.id && b.blocked_id === pid); }
 function blockedMe(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === pid && b.blocked_id === me.id); }
@@ -1592,9 +1657,11 @@ function vChat(){
   const partner = memberById(viewArg);
   if(!partner){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">العضو غير موجود</div></div>`; return; }
   const hideTs = myHideMap()[partner.id] || "";
+  const delTs = myDelMap()[partner.id] || "";
+  const cutTs = [hideTs, delTs].filter(Boolean).sort().pop() || "";
   const thread = (DB.messages || []).filter(x =>
     ((x.sender_id === me.id && x.recipient_id === partner.id) || (x.sender_id === partner.id && x.recipient_id === me.id))
-    && (!hideTs || new Date(x.created_at) > new Date(hideTs)))
+    && (!cutTs || new Date(x.created_at) > new Date(cutTs)))
     .slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const bgKey = chatBgFor(partner.id);
   const bgStyle = bgKey && CHAT_BGS[bgKey] ? CHAT_BGS[bgKey] : "";
@@ -1626,18 +1693,25 @@ function vChat(){
     </div>` : ""}
     <div class="chatThread" id="chatThread" style="${bgStyle}">
     ${iBlk ? `<div class="card" style="text-align:center"><b>🚫 إنت حاظر ${esc(partner.name)}</b><div class="mut" style="margin:6px 0; line-height:1.9">رسائلو ما بتظهر ليك وما بتقدر تراسلو لحد ما تلغي الحظر.</div><button class="btn" onclick="unblockPartner('${partner.id}')">إلغاء الحظر</button></div>`
-    : thread.length ? thread.map(x => x.deleted_at
+    : thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
       : x.sender_id === me.id
-      ? `<div class="chatMe"><button class="btn small danger" style="float:left; padding:1px 8px; font-size:11px" onclick="deleteChatMsg('${x.id}')">🗑 حذف</button>${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
-      : `<div class="chatOther">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("")
+      ? `<div class="chatMe" style="user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onpointerdown="msgPressStart(event, '${x.id}')" onpointerup="msgPressEnd()" onpointerleave="msgPressEnd()" onpointercancel="msgPressEnd()" oncontextmenu="return msgCtx(event, '${x.id}')">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}${x.read_at ? " · ✓ مقروءة" : ""}</div></div>`
+      : `<div class="chatOther">${esc(x.body)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}${x.edited_at ? " · معدّلة" : ""}</div></div>`).join("")
     : `<div class="empty">ابدأ المحادثة مع ${esc(partner.name)}</div>`}
     </div>
     <div style="background:var(--card)">${msgHTML("chat_msg")}</div>
+    ${_editingMsg && !iBlk && !blkMe ? `<div style="background:var(--card2); padding:7px 12px; font-size:13px" class="rowflex"><span style="flex:1">✏️ بتعدّل رسالة…</span><button class="btn small" onclick="cancelEditMsg()">إلغاء التعديل</button></div>` : ""}
     ${iBlk ? "" : blkMe ? `<div class="chatComposer"><div class="mut" style="flex:1; text-align:center">ما بتقدر تراسل ${esc(partner.name)} هسي</div></div>` : `<div class="chatComposer">
       <textarea class="inp" id="chat_body" rows="2" placeholder="اكتب رسالتك…"></textarea>
-      <button class="btn primary" onclick="sendChat('${partner.id}')">إرسال</button>
+      <button class="btn primary" onclick="sendChat('${partner.id}')">${_editingMsg ? "حفظ التعديل" : "إرسال"}</button>
     </div>`}
+    ${_msgAct ? `<div class="msgSheet">
+      <button onclick="startEditMsg('${_msgAct}')">✏️ تعديل الرسالة</button>
+      <button onclick="askDeleteMsg('${_msgAct}')">🗑️ مسح الرسالة</button>
+      <button onclick="closeMsgAct()">إلغاء</button>
+    </div>` : ""}
+    ${_pendingDel ? `<div class="undoBar"><span style="flex:1">اتمسحت الرسالة</span><button class="btn small gold" onclick="undoDelete()">↩️ تراجع</button></div>` : ""}
   </div>`;
   const th = document.getElementById("chatThread");
   if(th) setTimeout(() => { th.scrollTop = th.scrollHeight; }, 30);
@@ -1655,6 +1729,16 @@ async function sendChat(partnerId){
   const partner = memberById(partnerId); if(!partner) return;
   if(iBlocked(partnerId)) return showMsg("chat_msg", "إنت حاظر العضو دا — ألغي الحظر أولاً");
   if(blockedMe(partnerId)) return showMsg("chat_msg", "ما بتقدر تراسل العضو دا هسي");
+  if(_editingMsg){
+    const nb = document.getElementById("chat_body").value.trim();
+    if(!nb) return showMsg("chat_msg", "اكتب نص الرسالة أولاً");
+    if(badWordHit(nb)) return showMsg("chat_msg", CLEAN_MSG);
+    try{
+      await q(sb.from("messages").update({body: nb, edited_at: new Date().toISOString()}).eq("id", _editingMsg));
+      _editingMsg = ""; await loadAll(); render();
+    }catch(e){ showMsg("chat_msg", "حدث خطأ: " + e.message); }
+    return;
+  }
   const body = document.getElementById("chat_body").value.trim();
   if(!body) return showMsg("chat_msg", "اكتب الرسالة أولاً");
   if(badWordHit(body)) return showMsg("chat_msg", CLEAN_MSG);
