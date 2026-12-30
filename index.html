@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-40";
+const APP_VERSION = "2026-12-30-41";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -337,6 +337,7 @@ async function loadAll(){
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs};
+  try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   maybeAutoAppPost();
 }
@@ -521,7 +522,7 @@ function showMsg(id, text, ok){
   el.scrollIntoView({behavior:"smooth", block:"center"});
 }
 function headHTML(){
-  return `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "اشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", ""))}</div></div>`;
+  return offlineBannerHTML() + `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "اشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", ""))}</div></div>`;
 }
 function render(){
   if(!sb){ $app.innerHTML = `<div class="apphead">${emblemHTML("")}<h1>اشكانية</h1></div><div class="card"><div class="empty">التطبيق غير متصل بقاعدة البيانات حالياً — حاول بعد قليل.</div></div>`; return; }
@@ -3220,7 +3221,7 @@ const GAME_DEFS = [
 ];
 async function saveGameScore(game, score){
   const me = currentMember(); if(!me || score <= 0) return;
-  try{ await q(sb.from("game_scores").insert({member_id: me.id, member_name: me.name, game, score})); }catch(e){}
+  try{ await q(sb.from("game_scores").insert({member_id: me.id, member_name: me.name, game, score})); }catch(e){ try{ const queue = JSON.parse(localStorage.getItem("af_score_queue") || "[]"); queue.push({g: game, s: score, mid: me.id, mname: me.name}); localStorage.setItem("af_score_queue", JSON.stringify(queue)); }catch(_){} }
 }
 function bestScores(game){
   const best = {};
@@ -3956,6 +3957,46 @@ function startLudoMusic(){
   }catch(e){ alert("المتصفح منع تشغيل الموسيقى"); }
 }
 function stopLudoMusic(){ if(_musTimer){ clearInterval(_musTimer); _musTimer = null; } }
+
+/* ---- وضع الأوفلاين: نسخة محفوظة للقراءة والألعاب ---- */
+let OFFLINE_BOOT = false;
+function saveSnapshot(){
+  try{
+    if(!DB || !(DB.members || []).length) return;
+    const trim = (arr, n) => (arr || []).slice(-n);
+    const snap = {at: Date.now(), DB: Object.assign({}, DB, {
+      messages: trim(DB.messages, 250), memberPosts: trim(DB.memberPosts, 150),
+      notifs: trim(DB.notifs, 100), ludoMsgs: trim(DB.ludoMsgs, 100), ludoRooms: trim(DB.ludoRooms, 30)
+    })};
+    localStorage.setItem("af_db_cache", JSON.stringify(snap));
+  }catch(e){}
+}
+function restoreSnapshot(){
+  try{
+    const raw = localStorage.getItem("af_db_cache");
+    if(!raw) return false;
+    const snap = JSON.parse(raw);
+    if(!snap || !snap.DB || !(snap.DB.members || []).length) return false;
+    DB = snap.DB;
+    return true;
+  }catch(e){ return false; }
+}
+function offlineBannerHTML(){
+  if(!OFFLINE_BOOT && navigator.onLine !== false) return "";
+  return `<div style="background:#8a6d1a; color:#fff; padding:9px 12px; border-radius:12px; margin-bottom:10px; text-align:center; font-size:13.5px; line-height:1.8">📴 إنت أوفلاين — دي آخر نسخة محفوظة في جوالك (للقراءة والألعاب الفردية). الإرسال والليدو بيشتغلوا أول ما النت يرجع.</div>`;
+}
+async function flushScoreQueue(){
+  try{
+    const raw = localStorage.getItem("af_score_queue");
+    if(!raw) return;
+    const queue = JSON.parse(raw) || [];
+    if(!queue.length) return;
+    for(const it of queue){ await q(sb.from("game_scores").insert({member_id: it.mid, member_name: it.mname, game: it.g, score: it.s})); }
+    localStorage.removeItem("af_score_queue");
+  }catch(e){}
+}
+window.addEventListener("online", async () => { if(OFFLINE_BOOT){ OFFLINE_BOOT = false; try{ await loadAll(); }catch(e){} } render(); });
+window.addEventListener("offline", () => { render(); });
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
   const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
@@ -4300,12 +4341,15 @@ async function changeAdminPin(){
 /* ================= الإقلاع ================= */
 async function boot(){
   render();
-  try{
-    await loadAll();
-  }catch(e){
-    $app.innerHTML = headHTML() + `<div class="card"><div class="empty">ما قدرنا نتصل بقاعدة البيانات — تأكد من الإنترنت وحاول تاني.<br><button class="btn" style="margin-top:10px" onclick="boot()">🔄 إعادة المحاولة</button></div></div>`;
-    return;
-  }
+  let onlineOk = true;
+  try{ await loadAll(); if(!(DB.members || []).length) onlineOk = false; }catch(e){ onlineOk = false; }
+  if(!onlineOk){
+    if(restoreSnapshot()){ OFFLINE_BOOT = true; }
+    else {
+      $app.innerHTML = headHTML() + `<div class="card"><div class="empty">ما قدرنا نتصل بقاعدة البيانات — تأكد من الإنترنت وحاول تاني.<br><button class="btn" style="margin-top:10px" onclick="boot()">🔄 إعادة المحاولة</button></div></div>`;
+      return;
+    }
+  } else { flushScoreQueue(); }
   const s = getSession();
   if(s && s.memberId && !memberById(s.memberId)) setSession(null);
   document.title = setting("app_name", "اشكانية");
