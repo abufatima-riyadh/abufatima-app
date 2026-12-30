@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-25";
+const APP_VERSION = "2026-12-30-26";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2495,7 +2495,7 @@ function vChat(){
       <button class="btn small" onclick="toggleChatMenu()">☰</button>
     </div>
     ${_chatMenu ? `<div class="chatMenu">
-      <button onclick="go('memberPage', '${partner.id}')">👤 صفحة العضو</button>
+      <button onclick="_chatMenu = false; go('msgSettings')">⚙️ إعدادات الدردشة</button>
       <button onclick="toggleBgPick()">🖼️ تغيير خلفية الدردشة</button>
       <button onclick="toggleChatMute('${partner.id}')">${muted ? "🔔 إلغاء كتم المحادثة" : "🔕 كتم المحادثة"}</button>
       <button onclick="hideChatLocal('${partner.id}')">🙈 إخفاء الدردشة</button>
