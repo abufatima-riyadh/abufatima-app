@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-34";
+const APP_VERSION = "2026-12-30-35";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1738,7 +1738,7 @@ function vMessages(){
 
   const callsHTML = `<div class="card"><input class="inp" id="call_q" placeholder="🔍 ابحث في مكالماتك بالاسم…" oninput="filterCalls()"></div><div id="call_list">${callsListHTML()}</div>`;
   $app.innerHTML = backBtn() + `
-  <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
+  <h2 class="sec" style="text-align:center">✉️ ${esc(secTitle("messages"))}</h2>
   ${_msgTab !== "calls" ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>` : ""}
   ${tabsHTML}
   ${_msgTab === "calls" ? callsHTML : shown.length ? shown.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
