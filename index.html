@@ -214,7 +214,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-17";
+const APP_VERSION = "2026-12-30-18";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1797,8 +1797,7 @@ function vGroupChat(){
   const msgHide = myMsgHideList();
   const thread = (DB.messages || []).filter(x => x.group_id === g.id && !msgHide.includes(x.id) && !(_pendingDel && _pendingDel.mode === "me" && _pendingDel.id === x.id))
     .slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  const bgKey = chatBgFor(g.id);
-  const bgStyle = bgKey && CHAT_BGS[bgKey] ? CHAT_BGS[bgKey] : "";
+  const bgStyle = chatBgStyle(g.id);
   const isCreator = g.creator_id === me.id;
   $app.innerHTML = `
   <div class="chatWrap">
@@ -1813,13 +1812,7 @@ function vGroupChat(){
       <button onclick="leaveGroup('${g.id}')">🚪 مغادرة القروب</button>
       ${isCreator ? `<button onclick="deleteGroup('${g.id}')">🗑️ حذف القروب</button>` : ""}
     </div>` : ""}
-    ${_chatBgPick ? `<div class="card" style="margin:10px; position:relative; z-index:405">
-      <b>🖼️ خلفية دردشة القروب</b>
-      <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:10px">
-        <div style="text-align:center"><div class="bgSwatch" style="background:var(--bg)" onclick="setChatBg('${g.id}', '')"></div><div class="mut" style="font-size:11px">الافتراضية</div></div>
-        ${Object.keys(CHAT_BGS).map(k => `<div style="text-align:center"><div class="bgSwatch" style="${CHAT_BGS[k]}" onclick="setChatBg('${g.id}', '${k}')"></div><div class="mut" style="font-size:11px">${CHAT_BG_NAMES[k]}</div></div>`).join("")}
-      </div>
-    </div>` : ""}
+    ${_chatBgPick ? bgPickHTML(g.id, "خلفية دردشة القروب") : ""}
     <div class="chatThread" id="chatThread" style="${bgStyle}">
     ${thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
       ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
@@ -1924,14 +1917,73 @@ function logCall(calleeId){
   try{ sb.from("call_logs").insert({caller_id: me.id, callee_id: calleeId}).then(() => {}, () => {}); }catch(e){}
 }
 let _lockTarget = null;
-const CHAT_BGS = { sand:"background:#e7dcc0", night:"background:#0d1117", nile:"background:linear-gradient(180deg,#0b3d5c,#07293f)", rose:"background:#33202c", olive:"background:#272d16", paper:"background:#f2e9d5" };
-const CHAT_BG_NAMES = { sand:"رملية", night:"ليلية", nile:"نيلية", rose:"وردية", olive:"زيتونية", paper:"فاتحة" };
+const CHAT_BGS = { sand:"background:#e7dcc0", night:"background:#0d1117", nile:"background:linear-gradient(180deg,#0b3d5c,#07293f)", rose:"background:#33202c", olive:"background:#272d16", paper:"background:#f2e9d5",
+  sunset:"background:linear-gradient(180deg,#2b1055 0%,#7597de 38%,#ff9a56 72%,#ff6b6b 100%)",
+  sea:"background:linear-gradient(180deg,#aee9ff 0%,#4fc3f7 45%,#0277bd 100%)",
+  forest:"background:linear-gradient(180deg,#0b3d2e 0%,#14532d 55%,#1a6b3c 100%)",
+  mountains:"background:linear-gradient(180deg,#1c2b4a 0%,#3d5a80 55%,#98c1d9 100%)",
+  stars:"background:radial-gradient(2px 2px at 20% 30%, #ffffff, transparent), radial-gradient(1.5px 1.5px at 70% 60%, #ffe9a3, transparent), radial-gradient(2px 2px at 85% 20%, #ffffff, transparent), radial-gradient(1.5px 1.5px at 40% 80%, #cfe8ff, transparent), radial-gradient(1.5px 1.5px at 55% 15%, #ffffff, transparent), #050914",
+  desert:"background:linear-gradient(180deg,#f7d08a 0%,#e8a54b 60%,#c97b2d 100%)",
+  meadow:"background:linear-gradient(180deg,#bfe8a9 0%,#6ab04c 60%,#3e7d32 100%)",
+  dawn:"background:linear-gradient(180deg,#fceabb 0%,#f8b500 55%,#e86a92 100%)",
+  lavender:"background:linear-gradient(180deg,#3b2a63 0%,#7b5ea7 55%,#c39bd3 100%)",
+  autumn:"background:linear-gradient(180deg,#5a2d0c 0%,#b3541e 55%,#e08e45 100%)" };
+const CHAT_BG_NAMES = { sand:"رملية", night:"ليلية", nile:"نيلية", rose:"وردية", olive:"زيتونية", paper:"فاتحة", sunset:"🌅 غروب", sea:"🌊 بحر", forest:"🌲 غابة", mountains:"⛰️ جبال", stars:"✨ نجوم", desert:"🏜️ صحراء", meadow:"🌿 مراعي", dawn:"🌄 شروق", lavender:"💜 بنفسج", autumn:"🍂 خريف" };
 function chatBgFor(pid){ const me = currentMember(); const all = chatLocal("af_chatbg_v1", {}); return me ? ((all[me.id] || {})[pid] || "") : ""; }
 function setChatBg(pid, key){
   const me = currentMember(); if(!me) return;
   const all = chatLocal("af_chatbg_v1", {}); all[me.id] = all[me.id] || {};
   if(key) all[me.id][pid] = key; else delete all[me.id][pid];
   chatLocalSet("af_chatbg_v1", all); _chatBgPick = false; render();
+}
+function chatBgStyle(pid){
+  const v = chatBgFor(pid);
+  if(!v) return "";
+  if(v.indexOf("img:") === 0) return `background-image:url("${v.slice(4)}"); background-size:cover; background-position:center`;
+  return CHAT_BGS[v] || "";
+}
+function bgPickHTML(pid, title){
+  const cur = chatBgFor(pid);
+  const isImg = cur.indexOf("img:") === 0;
+  return `<div class="msgSheet">
+    <b style="display:block; padding:6px 4px">🖼️ ${esc(title)}</b>
+    <div style="display:flex; gap:9px; flex-wrap:wrap; padding:6px 4px">
+      <div style="text-align:center"><div class="bgSwatch" style="background:var(--bg)" onclick="setChatBg('${pid}', '')"></div><div class="mut" style="font-size:11px">الافتراضية</div></div>
+      ${Object.keys(CHAT_BGS).map(k => `<div style="text-align:center"><div class="bgSwatch" style="${CHAT_BGS[k]}" onclick="setChatBg('${pid}', '${k}')"></div><div class="mut" style="font-size:11px">${CHAT_BG_NAMES[k]}</div></div>`).join("")}
+      ${isImg ? `<div style="text-align:center"><div class="bgSwatch" style="background-image:url(&quot;${cur.slice(4)}&quot;); background-size:cover; background-position:center; border-color:var(--gold)"></div><div class="mut" style="font-size:11px">صورتك ✓</div></div>` : ""}
+    </div>
+    <input type="file" id="bg_file" accept="image/*" style="display:none" onchange="pickBgImage('${pid}', this)">
+    <label for="bg_file" class="btn gold block" style="text-align:center; cursor:pointer">📷 صورة من المعرض</label>
+    ${isImg ? `<button onclick="setChatBg('${pid}', '')">🗑️ إزالة الصورة والرجوع للافتراضية</button>` : ""}
+    <button onclick="toggleBgPick()">إلغاء</button>
+  </div>`;
+}
+function pickBgImage(pid, input){
+  const f = input && input.files && input.files[0];
+  if(!f) return;
+  if(f.size > 10 * 1024 * 1024){ toast("الصورة كبيرة شديد — اختر صورة أصغر"); return; }
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    try{
+      const max = 1080;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const s = Math.min(1, max / Math.max(w, h));
+      w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const data = c.toDataURL("image/jpeg", 0.82);
+      const me = currentMember(); if(!me) return;
+      const all = chatLocal("af_chatbg_v1", {}); all[me.id] = all[me.id] || {};
+      all[me.id][pid] = "img:" + data;
+      chatLocalSet("af_chatbg_v1", all);
+      if(chatBgFor(pid).indexOf("img:") === 0){ _chatBgPick = false; render(); toast("اتغيرت الخلفية بصورتك 🖼️"); }
+      else toast("ما اتحفظت — مساحة الجهاز ممتلئة، جرّب صورة أصغر");
+    }catch(e){ toast("ما قدرت أقرأ الصورة دي"); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast("ما قدرت أقرأ الصورة دي"); };
+  img.src = url;
 }
 function myMuteList(){ const me = currentMember(); const all = chatLocal("af_chatmute_v1", {}); return me ? (all[me.id] || []) : []; }
 function toggleChatMute(pid){
@@ -2055,7 +2107,7 @@ async function unblockPartner(pid){
   catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function toggleChatMenu(){ _chatMenu = !_chatMenu; _chatBgPick = false; render(); }
-function toggleBgPick(){ _chatBgPick = !_chatBgPick; render(); }
+function toggleBgPick(){ _chatMenu = false; _grpMenu = false; _chatBgPick = !_chatBgPick; render(); }
 function vChat(){
   const me = currentMember();
   if(!me){ loginNotice = true; go("login"); return; }
@@ -2071,8 +2123,7 @@ function vChat(){
     && !msgHide.includes(x.id)
     && !(_pendingDel && _pendingDel.mode === "me" && _pendingDel.id === x.id))
     .slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  const bgKey = chatBgFor(partner.id);
-  const bgStyle = bgKey && CHAT_BGS[bgKey] ? CHAT_BGS[bgKey] : "";
+  const bgStyle = chatBgStyle(partner.id);
   const muted = myMuteList().includes(partner.id);
   const iBlk = iBlocked(partner.id), blkMe = blockedMe(partner.id);
   $app.innerHTML = `
@@ -2092,13 +2143,7 @@ function vChat(){
       ${hideTs ? `<button onclick="unhideChatLocal('${partner.id}')">👁️ إظهار الدردشة</button>` : ""}
       ${iBlk ? `<button onclick="unblockPartner('${partner.id}')">↩️ إلغاء الحظر</button>` : `<button onclick="blockPartner('${partner.id}')">🚫 حظر العضو</button>`}
     </div>` : ""}
-    ${_chatBgPick ? `<div class="card" style="margin:10px; position:relative; z-index:405">
-      <b>🖼️ خلفية الدردشة مع ${esc(partner.name)}</b>
-      <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:10px">
-        <div style="text-align:center"><div class="bgSwatch" style="background:var(--bg)" onclick="setChatBg('${partner.id}', '')"></div><div class="mut" style="font-size:11px">الافتراضية</div></div>
-        ${Object.keys(CHAT_BGS).map(k => `<div style="text-align:center"><div class="bgSwatch" style="${CHAT_BGS[k]}" onclick="setChatBg('${partner.id}', '${k}')"></div><div class="mut" style="font-size:11px">${CHAT_BG_NAMES[k]}</div></div>`).join("")}
-      </div>
-    </div>` : ""}
+    ${_chatBgPick ? bgPickHTML(partner.id, "خلفية الدردشة مع " + partner.name) : ""}
     <div class="chatThread" id="chatThread" style="${bgStyle}">
     ${iBlk ? `<div class="card" style="text-align:center"><b>🚫 إنت حاظر ${esc(partner.name)}</b><div class="mut" style="margin:6px 0; line-height:1.9">رسائلو ما بتظهر ليك وما بتقدر تراسلو لحد ما تلغي الحظر.</div><button class="btn" onclick="unblockPartner('${partner.id}')">إلغاء الحظر</button></div>`
     : thread.length ? thread.map(x => (x.deleted_at || (_pendingDel && _pendingDel.mode !== "me" && _pendingDel.id === x.id))
