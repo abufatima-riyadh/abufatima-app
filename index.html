@@ -60,7 +60,7 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 .msg{border-radius:11px; padding:11px 13px; font-size:14px; margin:12px 0; display:none; line-height:1.8}
 .msg.err{display:block; background:#3d1712; border:1px solid #7a352b; color:#ffb4a8}
 .msg.ok{display:block; background:#123d24; border:1px solid #2c6b45; color:#9fe8bb}
-.backlink{position:fixed; top:calc(env(safe-area-inset-top, 0px) + 64px); right:12px; z-index:200; background:var(--card); border:1px solid var(--line); box-shadow:0 2px 10px rgba(0,0,0,.35); border-radius:999px; color:var(--txt); font-size:14px; font-weight:700; padding:7px 16px}
+.backlink{display:inline-block; background:var(--card); border:1px solid var(--line); box-shadow:0 2px 10px rgba(0,0,0,.35); border-radius:999px; color:var(--txt); font-size:14px; font-weight:700; padding:7px 16px}
 .grid{display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:6px}
 .tile{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 8px 14px; text-align:center; cursor:pointer; position:relative}
 .tile:active{transform:scale(.98)}
@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-33";
+const APP_VERSION = "2026-12-30-34";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -355,6 +355,25 @@ function fitChatViewport(){
 if(window.visualViewport){
   window.visualViewport.addEventListener("resize", fitChatViewport);
   window.visualViewport.addEventListener("scroll", fitChatViewport);
+/* التنقل بين أقسام الشريط السفلي بسحب الشاشة يميناً ويساراً */
+const TAB_ORDER = ["home", "sections", "notifs", "messages", "mypage"];
+let _swX = null, _swY = null;
+document.addEventListener("touchstart", e => {
+  if(e.touches.length !== 1){ _swX = null; return; }
+  if(e.target.closest("input, textarea, select, .sheetBg, .menuBox, .chatMenu")){ _swX = null; return; }
+  _swX = e.touches[0].clientX; _swY = e.touches[0].clientY;
+}, {passive: true});
+document.addEventListener("touchend", e => {
+  if(_swX === null) return;
+  const dx = e.changedTouches[0].clientX - _swX, dy = e.changedTouches[0].clientY - _swY;
+  _swX = null;
+  if(Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const i = TAB_ORDER.indexOf(view);
+  if(i < 0) return;
+  const j = dx < 0 ? i + 1 : i - 1;
+  if(j < 0 || j >= TAB_ORDER.length) return;
+  go(TAB_ORDER[j]);
+}, {passive: true});
 }
 function stampDelivered(){
   try{
@@ -449,7 +468,7 @@ function goBack(){
   if(prev){ view = prev.view; viewArg = prev.viewArg; render(); }
   else go("home");
 }
-function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" ? `<button class="backlink" onclick="goBack()">→ رجوع</button>` : ""; }
+function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" ? `<div style="margin:0 0 8px"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
 function msgHTML(id){ return `<div class="msg" id="${id}"></div>`; }
 function showMsg(id, text, ok){
   const el = document.getElementById(id); if(!el) return;
