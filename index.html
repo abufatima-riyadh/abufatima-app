@@ -204,7 +204,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-4";
+const APP_VERSION = "2026-12-30-5";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1539,6 +1539,13 @@ function hideChatLocal(pid){
   all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_chathide_v1", all);
   _chatMenu = false; go("messages");
 }
+function unhideChatLocal(pid){
+  const me = currentMember(); if(!me) return;
+  const all = chatLocal("af_chathide_v1", {});
+  if(all[me.id]) delete all[me.id][pid];
+  chatLocalSet("af_chathide_v1", all);
+  _chatMenu = false; render();
+}
 function iBlocked(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === me.id && b.blocked_id === pid); }
 function blockedMe(pid){ const me = currentMember(); return !!me && (DB.blocks || []).some(b => b.blocker_id === pid && b.blocked_id === me.id); }
 async function blockPartner(pid){
@@ -1583,6 +1590,7 @@ function vChat(){
       <button onclick="toggleBgPick()">🖼️ تغيير خلفية الدردشة</button>
       <button onclick="toggleChatMute('${partner.id}')">${muted ? "🔔 إلغاء كتم المحادثة" : "🔕 كتم المحادثة"}</button>
       <button onclick="hideChatLocal('${partner.id}')">🗑️ إخفاء المحادثة من جهازي</button>
+      ${hideTs ? `<button onclick="unhideChatLocal('${partner.id}')">👁️ إظهار الرسائل القديمة</button>` : ""}
       ${iBlk ? `<button onclick="unblockPartner('${partner.id}')">↩️ إلغاء الحظر</button>` : `<button onclick="blockPartner('${partner.id}')">🚫 حظر العضو</button>`}
     </div>` : ""}
     ${_chatBgPick ? `<div class="card" style="margin:10px; position:relative; z-index:405">
