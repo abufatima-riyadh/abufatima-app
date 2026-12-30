@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-28";
+const APP_VERSION = "2026-12-30-29";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -305,7 +305,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -328,12 +328,13 @@ async function loadAll(){
     T("chat_blocks"),
     T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs"), T("message_reactions"),
     ord("app_posts_library", "created_at", true),
-    ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments")
+    ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments"),
+    ord("complaints", "created_at")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints};
   stampDelivered();
   maybeAutoAppPost();
 }
@@ -2704,8 +2705,20 @@ function vSettings(){
     <button class="btn gold block" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button>
     ${msgHTML("setpush_msg")}
   </div>` : ""}
+  ${me ? `<div class="card">
+    <b>💬 الشكاوى والملاحظات</b>
+    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اللجنة مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
+    <textarea class="inp" id="cp_body" rows="3" placeholder="اكتب شكوتك أو ملاحظتك…"></textarea>
+    ${msgHTML("cp_msg")}
+    <button class="btn primary block" onclick="submitComplaint()">إرسال للإدارة</button>
+    ${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).length ? `<div style="margin-top:10px"><b style="font-size:14px">📨 رسائلي السابقة</b>${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).map(c => `<div style="padding:8px 0; border-top:1px solid var(--line)">
+      <div style="white-space:pre-wrap; line-height:1.8">${esc(c.body)}</div>
+      <div class="mut" style="font-size:12px; margin-top:3px">${fmtDateTime(c.created_at)} · ${c.status === "replied" ? "تم الرد ✓" : c.status === "closed" ? "مغلقة" : "عند الإدارة ⏳"}</div>
+      ${c.admin_reply ? `<div style="margin-top:5px; background:var(--surface2, rgba(255,255,255,.05)); border-radius:10px; padding:7px 10px; line-height:1.8"><b>رد الإدارة:</b> ${esc(c.admin_reply)}</div>` : ""}
+    </div>`).join("")}</div>` : ""}
+  </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
-    <b>🔐 الإدارة</b>
+    <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة اللجنة</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
     ${isAdminUnlocked() ? `
       <p class="mut" style="line-height:1.9">وضع الإدارة مفعّل في الجلسة دي.</p>
       <button class="btn primary block" onclick="go('admin')">فتح لوحة الإدارة</button>
@@ -2869,10 +2882,11 @@ function vAdmin(){
     ${tab("archive", "🗑️ المحذوفات")}
     ${tab("setup", "⚙️ الضبط")}
     ${tab("appPosts", "📰 منشورات الإدارة")}
+    ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
     <button class="btn small danger" onclick="lockAdmin()">🔒 قفل الإدارة</button>
   </div>
-  ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : adminPinHTML()}`;
+  ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : adminPinHTML()}`;
 }
 /* ================= منشورات الإدارة التلقائية ================= */
 const APP_POST_CATS = ["📰 أخبار السودان", "⚽ رياضة عالمية", "🕌 تذكير وعبادة", "🎙️ درس ديني", "🌿 توعية ونصائح", "✍️ شعر وحكمة", "📖 مقال"];
@@ -3016,6 +3030,57 @@ function adminAppPostsHTML(){
     </div>`).join("") : `<div class="empty">لسه ما في منشورات إدارة منشورة</div>`}
   </div>`;
 }
+
+/* ================= الإدارة: الدخول بالاسم + الشكاوى والملاحظات ================= */
+function adminNameTap(){
+  if(isAdminUnlocked()){ go("admin"); return; }
+  const inp = document.getElementById("adm_pin") || document.getElementById("adm_new");
+  if(inp){ inp.scrollIntoView({behavior: "smooth", block: "center"}); inp.focus(); }
+}
+async function submitComplaint(){
+  const me = currentMember(); if(!me) return;
+  const body = document.getElementById("cp_body").value.trim();
+  if(body.length < 3) return showMsg("cp_msg", "اكتب الشكوى أو الملاحظة أولاً");
+  if(badWordHit(body)) return showMsg("cp_msg", CLEAN_MSG);
+  try{
+    await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
+    await loadAll(); render();
+    showMsg("cp_msg", "وصلت إدارة اللجنة ✅ شكراً ليك", true);
+  }catch(e){ showMsg("cp_msg", "حدث خطأ: " + e.message); }
+}
+function adminComplaintsHTML(){
+  const items = (DB.complaints || []).filter(c => !c.deleted_at);
+  if(!items.length) return `<div class="card"><div class="empty">ما في شكاوى أو ملاحظات لسه</div></div>`;
+  return items.map(c => `<div class="card">
+    <div class="rowflex"><b>${esc(c.member_name || "عضو")}</b><span class="pill" style="margin-inline-start:auto">${c.status === "replied" ? "تم الرد ✓" : c.status === "closed" ? "مغلقة" : "جديدة ⏳"}</span></div>
+    <div class="mut" style="font-size:12px; margin-top:2px">${fmtDateTime(c.created_at)}</div>
+    <div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc(c.body)}</div>
+    ${c.admin_reply ? `<div style="margin-top:7px; background:var(--surface2, rgba(255,255,255,.05)); border-radius:10px; padding:7px 10px; line-height:1.8"><b>ردّك:</b> ${esc(c.admin_reply)}<div class="mut" style="font-size:12px">${c.replied_at ? fmtDateTime(c.replied_at) : ""}</div></div>` : ""}
+    ${c.status !== "closed" ? `<label class="f">الرد على العضو</label><textarea class="inp" id="cpr_${c.id}" rows="2" placeholder="اكتب الرد…"></textarea>
+    <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap"><button class="btn small primary" onclick="replyComplaint('${c.id}')">إرسال الرد</button><button class="btn small" onclick="closeComplaint('${c.id}')">إغلاق الشكوى</button><button class="btn small danger" onclick="delComplaint('${c.id}')">حذف</button></div>`
+    : `<div style="margin-top:6px"><button class="btn small danger" onclick="delComplaint('${c.id}')">حذف</button></div>`}
+  </div>`).join("");
+}
+async function replyComplaint(id){
+  const c = (DB.complaints || []).find(x => x.id === id); if(!c) return;
+  const ta = document.getElementById("cpr_" + id);
+  const reply = ta ? ta.value.trim() : "";
+  if(reply.length < 2) return alert("اكتب الرد أولاً");
+  if(badWordHit(reply)) return alert(CLEAN_MSG);
+  try{
+    await q(sb.from("complaints").update({admin_reply: reply, status: "replied", replied_at: new Date().toISOString()}).eq("id", id));
+    recordNotif("💬 رد إدارة اللجنة على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:settings");
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function closeComplaint(id){
+  try{ await q(sb.from("complaints").update({status: "closed"}).eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function delComplaint(id){
+  if(!confirm("حذف الشكوى؟ (بتتحفظ عند الإدارة في المحذوفات)")) return;
+  try{ await softDelRow("complaints", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
   const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
@@ -3134,6 +3199,7 @@ function adminArchiveHTML(){
   const groups = [
     {label: "منشورات الأعضاء", table: "member_posts", rows: (DB.memberPosts || []).filter(x => x.deleted_at), text: x => x.body || "(صورة)"},
     {label: "منشورات اللجان", table: "committee_posts", rows: (DB.comPosts || []).filter(x => x.deleted_at), text: x => (x.title || "") + " " + (x.body || "")},
+    {label: "الشكاوى والملاحظات", table: "complaints", rows: (DB.complaints || []).filter(x => x.deleted_at), text: x => x.body || ""},
     {label: "مقالات المجلة", table: "magazine_posts", rows: (DB.magazine || []).filter(x => x.deleted_at), text: x => x.title || (x.body || "").slice(0, 60)},
     {label: "أخبار القرية", table: "announcements", rows: (DB.announcements || []).filter(x => x.deleted_at), text: x => x.title || ""},
     {label: "الشخصيات", table: "personalities", rows: (DB.pers || []).filter(x => x.deleted_at), text: x => x.name || ""},
