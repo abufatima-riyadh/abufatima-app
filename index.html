@@ -209,7 +209,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-10";
+const APP_VERSION = "2026-12-30-11";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -393,7 +393,7 @@ function render(){
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
-    notifs: vNotifs, messages: vMessages, chat: vChat, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
+    notifs: vNotifs, messages: vMessages, chat: vChat, msgSettings: vMsgSettings, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin
   };
   (V[view] || vHome)();
@@ -417,7 +417,7 @@ function updateChrome(){
     tb.style.display = "block";
     tb.innerHTML = `<div class="in">${emblemHTML("sm")}<span class="nm">${esc(setting("app_name", "اشكانية"))}</span>
       ${isAdminUnlocked() ? `<span class="pill">وضع الإدارة</span>` : ""}
-      ${me ? `<button class="bell" onclick="go('notifs')">🔔${notifUnreadCount() ? `<span class="bdg">${notifUnreadCount()}</span>` : ""}</button>` : ""}</div>`;
+      ${me ? `<span style="margin-inline-start:auto; display:inline-flex; gap:12px; align-items:center"><button class="bell" style="margin-inline-start:0" title="إعدادات الرسائل" onclick="go('msgSettings')">☰</button><button class="bell" style="margin-inline-start:0" onclick="go('notifs')">🔔${notifUnreadCount() ? `<span class="bdg">${notifUnreadCount()}</span>` : ""}</button></span>` : ""}</div>`;
   } else tb.style.display = "none";
   if(view === "home" && DB){
     hh.innerHTML = _homeHead; hh.style.display = "block";
@@ -433,7 +433,7 @@ function updateChrome(){
       item("🏠", "الرئيسية", "go('home')", view === "home", 0) +
       item("🗂️", "الأقسام", "go('sections')", !["home","notifs","messages","chat","mypage"].includes(view), 0) +
       item("🔔", "الإشعارات", "go('notifs')", view === "notifs", nN) +
-      item("✉️", "الرسائل", "go('messages')", ["messages","chat"].includes(view), nM) +
+      item("✉️", "الرسائل", "go('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) +
       item("👤", "صفحتي", "go('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0);
     bar.style.display = "flex";
     document.body.classList.add("hasbar");
@@ -1514,14 +1514,8 @@ function vMessages(){
   items.sort((a, b) => b.t - a.t);
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
-  ${hiddenListHTML(me)}
-  <div class="card">
-    <b>✉️ رسالة جديدة</b>
-    <input class="inp" id="msg_q" placeholder="ابحث باسم العضو…" oninput="renderMsgPicker()">
-    <div id="msg_picker"></div>
-    <button class="btn gold block" style="margin-top:10px" onclick="go('groupNew')">👥➕ إنشاء قروب جديد</button>
-  </div>
-  ${items.length ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث في محادثاتك…" oninput="filterConvs()"></div>` + items.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
+  <div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>
+  ${items.length ? items.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
     <div class="rowflex">${avatarHTML(it.c.m, "sm")}
       <div style="flex:1"><b>${esc(it.c.m.name)}</b>${iBlocked(it.c.m.id) ? ` <span class="pill red">🚫 محظور</span>` : ""}${myMuteList().includes(it.c.m.id) ? ` 🔕` : ""}${it.c.unread && !myMuteList().includes(it.c.m.id) ? ` <span class="pill red">${it.c.unread} جديد</span>` : ""}
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${it.c.last.deleted_at ? "🚫 حُذفت رسالة" : (it.c.last.sender_id === me.id ? "إنت: " : "") + esc(it.c.last.body)}</div></div>
@@ -1532,7 +1526,7 @@ function vMessages(){
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${it.last ? (it.last.deleted_at ? "🚫 حُذفت رسالة" : (it.last.sender_id === me.id ? "إنت: " : esc((memberById(it.last.sender_id) || {}).name || "عضو") + ": ") + esc(it.last.body)) : "قروب جديد — ابدأ الكلام 👋"}</div></div>
       <span class="mut" style="font-size:11.5px">${fmtDateTime(it.last ? it.last.created_at : it.g.created_at)}</span>
     </div></div>`).join("")
-  : `<div class="card"><div class="empty">ما في محادثات لسه — ابحث عن اسم عضو فوق وابدأ مراسلته، أو أنشئ قروب</div></div>`}
+  : `<div class="card"><div class="empty">ما في محادثات لسه — ابحث عن اسم أي عضو فوق وابدأ مراسلته</div></div>`}
   ${_convAct ? `<div class="convSheet">
     <button onclick="go('chat', '${_convAct}')">💬 فتح الدردشة</button>
     <button onclick="hideChatFromList('${_convAct}')">🙈 إخفاء الدردشة</button>
@@ -1572,6 +1566,16 @@ function toggleGrpSel(id){ _grpSel = _grpSel.includes(id) ? _grpSel.filter(x => 
 function filterGrpPick(){
   const qv = normKey(document.getElementById("grp_q").value || "");
   document.querySelectorAll(".grpRow").forEach(el => { el.style.display = !qv || (el.getAttribute("data-name") || "").includes(qv) ? "" : "none"; });
+}
+function vMsgSettings(){
+  const me = currentMember(); if(!me) return go("login");
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">☰ إعدادات الرسائل</h2>
+  <div class="card">
+    <button class="btn gold block" onclick="go('groupNew')">👥➕ إنشاء قروب جديد</button>
+  </div>
+  ${hiddenListHTML(me) || `<div class="card"><span class="mut">ما في دردشات مخفية.</span></div>`}`;
+  window.scrollTo(0, 0);
 }
 function vGroupNew(){
   const me = currentMember();
@@ -1975,10 +1979,17 @@ function waNum(p){
   return d;
 }
 function filterConvs(){
+  const me = currentMember(); if(!me) return;
   const qv = normKey(document.getElementById("conv_q").value || "");
   document.querySelectorAll(".convRow").forEach(el => {
     el.style.display = !qv || (el.getAttribute("data-name") || "").includes(qv) ? "" : "none";
   });
+  const box = document.getElementById("member_hits");
+  if(!box) return;
+  if(!qv){ box.innerHTML = ""; return; }
+  const hits = (DB.members || []).filter(m => m.id !== me.id && normKey(m.name).includes(qv)).slice(0, 8);
+  box.innerHTML = hits.length ? `<div class="mut" style="padding-top:8px">👤 أعضاء — اضغط على الاسم وابدأ المراسلة:</div>` + hits.map(m => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line); cursor:pointer" onclick="go('chat', '${m.id}')">${avatarHTML(m, "sm")}<b>${esc(m.name)}</b><span style="margin-inline-start:auto">✉️</span></div>`).join("")
+    : "";
 }
 function filterReqs(){
   const raw = document.getElementById("req_q").value || "";
