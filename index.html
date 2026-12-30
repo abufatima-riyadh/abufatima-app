@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-27";
+const APP_VERSION = "2026-12-30-28";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -305,7 +305,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -327,12 +327,13 @@ async function loadAll(){
     q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => []),
     T("chat_blocks"),
     T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs"), T("message_reactions"),
-    ord("app_posts_library", "created_at", true)
+    ord("app_posts_library", "created_at", true),
+    ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments};
   stampDelivered();
   maybeAutoAppPost();
 }
@@ -392,6 +393,10 @@ function applyDesign(){
 /* ================= الأقسام ================= */
 const SECTIONS = [
   {k:"announcements", t:"أخبار القرية", ic:"📣"},
+  {k:"com_riyadh", t:"لجنة الرياض", ic:"🏙️"},
+  {k:"com_village", t:"لجنة البلد", ic:"🏘️"},
+  {k:"com_agri", t:"اللجنة الزراعية", ic:"🌾"},
+  {k:"com_housing", t:"لجنة الإسكان", ic:"🏠"},
   {k:"magazine", t:"مجلة أشكانية", ic:"📰"},
   {k:"condolences", t:"التعزية", ic:"🕊️"},
   {k:"personalities", t:"رموز وشخصيات", ic:"🌟"},
@@ -465,6 +470,7 @@ function render(){
   const V = {
     home: vHome, sections: vSections, login: vLogin, register: vRegister,
     announcements: vAnnouncements, magazine: vMagazine, magazinePost: vMagazineDetail,
+    com_riyadh: () => vCommittee("com_riyadh"), com_village: () => vCommittee("com_village"), com_agri: () => vCommittee("com_agri"), com_housing: () => vCommittee("com_housing"),
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
@@ -787,7 +793,8 @@ const KINDS = {
   ann:  {rt:"announcement_reactions", ct:"announcement_comments", fk:"announcement_id", rKey:"annReacts",  cKey:"annComments",  nameCol:true},
   pers: {rt:"personality_reactions",  ct:"personality_comments",  fk:"personality_id",  rKey:"persReacts", cKey:"persComments", nameCol:true},
   cond: {rt:"condolence_reactions",   ct:"condolence_comments",   fk:"condolence_id",   rKey:"condReacts", cKey:"condComments", nameCol:true},
-  med:  {rt:"media_reactions",        ct:"media_comments",        fk:"media_id",        rKey:"medReacts",  cKey:"medComments",  nameCol:true}
+  med:  {rt:"media_reactions",        ct:"media_comments",        fk:"media_id",        rKey:"medReacts",  cKey:"medComments",  nameCol:true},
+  com:  {rt:"committee_reactions",    ct:"committee_comments",    fk:"post_id",         rKey:"comReacts",  cKey:"comComments",  nameCol:true}
 };
 function reactsOf(kind, id){ const K = KINDS[kind]; return (DB[K.rKey] || []).filter(r => r[K.fk] === id); }
 function commentsOf(kind, id){
@@ -1101,9 +1108,8 @@ function vHome(){
   ${setting("notice_visible", "1") !== "0" && notice ? `<div class="card"><b>📢 تنبيه</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(notice)}</div></div>` : ""}
   ${pushCard}
   <h2 class="sec">📣 منشورات الأعضاء</h2>
-  ${addPostBoxHTML()}
   ${pinPost ? postCardHTML(pinPost, "home") : ""}
-  ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — كن أول واحد ينشر</div></div>`)}`;
+  ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
 }
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -1175,6 +1181,54 @@ async function saveAnnouncement(){
 async function delAnnouncement(id){
   if(!confirm("حذف الخبر؟ (بيتحفظ عند الإدارة في المحذوفات)")) return;
   try{ await softDelRow("announcements", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+
+/* ================= أقسام اللجان ================= */
+let _editCom = null, _curCom = "";
+function vCommittee(k){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  _curCom = k;
+  const admin = isAdminUnlocked();
+  const items = (DB.comPosts || []).filter(p => p.section === k && !p.deleted_at);
+  const editing = _editCom ? (DB.comPosts || []).find(p => p.id === _editCom) : null;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">${secIcon(k)} ${esc(secTitle(k))}</h2>
+  ${admin ? `<div class="card">
+    <b>${editing ? "✏️ تعديل المنشور" : "➕ منشور جديد (للإدارة)"}</b>
+    <label class="f">العنوان</label><input class="inp" id="cm_title" value="${editing ? esc(editing.title || "") : ""}">
+    <label class="f">النص</label><textarea class="inp" id="cm_body" rows="4">${editing ? esc(editing.body || "") : ""}</textarea>
+    ${msgHTML("cm_msg")}
+    <button class="btn primary block" onclick="saveCommitteePost()">${editing ? "حفظ التعديل" : "نشر"}</button>
+    ${editing ? `<button class="btn block" onclick="_editCom = null; render()">إلغاء التعديل</button>` : ""}
+  </div>` : ""}
+  ${items.length ? items.map(p => `<div class="card">
+    <b style="font-size:16px">${esc(p.title || "")}</b>
+    ${p.body ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(p.body)}</div>` : ""}
+    <div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(p.created_at)}</div>
+    ${reactBarHTML("com", p, null)}
+    ${commentsHTML("com", p, true)}
+    ${admin ? `<div style="margin-top:8px; display:flex; gap:6px"><button class="btn small" onclick="_editCom = '${p.id}'; render()">تعديل</button><button class="btn small danger" onclick="delCommitteePost('${p.id}')">حذف</button></div>` : ""}
+  </div>`).join("") : `<div class="card"><div class="empty">ما في منشورات لسه في القسم دا</div></div>`}`;
+}
+async function saveCommitteePost(){
+  try{
+    const title = document.getElementById("cm_title").value.trim();
+    const body = document.getElementById("cm_body").value.trim();
+    if(!title && !body) return showMsg("cm_msg", "اكتب العنوان أو النص");
+    if(badWordHit(title + " " + body)) return showMsg("cm_msg", CLEAN_MSG);
+    if(_editCom){ await q(sb.from("committee_posts").update({title: title || null, body: body || null}).eq("id", _editCom)); _editCom = null; }
+    else{
+      await q(sb.from("committee_posts").insert({section: _curCom, title: title || null, body: body || null}));
+      recordNotif("📣 منشور جديد في " + secTitle(_curCom), title || body.slice(0, 50), "com", null, "sec:" + _curCom);
+    }
+    await loadAll(); render();
+  }catch(e){ showMsg("cm_msg", "حدث خطأ: " + e.message); }
+}
+async function delCommitteePost(id){
+  if(!confirm("حذف المنشور؟ (بيتحفظ عند الإدارة في المحذوفات)")) return;
+  try{ await softDelRow("committee_posts", id); }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 
 /* ================= مجلة أشكانية ================= */
@@ -3079,6 +3133,7 @@ async function adminDeleteMember(id){
 function adminArchiveHTML(){
   const groups = [
     {label: "منشورات الأعضاء", table: "member_posts", rows: (DB.memberPosts || []).filter(x => x.deleted_at), text: x => x.body || "(صورة)"},
+    {label: "منشورات اللجان", table: "committee_posts", rows: (DB.comPosts || []).filter(x => x.deleted_at), text: x => (x.title || "") + " " + (x.body || "")},
     {label: "مقالات المجلة", table: "magazine_posts", rows: (DB.magazine || []).filter(x => x.deleted_at), text: x => x.title || (x.body || "").slice(0, 60)},
     {label: "أخبار القرية", table: "announcements", rows: (DB.announcements || []).filter(x => x.deleted_at), text: x => x.title || ""},
     {label: "الشخصيات", table: "personalities", rows: (DB.pers || []).filter(x => x.deleted_at), text: x => x.name || ""},
