@@ -111,9 +111,10 @@ body.hasbar #app{padding-bottom:96px}
 .chatThread{flex:1; overflow-y:auto; padding:12px; -webkit-overflow-scrolling:touch}
 .chatComposer{display:flex; gap:8px; align-items:flex-end; padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px); background:var(--card); border-top:1px solid var(--line)}
 .chatComposer textarea{flex:1}
-.chatMenu{position:absolute; top:calc(env(safe-area-inset-top,0px) + 62px); inset-inline-end:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:6px; z-index:410; min-width:220px}
+.chatMenu{position:absolute; top:calc(env(safe-area-inset-top,0px) + 62px); inset-inline-end:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:6px; z-index:418; min-width:220px}
 .chatMenu button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:14.5px; font-weight:700; padding:10px 12px; border-radius:9px; cursor:pointer}
 .msgSheet{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 86px); background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
+.sheetBg{position:absolute; inset:0; z-index:415; background:transparent}
 .rchip{display:inline-block; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:1px 8px; font-size:12.5px; margin:3px 2px 0; cursor:pointer; color:var(--txt)}
 .rchip.mine{border-color:var(--gold); background:rgba(212,175,55,.20)}
 .reactRow{display:flex; justify-content:space-around; padding:8px 4px; border-bottom:1px solid var(--line)}
@@ -214,7 +215,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-18";
+const APP_VERSION = "2026-12-30-19";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1801,6 +1802,7 @@ function vGroupChat(){
   const isCreator = g.creator_id === me.id;
   $app.innerHTML = `
   <div class="chatWrap">
+    ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
       <button class="btn small" onclick="go('messages')">→</button>
       <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('groupInfo', '${g.id}')"><span style="width:40px; height:40px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">👥</span><span><b style="color:#fff">${esc(g.name)}</b><div class="mut" style="font-size:11.5px">${mems.length} عضو — اضغط للتفاصيل</div></span></div>
@@ -1939,7 +1941,7 @@ function setChatBg(pid, key){
 function chatBgStyle(pid){
   const v = chatBgFor(pid);
   if(!v) return "";
-  if(v.indexOf("img:") === 0) return `background-image:url("${v.slice(4)}"); background-size:cover; background-position:center`;
+  if(v.indexOf("img:") === 0) return `background-image:url(${v.slice(4)}); background-size:cover; background-position:center`;
   return CHAT_BGS[v] || "";
 }
 function bgPickHTML(pid, title){
@@ -2107,6 +2109,7 @@ async function unblockPartner(pid){
   catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function toggleChatMenu(){ _chatMenu = !_chatMenu; _chatBgPick = false; render(); }
+function closeSheets(){ _chatMenu = false; _grpMenu = false; _chatBgPick = false; _msgAct = ""; render(); }
 function toggleBgPick(){ _chatMenu = false; _grpMenu = false; _chatBgPick = !_chatBgPick; render(); }
 function vChat(){
   const me = currentMember();
@@ -2128,6 +2131,7 @@ function vChat(){
   const iBlk = iBlocked(partner.id), blkMe = blockedMe(partner.id);
   $app.innerHTML = `
   <div class="chatWrap">
+    ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
       <button class="btn small" onclick="go('messages')">→</button>
       <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff">${esc(partner.name)}</b></div>
