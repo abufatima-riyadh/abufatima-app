@@ -209,7 +209,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-13";
+const APP_VERSION = "2026-12-30-14";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1517,10 +1517,19 @@ function vMessages(){
     items.push({kind: "group", t: last ? new Date(last.created_at) : new Date(g.created_at), g, last, unread, n: groupMembers(g.id).length});
   });
   items.sort((a, b) => b.t - a.t);
+  const totalUnread = items.reduce((s, it) => s + (it.kind === "dm" ? (it.c.unread || 0) : (it.unread || 0)), 0);
+  const shown = _msgTab === "unread" ? items.filter(it => (it.kind === "dm" ? it.c.unread : it.unread) > 0)
+    : _msgTab === "groups" ? items.filter(it => it.kind === "group") : items;
+  const emptyTxt = _msgTab === "unread" ? "ما في رسائل غير مقروءة 🎉" : _msgTab === "groups" ? "ما في قروبات لسه — أنشئ قروب من إعدادات الرسائل (زر ☰ فوق)" : "ما في محادثات لسه — ابحث عن اسم أي عضو فوق وابدأ مراسلته";
+  const tabBtn = (k, label) => `<button class="btn small ${_msgTab === k ? "gold" : ""}" onclick="setMsgTab('${k}')">${label}</button>`;
+  const tabsHTML = `<div class="card" style="display:flex; gap:6px; flex-wrap:wrap">${tabBtn("all", "💬 الرسائل")}${tabBtn("unread", "🔴 غير المقروءة" + (totalUnread ? ` (${totalUnread})` : ""))}${tabBtn("calls", "📞 المكالمات")}${tabBtn("groups", "👥 المجموعات")}</div>`;
+  const callRows = (DB.members || []).filter(m => m.id !== me.id && m.status === "active" && m.phone).sort((a, b) => a.name.localeCompare(b.name));
+  const callsHTML = callRows.length ? `<div class="card">` + callRows.map(m => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)">${avatarHTML(m, "sm")}<div style="flex:1"><b>${esc(m.name)}</b><div class="mut" style="font-size:12px">${esc(m.phone)}</div></div><a class="btn small" href="tel:${esc(m.phone)}">📞 اتصال</a> <a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(m.phone)}" target="_blank" rel="noopener">💬 واتساب</a></div>`).join("") + `</div>` : `<div class="card"><div class="empty">ما في أعضاء بأرقام مسجلة</div></div>`;
   $app.innerHTML = backBtn() + `
   <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
   <div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>
-  ${items.length ? items.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
+  ${tabsHTML}
+  ${_msgTab === "calls" ? callsHTML : shown.length ? shown.map(it => it.kind === "dm" ? `<div class="card convRow" data-name="${esc(normKey(it.c.m.name))}" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none" onclick="convRowClick('${it.c.m.id}')" onpointerdown="convPressStart(event, '${it.c.m.id}')" onpointerup="convPressEnd()" onpointerleave="convPressEnd()" onpointercancel="convPressEnd()" oncontextmenu="return convCtx(event, '${it.c.m.id}')">
     <div class="rowflex">${avatarHTML(it.c.m, "sm")}
       <div style="flex:1"><b>${esc(it.c.m.name)}</b>${iBlocked(it.c.m.id) ? ` <span class="pill red">🚫 محظور</span>` : ""}${myMuteList().includes(it.c.m.id) ? ` 🔕` : ""}${it.c.unread && !priv.hideBadges && !myMuteList().includes(it.c.m.id) ? ` <span class="pill red">${it.c.unread} جديد</span>` : ""}
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${it.c.last.deleted_at ? "🚫 حُذفت رسالة" : (priv.hidePreview ? "🔒 رسالة" : (it.c.last.sender_id === me.id ? "إنت: " : "") + esc(it.c.last.body))}</div></div>
@@ -1531,7 +1540,7 @@ function vMessages(){
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${it.last ? (it.last.deleted_at ? "🚫 حُذفت رسالة" : (priv.hidePreview ? "🔒 رسالة" : (it.last.sender_id === me.id ? "إنت: " : esc((memberById(it.last.sender_id) || {}).name || "عضو") + ": ") + esc(it.last.body))) : "قروب جديد — ابدأ الكلام 👋"}</div></div>
       <span class="mut" style="font-size:11.5px">${fmtDateTime(it.last ? it.last.created_at : it.g.created_at)}</span>
     </div></div>`).join("")
-  : `<div class="card"><div class="empty">ما في محادثات لسه — ابحث عن اسم أي عضو فوق وابدأ مراسلته</div></div>`}
+  : `<div class="card"><div class="empty">${emptyTxt}</div></div>`}
   ${_convAct ? `<div class="convSheet">
     <button onclick="go('chat', '${_convAct}')">💬 فتح الدردشة</button>
     <button onclick="hideChatFromList('${_convAct}')">🙈 إخفاء الدردشة</button>
@@ -1842,6 +1851,8 @@ function hideChatLocal(pid){
   _chatMenu = false; go("messages");
 }
 let _showHidden = false;
+let _msgTab = "all";
+function setMsgTab(t){ _msgTab = t; render(); }
 function toggleHiddenList(){ _showHidden = !_showHidden; render(); }
 function hiddenListHTML(me){
   const hm = myHideMap();
