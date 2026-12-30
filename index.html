@@ -245,7 +245,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-45";
+const APP_VERSION = "2026-12-30-46";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3556,6 +3556,7 @@ function ludoMovable(st, pid, dice){
   return out;
 }
 async function ludoRoll(id){
+  primeAudio();
   if(id === "local") return ludoLocalRoll();
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
@@ -3579,6 +3580,7 @@ async function ludoPassTurn(id){
   _ludoRoomCache = room; if(view === "ludoRoom") render();
 }
 async function ludoMove(id, ti){
+  primeAudio();
   if(id === "local") return ludoLocalMove(ti);
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
@@ -3951,6 +3953,12 @@ function playLudoFx(fx){
   if(fx.k === "capture") tauntSpeak(fx.victim);
 }
 let _tokCtx = null;
+function primeAudio(){
+  try{
+    _tokCtx = _tokCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(_tokCtx.state === "suspended") _tokCtx.resume();
+  }catch(e){}
+}
 function playMoveTok(){
   if(!ludoSndOn()) return;
   try{
