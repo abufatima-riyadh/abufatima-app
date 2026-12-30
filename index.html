@@ -196,7 +196,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-1";
+const APP_VERSION = "2026-12-30-3";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -238,6 +238,19 @@ function memberById(id){ return DB ? (DB.members || []).find(m => m.id === id) |
 function currentMember(){ const s = getSession(); return s && s.memberId ? memberById(s.memberId) : null; }
 function setting(k, d){ const s = ((DB && DB.settings) || []).find(x => x.key === k); return s && s.value != null ? s.value : d; }
 async function saveSetting(k, v){ await q(sb.from("settings").upsert({key: k, value: String(v)})); }
+const ADMIN_OWNER_ID = "0d27c038-ea77-4e51-986f-ca0f143b9e52";
+function adminGateVisible(me){
+  if(isAdminUnlocked()) return true;
+  if(!me) return false;
+  if(me.id === ADMIN_OWNER_ID) return true;
+  const mode = setting("admin_gate_mode", "all");
+  if(mode === "none") return false;
+  if(mode === "selected"){
+    let ids = []; try{ ids = JSON.parse(setting("admin_gate_members", "[]")); }catch(e){}
+    return Array.isArray(ids) && ids.includes(me.id);
+  }
+  return true;
+}
 
 async function loadAll(){
   const T = (t, extra) => q(sb.from(t).select("*"), undefined).catch(() => []);
@@ -1469,7 +1482,7 @@ function vMessages(){
     <input class="inp" id="msg_q" placeholder="ابحث باسم العضو…" oninput="renderMsgPicker()">
     <div id="msg_picker"></div>
   </div>
-  ${convs.length ? convs.map(c => `<div class="card" style="cursor:pointer" onclick="go('chat', '${c.m.id}')">
+  ${convs.length ? `<div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث في محادثاتك باسم العضو…" oninput="filterConvs()"></div>` + convs.map(c => `<div class="card convRow" data-name="${esc(normKey(c.m.name))}" style="cursor:pointer" onclick="go('chat', '${c.m.id}')">
     <div class="rowflex">${avatarHTML(c.m, "sm")}
       <div style="flex:1"><b>${esc(c.m.name)}</b>${c.unread ? ` <span class="pill red">${c.unread} جديد</span>` : ""}
       <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${c.last.sender_id === me.id ? "إنت: " : ""}${esc(c.last.body)}</div></div>
@@ -1500,6 +1513,7 @@ function vChat(){
     <div class="rowflex">${avatarHTML(partner, "sm")}
       <div style="flex:1"><b class="nameLink" onclick="go('memberPage', '${partner.id}')">${esc(partner.name)}</b></div>
       ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}">📞 مكالمة جوال</a>` : ""}
+      ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener">💬 واتساب</a>` : ""}
     </div>
   </div>
   <div id="thread">
@@ -1539,6 +1553,27 @@ async function sendChat(partnerId){
 }
 
 /* ================= الإعدادات ================= */
+function waNum(p){
+  let d = String(p || "").replace(/\D/g, "");
+  if(d.startsWith("00")) d = d.slice(2);
+  if(d.startsWith("0")) d = "966" + d.slice(1);
+  else if(d.startsWith("5") && d.length === 9) d = "966" + d;
+  return d;
+}
+function filterConvs(){
+  const qv = normKey(document.getElementById("conv_q").value || "");
+  document.querySelectorAll(".convRow").forEach(el => {
+    el.style.display = !qv || (el.getAttribute("data-name") || "").includes(qv) ? "" : "none";
+  });
+}
+function filterReqs(){
+  const raw = document.getElementById("req_q").value || "";
+  const qv = normKey(raw), dg = raw.replace(/\D/g, "");
+  document.querySelectorAll(".reqRow").forEach(el => {
+    const nm = el.getAttribute("data-name") || "", ph = el.getAttribute("data-phone") || "";
+    el.style.display = (!qv && !dg) || nm.includes(qv) || (dg && ph.includes(dg)) ? "" : "none";
+  });
+}
 function vSettings(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
@@ -1581,7 +1616,7 @@ function vSettings(){
     <button class="btn gold block" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button>
     ${msgHTML("setpush_msg")}
   </div>` : ""}
-  <div class="card" style="border-color:var(--gold)">
+  ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
     <b>🔐 الإدارة</b>
     ${isAdminUnlocked() ? `
       <p class="mut" style="line-height:1.9">وضع الإدارة مفعّل في الجلسة دي.</p>
@@ -1598,7 +1633,7 @@ function vSettings(){
       <label class="f">تأكيده</label><input class="inp" id="adm_new2" type="password" inputmode="numeric">
       ${msgHTML("adm_msg")}
       <button class="btn gold block" onclick="setupAdminPin()">تعيين الرقم السري للإدارة</button>`}
-  </div>
+  </div>` : ""}
   ${me ? `<button class="btn danger block" onclick="logout()">🚪 تسجيل الخروج</button>` : ""}`;
 }
 function pageToggleRow(field, label, on){
@@ -1740,7 +1775,8 @@ function adminRequestsHTML(){
   const pend = (DB.requests || []).filter(r => r.status === "pending");
   const hist = (DB.requests || []).filter(r => r.status !== "pending").slice(0, 20);
   return `
-  ${pend.length ? pend.map(r => `<div class="card">
+  <div class="card"><input class="inp" id="req_q" placeholder="🔍 ابحث في الطلبات بالاسم أو رقم الجوال…" oninput="filterReqs()"></div>
+  ${pend.length ? pend.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}">
     <div class="rowflex">${avatarHTML({name: r.name}, "sm")}
       <div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div>
     </div>
@@ -1749,7 +1785,7 @@ function adminRequestsHTML(){
       <button class="btn danger" style="flex:1" onclick="rejectRequest('${r.id}')">رفض</button>
     </div>
   </div>`).join("") : `<div class="card"><div class="empty">ما في طلبات بانتظار الموافقة</div></div>`}
-  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}`;
+  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}`;
 }
 async function approveRequest(id){
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
@@ -1864,6 +1900,23 @@ function adminSetupHTML(){
   const secs = allSections();
   return `
   <div class="card">
+    <b>🔐 ظهور دخول الإدارة في الإعدادات</b>
+    <p class="mut" style="line-height:1.9">قسم «الإدارة» الفي إعدادات الأعضاء — حدد يظهر لمين:</p>
+    <label class="f">يظهر لـ</label>
+    <select class="inp" id="gate_mode" onchange="gateModeChange()">
+      <option value="all" ${setting("admin_gate_mode", "all") === "all" ? "selected" : ""}>كل الأعضاء</option>
+      <option value="selected" ${setting("admin_gate_mode", "all") === "selected" ? "selected" : ""}>أعضاء محددين بس</option>
+      <option value="none" ${setting("admin_gate_mode", "all") === "none" ? "selected" : ""}>لا أحد — مخفي من الكل</option>
+    </select>
+    <div id="gate_members" style="display:${setting("admin_gate_mode", "all") === "selected" ? "block" : "none"}">
+      <label class="f">الأعضاء البيظهر ليهم</label>
+      ${gateMemberChecks()}
+    </div>
+    <p class="mut" style="line-height:1.9">حسابك إنت صاحب التطبيق بيظهر ليهو دايماً مهما اخترت — عشان ما تقفل على نفسك.</p>
+    ${msgHTML("gate_msg")}
+    <button class="btn primary block" onclick="saveAdminGate()">حفظ</button>
+  </div>
+  <div class="card">
     <b>📝 اسم التطبيق وسطر التعريف</b>
     <label class="f">اسم التطبيق</label><input class="inp" id="st_name" value="${esc(setting("app_name", "اشكانية"))}">
     <label class="f">سطر التعريف</label><input class="inp" id="st_tagline" value="${esc(setting("app_tagline", ""))}">
@@ -1903,6 +1956,26 @@ function adminSetupHTML(){
     <button class="btn primary block" onclick="addCustomSection()">إضافة القسم</button>
     ${(DB.custom || []).length ? `<h3 style="margin:14px 0 6px">الأقسام المضافة</h3>` + (DB.custom || []).map(cs => `<div class="switchRow"><span>${esc(cs.icon || "📌")} ${esc(cs.title)}</span><button class="btn small danger" onclick="delCustomSection('${cs.id}')">حذف القسم</button></div>`).join("") : ""}
   </div>`;
+}
+function gateMemberChecks(){
+  let ids = []; try{ ids = JSON.parse(setting("admin_gate_members", "[]")); }catch(e){}
+  const ms = (DB.members || []).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  if(!ms.length) return `<div class="empty">ما في أعضاء</div>`;
+  return ms.map(m => `<div class="switchRow"><span>${esc(m.name)}</span><input type="checkbox" class="gatechk" value="${m.id}" ${ids.includes(m.id) ? "checked" : ""} style="width:22px; height:22px"></div>`).join("");
+}
+function gateModeChange(){
+  const v = document.getElementById("gate_mode").value;
+  document.getElementById("gate_members").style.display = v === "selected" ? "block" : "none";
+}
+async function saveAdminGate(){
+  try{
+    const mode = document.getElementById("gate_mode").value;
+    const ids = Array.from(document.querySelectorAll(".gatechk:checked")).map(x => x.value);
+    await saveSetting("admin_gate_mode", mode);
+    await saveSetting("admin_gate_members", JSON.stringify(ids));
+    await loadAll(); render();
+    showMsg("gate_msg", "تم الحفظ ✅", true);
+  }catch(e){ showMsg("gate_msg", "حدث خطأ: " + e.message); }
 }
 async function saveAdminTexts(){
   try{
