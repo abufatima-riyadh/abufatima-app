@@ -191,6 +191,18 @@ function normKey(s){
   return (s || "").replace(/\s+/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي")
     .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه").replace(/ـ/g, "");
 }
+const COUNTRY_CODES = [["+966","السعودية 🇸🇦"],["+249","السودان 🇸🇩"],["+211","جنوب السودان"],["+20","مصر 🇪🇬"],["+971","الإمارات 🇦🇪"],["+974","قطر 🇶🇦"],["+965","الكويت 🇰🇼"],["+968","عُمان 🇴🇲"],["+973","البحرين 🇧🇭"],["+962","الأردن 🇯🇴"],["+961","لبنان 🇱🇧"],["+963","سوريا 🇸🇾"],["+964","العراق 🇮🇶"],["+967","اليمن 🇾🇪"],["+970","فلسطين 🇵🇸"],["+218","ليبيا 🇱🇾"],["+216","تونس 🇹🇳"],["+213","الجزائر 🇩🇿"],["+212","المغرب 🇲🇦"],["+222","موريتانيا 🇲🇷"],["+251","إثيوبيا 🇪🇹"],["+291","إريتريا 🇪🇷"],["+235","تشاد 🇹🇩"],["+252","الصومال 🇸🇴"],["+254","كينيا 🇰🇪"],["+256","أوغندا 🇺🇬"],["+90","تركيا 🇹🇷"],["+44","بريطانيا 🇬🇧"],["+1","أمريكا وكندا 🇺🇸"],["+49","ألمانيا 🇩🇪"],["+33","فرنسا 🇫🇷"],["+39","إيطاليا 🇮🇹"],["+34","إسبانيا 🇪🇸"],["+31","هولندا 🇳🇱"],["+46","السويد 🇸🇪"],["+60","ماليزيا 🇲🇾"],["+62","إندونيسيا 🇮🇩"],["+91","الهند 🇮🇳"],["+92","باكستان 🇵🇰"],["+880","بنغلاديش 🇧🇩"],["+86","الصين 🇨🇳"]];
+function ccSelectHTML(){
+  return `<select class="inp" id="r_cc" dir="ltr" style="flex:0 0 158px; text-align:left">${COUNTRY_CODES.map(([c, n]) => `<option value="${c}"${c === "+966" ? " selected" : ""}>${c} ${n}</option>`).join("")}</select>`;
+}
+function composePhone(cc, raw){
+  let local = String(raw || "").replace(/\D/g, "");
+  if(local.startsWith("00")) local = local.slice(2);
+  const ccDigits = String(cc || "+966").replace(/\D/g, "");
+  if(ccDigits && local.startsWith(ccDigits) && local.length > ccDigits.length + 5) local = local.slice(ccDigits.length);
+  local = local.replace(/^0+/, "");
+  return "+" + ccDigits + local;
+}
 function cleanPhone(p){
   let x = (p || "").replace(/[\s-]/g, "").replace(/^\+/, "");
   if(x.startsWith("966")) x = "0" + x.slice(3);
@@ -230,7 +242,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-22";
+const APP_VERSION = "2026-12-30-24";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -467,6 +479,16 @@ function logout(){
 }
 /* الشريط العلوي الثابت + رأس الرئيسية + شريط التبويبات */
 let _homeHead = "";
+function syncAppBadge(){
+  try{
+    if(!("setAppBadge" in navigator)) return;
+    const me = currentMember();
+    if(!me){ if(navigator.clearAppBadge) navigator.clearAppBadge(); return; }
+    const n = (typeof notifUnreadCount === "function" ? notifUnreadCount() : 0) + unreadMsgCount();
+    if(n > 0) navigator.setAppBadge(n);
+    else if(navigator.clearAppBadge) navigator.clearAppBadge();
+  }catch(e){}
+}
 function updateChrome(){
   const tb = document.getElementById("topbar");
   const hh = document.getElementById("homehead");
@@ -502,6 +524,7 @@ function updateChrome(){
     bar.style.display = "none";
     document.body.classList.remove("hasbar");
   }
+  syncAppBadge();
 }
 
 /* ================= فلتر الألفاظ ================= */
@@ -660,7 +683,9 @@ function vRegister(){
     <p class="mut" style="margin-top:0; line-height:1.9">ثلاث خانات بس: اسمك ورقم جوالك ورقم سري بتختارو إنت. طلبك بيصل الإدارة، وبعد الموافقة بيجيك إشعار وبتدخل بنفس الاسم والرقم السري. سجّل باسمك الحقيقي — تغيير الاسم بعدين بيكون بطلب من إعدادات صفحتك وموافقة الإدارة.</p>
     <label class="f">الاسم الحقيقي الكامل (بيظهر للأعضاء زي ما هو)</label><input class="inp" id="r_name" autocomplete="name">
     <p style="margin:2px 0 0; line-height:1.9; color:#e8a13a">⚠️ أي اسم مستعار أو لقب بيترفض من الإدارة قبل فتح الحساب — ادخل باسمك الحقيقي.</p>
-    <label class="f">رقم الجوال</label><input class="inp" id="r_phone" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+    <label class="f">رقم الجوال — اختر مفتاح الدولة ثم اكتب رقمك</label>
+    <div style="display:flex; gap:8px; direction:ltr">${ccSelectHTML()}<input class="inp" id="r_phone" inputmode="tel" autocomplete="tel" placeholder="5xxxxxxxx" style="flex:1; text-align:left" dir="ltr"></div>
+    <p class="mut" style="margin:4px 0 0">اكتب الرقم بدون الصفر الأول وبدون المفتاح — بيتركّب مع مفتاح الدولة تلقائياً وبيتسجل كاملاً بالمفتاح.</p>
     <label class="f">الرقم السري (٤ أرقام على الأقل)</label><input class="inp" id="r_pin" type="password" inputmode="numeric" autocomplete="new-password">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="r_pin2" type="password" inputmode="numeric" autocomplete="new-password">
     ${msgHTML("r_msg")}
@@ -672,18 +697,18 @@ async function submitRegister(){
   const btn = document.getElementById("r_btn");
   try{
     const name = document.getElementById("r_name").value.trim();
-    const phone = cleanPhone(document.getElementById("r_phone").value);
+    const phone = composePhone(document.getElementById("r_cc").value, document.getElementById("r_phone").value);
     const pin = document.getElementById("r_pin").value.trim();
     const pin2 = document.getElementById("r_pin2").value.trim();
     if(name.length < 3) return showMsg("r_msg", "أدخل الاسم الكامل");
-    if(!/^05\d{8}$/.test(phone)) return showMsg("r_msg", "أدخل رقم جوال صحيح يبدأ بـ 05");
+    if(!/^\+\d{8,16}$/.test(phone)) return showMsg("r_msg", "أدخل رقم جوال صحيح واختر مفتاح دولة الرقم");
     if(!/^\d{4,12}$/.test(pin)) return showMsg("r_msg", "الرقم السري يجب أن يكون ٤–١٢ رقماً");
     if(pin !== pin2) return showMsg("r_msg", "الرقم السري وتأكيده غير متطابقين");
-    if((DB.members || []).some(m => (m.phone || "") === phone))
+    if((DB.members || []).some(m => m.phone && waNum(m.phone) === waNum(phone)))
       return showMsg("r_msg", "رقم الجوال دا مسجل عندو حساب — ادخل من «تسجيل الدخول»");
     if(findMemberByName(name))
       return showMsg("r_msg", "الاسم دا عندو حساب مسجل — ادخل من «تسجيل الدخول»، ولو نسيت رقمك السري راجع الإدارة");
-    if((DB.requests || []).some(r => r.phone === phone && r.status === "pending"))
+    if((DB.requests || []).some(r => r.phone && waNum(r.phone) === waNum(phone) && r.status === "pending"))
       return showMsg("r_msg", "يوجد طلب سابق بنفس الرقم تحت المراجعة — انتظر موافقة الإدارة");
     if(btn){ btn.disabled = true; btn.textContent = "جارٍ إرسال الطلب…"; }
     const pin_hash = await sha256(pin);

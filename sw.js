@@ -1,8 +1,8 @@
-/* عامل خدمة تطبيق رابطة أبناء أبو فاطمة — الإشعارات الخارجية */
+/* عامل خدمة تطبيق اشكانية — الإشعارات الخارجية */
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) {}
-  var title = d.title || "رابطة أبناء أبو فاطمة بالرياض";
+  var title = d.title || "اشكانية";
   var opts = {
     body: d.body || "",
     icon: "apple-touch-icon.png",
