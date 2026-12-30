@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-30";
+const APP_VERSION = "2026-12-30-31";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1108,7 +1108,7 @@ function vHome(){
   ${setting("welcome_visible", "1") !== "0" && welcome ? `<div class="card" style="border-color:var(--gold)"><b>👋 رسالة ترحيب</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(welcome)}</div></div>` : ""}
   ${setting("notice_visible", "1") !== "0" && notice ? `<div class="card"><b>📢 تنبيه</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(notice)}</div></div>` : ""}
   ${pushCard}
-  <div class="card" style="cursor:pointer" onclick="go('adminPage')"><div class="rowflex"><span style="font-size:22px">🏛️</span><div style="flex:1"><b>إدارة اللجنة</b><div class="mut" style="font-size:12.5px">للشكاوى والملاحظات — اضغط هنا</div></div><span class="mut">‹</span></div></div>
+  <div class="card" style="cursor:pointer" onclick="go('adminPage')"><div class="rowflex"><span style="font-size:22px">🏛️</span><div style="flex:1"><b>إدارة اشكانية</b><div class="mut" style="font-size:12.5px">للشكاوى والملاحظات — اضغط هنا</div></div><span class="mut">‹</span></div></div>
   <h2 class="sec">📣 منشورات الأعضاء</h2>
   ${pinPost ? postCardHTML(pinPost, "home") : ""}
   ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
@@ -2707,7 +2707,7 @@ function vSettings(){
     ${msgHTML("setpush_msg")}
   </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
-    <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة اللجنة</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
+    <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة اشكانية</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
     ${isAdminUnlocked() ? `
       <p class="mut" style="line-height:1.9">وضع الإدارة مفعّل في الجلسة دي.</p>
       <button class="btn primary block" onclick="go('admin')">فتح لوحة الإدارة</button>
@@ -3025,7 +3025,7 @@ function complaintBoxHTML(){
   const me = currentMember(); if(!me) return "";
   return `<div class="card">
     <b>💬 الشكاوى والملاحظات</b>
-    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اللجنة مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
+    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اشكانية مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
     <textarea class="inp" id="cp_body" rows="3" placeholder="اكتب شكوتك أو ملاحظتك…"></textarea>
     ${msgHTML("cp_msg")}
     <button class="btn primary block" onclick="submitComplaint()">إرسال للإدارة</button>
@@ -3042,11 +3042,11 @@ function vAdminPage(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🏛️ إدارة اللجنة</h2>
+  <h2 class="sec">🏛️ إدارة اشكانية</h2>
   <div class="card" style="text-align:center">
     <div style="font-size:34px">🌴</div>
-    <b style="font-size:17px">صفحة إدارة اللجنة</b>
-    <p class="mut" style="line-height:1.9; margin-top:4px">دي صفحة التواصل مع إدارة اللجنة — اكتب شكوتك أو ملاحظتك تحت وبتوصلهم مباشرة، وردّهم بيظهر ليك هنا.</p>
+    <b style="font-size:17px">صفحة إدارة اشكانية</b>
+    <p class="mut" style="line-height:1.9; margin-top:4px">دي صفحة التواصل مع إدارة اشكانية — اكتب شكوتك أو ملاحظتك تحت وبتوصلهم مباشرة، وردّهم بيظهر ليك هنا.</p>
     ${isAdminUnlocked() ? `<button class="btn primary block" onclick="go('admin')">🔐 فتح لوحة الإدارة الكاملة</button>` : ""}
   </div>
   ${complaintBoxHTML()}`;
@@ -3064,7 +3064,7 @@ async function submitComplaint(){
   try{
     await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
     await loadAll(); render();
-    showMsg("cp_msg", "وصلت إدارة اللجنة ✅ شكراً ليك", true);
+    showMsg("cp_msg", "وصلت إدارة اشكانية ✅ شكراً ليك", true);
   }catch(e){ showMsg("cp_msg", "حدث خطأ: " + e.message); }
 }
 function adminComplaintsHTML(){
@@ -3088,7 +3088,7 @@ async function replyComplaint(id){
   if(badWordHit(reply)) return alert(CLEAN_MSG);
   try{
     await q(sb.from("complaints").update({admin_reply: reply, status: "replied", replied_at: new Date().toISOString()}).eq("id", id));
-    recordNotif("💬 رد إدارة اللجنة على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:adminPage");
+    recordNotif("💬 رد إدارة اشكانية على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:adminPage");
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
