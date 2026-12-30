@@ -115,7 +115,7 @@ body.hasbar #app{padding-bottom:96px}
 .chatMenu button{display:block; width:100%; text-align:start; background:none; border:0; color:var(--txt); font-family:inherit; font-size:14.5px; font-weight:700; padding:10px 12px; border-radius:9px; cursor:pointer}
 .msgSheet{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 86px); background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.55); padding:6px; z-index:420}
 .sheetBg{position:absolute; inset:0; z-index:415; background:transparent}
-body.chatLock{overflow:hidden}
+body.chatLock{position:fixed; inset:0; width:100%; overflow:hidden}
 .chatWrap{height:100dvh}
 .chatThread{overscroll-behavior:contain}
 .chatPanel{border-top:1px solid var(--line); background:var(--card); max-height:255px; overflow-y:auto; padding:8px}
@@ -230,7 +230,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-21";
+const APP_VERSION = "2026-12-30-22";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -325,6 +325,19 @@ function ticksHTML(x){
   if(x.read_at && (x.group_id || showReadOn())) return ` · <span style="color:#53bdeb; font-weight:900" title="اتقرأت">✓✓</span>`;
   if(x.delivered_at) return ` · <span style="opacity:.8" title="وصلت">✓✓</span>`;
   return ` · <span style="opacity:.8" title="اترسلت">✓</span>`;
+}
+function fitChatViewport(){
+  try{
+    const vv = window.visualViewport; if(!vv) return;
+    document.querySelectorAll(".chatWrap").forEach(w => {
+      w.style.height = vv.height + "px";
+      w.style.top = vv.offsetTop + "px";
+    });
+  }catch(e){}
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize", fitChatViewport);
+  window.visualViewport.addEventListener("scroll", fitChatViewport);
 }
 function stampDelivered(){
   try{
@@ -428,7 +441,11 @@ function headHTML(){
 function render(){
   if(!sb){ $app.innerHTML = `<div class="apphead">${emblemHTML("")}<h1>اشكانية</h1></div><div class="card"><div class="empty">التطبيق غير متصل بقاعدة البيانات حالياً — حاول بعد قليل.</div></div>`; return; }
   if(!DB){ $app.innerHTML = headHTML() + `<div class="empty">جارٍ التحميل…</div>`; return; }
-  document.body.classList.toggle("chatLock", CHAT_VIEWS.includes(view));
+  const _locked = CHAT_VIEWS.includes(view);
+  if(_locked && !window._wasLocked) window._lockScrollY = window.scrollY || 0;
+  document.body.classList.toggle("chatLock", _locked);
+  if(!_locked && window._wasLocked) window.scrollTo(0, window._lockScrollY || 0);
+  window._wasLocked = _locked;
   applyDesign();
   const V = {
     home: vHome, sections: vSections, login: vLogin, register: vRegister,
@@ -441,6 +458,7 @@ function render(){
   };
   (V[view] || vHome)();
   updateChrome();
+  fitChatViewport();
 }
 function logout(){
   if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return;
