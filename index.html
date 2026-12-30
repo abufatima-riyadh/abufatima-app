@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-51";
+const APP_VERSION = "2026-12-30-52";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3822,7 +3822,7 @@ function vLudoRoom(){
     const cur = players[st.turn];
     const winner = st.winner ? players.find(p => p.id === st.winner) : null;
     const diceFaces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-    main = `${ludoPanelsHTML(room, st, me, "top")}<div class="ludoBoardWrap" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+    main = `${ludoPanelsHTML(room, st, me, "top")}<div class="ludoBoardWrap" id="ludoBoardSlot" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
     <div class="card" style="margin-top:10px">
       ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز باللعبة! +٥٠ نقطة في لوحة الشرف</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
       : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
@@ -4043,7 +4043,7 @@ async function ludoRollAnimated(id, realFn){
   if(_dieRolling) return;
   _dieRolling = {roomId: id, val: 1 + Math.floor(Math.random() * 6)};
   playDiceRattle();
-  const iv = setInterval(() => { if(_dieRolling){ _dieRolling.val = 1 + Math.floor(Math.random() * 6); if(view === "ludoRoom") render(); } }, 85);
+  const iv = setInterval(() => { if(_dieRolling){ _dieRolling.val = 1 + Math.floor(Math.random() * 6); if(view === "ludoRoom") ludoBoardOnly(); } }, 85);
   render();
   setTimeout(async () => { clearInterval(iv); _dieRolling = null; await realFn(); }, 700);
 }
@@ -4220,7 +4220,7 @@ function vLudoLocal(){
   $app.innerHTML = ludoFullChrome() + `
   <div onclick="ludoTapShowExit()" style="display:flex; flex-direction:column; flex:1; min-height:0; width:100%">
   ${ludoPanelsHTML(room, st, me, "top")}
-  <div class="ludoBoardWrap" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
+  <div class="ludoBoardWrap" id="ludoBoardSlot" style="width:calc(100% + 28px); margin:0 -14px">${ludoBoardHTML(room, st, me)}</div>
   <div class="card" style="margin:10px 14px 0">
     ${room.status === "finished" ? `<div style="text-align:center"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز!${st.winner === me.id ? " +٥٠ نقطة في لوحة الشرف" : ""}</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
     : `<p class="mut" style="text-align:center; min-height:22px; line-height:1.8; margin:0">${esc(st.log || "")}</p>`}
@@ -4262,7 +4262,7 @@ function ludoLocalApply(ti){
     step = step === -1 ? 0 : step + 1;
     st.tokens[cur.id][ti] = step;
     playMoveTok();
-    render();
+    ludoBoardOnly();
     if(step < to) _cpuTimer = setTimeout(stepOnce, 250);
     else ludoLocalFinishMove(ti, from, to);
   };
@@ -4365,12 +4365,21 @@ function ludoMaybeAnimate(roomId, prevTokens, newState, players){
     }
   }
 }
+function ludoBoardOnly(){
+  const slot = document.getElementById("ludoBoardSlot");
+  if(!slot || view !== "ludoRoom"){ render(); return; }
+  const me = currentMember(); if(!me){ render(); return; }
+  if(viewArg === "local"){ if(_ludoLocal) slot.innerHTML = ludoBoardHTML(_ludoLocal, _ludoLocal.state, me); return; }
+  let room = ludoRoomById(viewArg);
+  if(_ludoRoomCache && _ludoRoomCache.id === viewArg && (!room || (_ludoRoomCache.updated_at || "") >= (room.updated_at || ""))) room = _ludoRoomCache;
+  if(room && room.state) slot.innerHTML = ludoBoardHTML(room, room.state, me);
+}
 function ludoAnimStep(){
   if(!_ludoAnim){ if(_ludoAnimTimer){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; } return; }
   _ludoAnim.pos = _ludoAnim.pos === -1 ? 0 : _ludoAnim.pos + 1;
   playMoveTok();
-  if(_ludoAnim.pos >= _ludoAnim.target){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; _ludoAnim = null; }
-  if(view === "ludoRoom") render();
+  if(_ludoAnim.pos >= _ludoAnim.target){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; _ludoAnim = null; if(view === "ludoRoom") render(); return; }
+  if(view === "ludoRoom") ludoBoardOnly();
 }
 function ludoStopAnim(){ if(_ludoAnimTimer){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; } _ludoAnim = null; }
 function adminNameReqsHTML(){
