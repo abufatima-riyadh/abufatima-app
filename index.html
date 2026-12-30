@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-41";
+const APP_VERSION = "2026-12-30-42";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -542,9 +542,9 @@ function render(){
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
-    games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory, game_xo: vGameXO,
+    games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     ludoLobby: vLudoLobby, ludoRoom: vLudoRoom, ludoInvite: vLudoInvite,
-    game_rps: vGameRPS, game_guess: vGameGuess, game_speed: vGameSpeed
+    game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic
   };
   (V[view] || vHome)();
   updateChrome();
@@ -3211,13 +3211,11 @@ async function delComplaint(id){
 
 /* ================= الألعاب ولوحة الشرف ================= */
 const GAME_DEFS = [
-  {k: "quiz", t: "مسابقة أشكانية", ic: "🧠", d: "١٠ أسئلة دينية وثقافية وعن السودان — كل صح بـ١٠ نقاط"},
+  {k: "quiz", t: "مسابقة أشكانية", ic: "🧠", d: "١٠ أسئلة دينية وثقافية وعن السودان — كل صح بـ١٠ نقاط، والأسئلة بتتجدد وما بتتكرر إلا بعد ما تخلص كلها"},
   {k: "memory", t: "لعبة الذاكرة", ic: "🃏", d: "طابِق ٨ أزواج بأقل حركات وأسرع وقت"},
-  {k: "xo", t: "إكس أو ضد الجهاز", ic: "❌", d: "الفوز ٣٠ نقطة والتعادل ١٠"},
-  {k: "rps", t: "حجر ورقة مقص", ic: "✊", d: "ضد الجهاز — الفوز +١٠ والتعادل +٣، اجمع واحفظ نتيجتك", v: "game_rps"},
-  {k: "guess", t: "تخمين الرقم", ic: "🔢", d: "رقم من ١ لـ١٠٠ في ٧ محاولات — كل ما قلّت المحاولات زادت نقاطك", v: "game_guess"},
-  {k: "speed", t: "سرعة الضغط", ic: "⚡", d: "استنى الأخضر واضغط بأسرع ما عندك — ردود فعلك كم مللي ثانية؟", v: "game_speed"},
-  {k: "ludo", t: "الليدو مع الأعضاء", ic: "🎲", d: "العب مع الأعضاء من أي مكان — بحث تلقائي يجمع ٢ أو ٣ أو ٤ لاعبين، أو غرفة بدعوات، وكلام نصي وصوتي جوه الغرفة", v: "ludoLobby"}
+  {k: "ludo", t: "الليدو", ic: "🎲", d: "مع الأعضاء ببحث تلقائي (٢ أو ٣ أو ٤ لاعبين) أو ضد الكمبيوتر براك", v: "ludoLobby"},
+  {k: "puzzle", t: "ترتيب الصور", ic: "🧩", d: "رتّب قطع الصورة المبعثرة — وكل ما تخلص صورة بتجيك البعدها", v: "game_puzzle"},
+  {k: "guesspic", t: "خمّن الصورة", ic: "🖼️", d: "صورة مغطية بتتكشف حتة حتة — خمّنها بدري عشان تحافظ على نقاطك", v: "game_guesspic"}
 ];
 async function saveGameScore(game, score){
   const me = currentMember(); if(!me || score <= 0) return;
@@ -3236,7 +3234,7 @@ function boardHTML(game){
 }
 function championsHTML(){
   const totals = {};
-  ["quiz", "memory", "xo", "ludo", "rps", "guess", "speed"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
+  ["quiz", "memory", "ludo", "puzzle", "guesspic"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
   const rows = Object.values(totals).sort((a, b) => b.total - a.total).slice(0, 5);
   if(!rows.length) return "";
   return `<div class="card"><b>👑 أبطال اشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
@@ -3274,11 +3272,41 @@ const QUIZ_BANK = [
   {q: "أول رئيس للسودان بعد الاستقلال؟", o: ["إسماعيل الأزهري", "جعفر نميري", "إبراهيم عبود", "عبد الله خليل"], a: 0},
   {q: "استقل السودان في أي عام؟", o: ["١٩٥٣", "١٩٥٦", "١٩٦٠", "١٩٥٨"], a: 1},
   {q: "أطول سورة في القرآن؟", o: ["آل عمران", "النساء", "البقرة", "المائدة"], a: 2},
-  {q: "الصلاة التي لا ركوع فيها ولا سجود؟", o: ["الجنازة", "الكسوف", "الاستسقاء", "الوتر"], a: 0}
+  {q: "الصلاة التي لا ركوع فيها ولا سجود؟", o: ["الجنازة", "الكسوف", "الاستسقاء", "الوتر"], a: 0},
+  {q: "كم كان عمر النبي ﷺ عندما نزل عليه الوحي؟", o: ["٣٣ سنة", "٤٠ سنة", "٤٥ سنة", "٥٠ سنة"], a: 1},
+  {q: "ما اسم والدة النبي محمد ﷺ؟", o: ["خديجة", "آمنة بنت وهب", "حليمة", "فاطمة بنت أسد"], a: 1},
+  {q: "أين يقع جبل عرفات؟", o: ["المدينة", "الطائف", "قرب مكة", "جدة"], a: 2},
+  {q: "كم عدد أبواب الجنة؟", o: ["٧", "٨", "٩", "١٠"], a: 1},
+  {q: "من هو الصحابي الملقب بأمين الأمة؟", o: ["أبو عبيدة بن الجراح", "طلحة بن عبيد الله", "الزبير بن العوام", "سعد بن أبي وقاص"], a: 0},
+  {q: "ما أطول كلمة في القرآن الكريم؟", o: ["فأسقيناكموه", "أنلزمكموها", "فسيكفيكهم", "والمستضعفين"], a: 0},
+  {q: "في أي سنة هجرية كانت غزوة بدر الكبرى؟", o: ["١ هـ", "٢ هـ", "٣ هـ", "٥ هـ"], a: 1},
+  {q: "ما عاصمة الولاية الشمالية في السودان؟", o: ["عطبرة", "دنقلا", "وادي حلفا", "مروي"], a: 1},
+  {q: "يلتقي النيل الأبيض والأزرق في مدينة؟", o: ["عطبرة", "الخرطوم", "كوستي", "سنار"], a: 1},
+  {q: "أشهر محاصيل السودان التصديرية قديماً؟", o: ["القطن", "القمح", "الأرز", "الذرة"], a: 0},
+  {q: "مدينة سواكن تقع على؟", o: ["النيل", "البحر الأحمر", "بحيرة النوبة", "نهر عطبرة"], a: 1},
+  {q: "كم عدد ولايات السودان؟", o: ["١٥", "١٧", "١٨", "٢٠"], a: 2},
+  {q: "نهر ينبع من إثيوبيا ويلتقي بالنيل عند عطبرة؟", o: ["النيل الأبيض", "نهر عطبرة", "السوباط", "القاش"], a: 1},
+  {q: "أكبر سد في السودان من حيث التخزين؟", o: ["مروي", "الروصيرص", "سنار", "خشم القربة"], a: 1},
+  {q: "ما هي أكبر صحراء في العالم؟", o: ["الربع الخالي", "الصحراء الكبرى", "غوبي", "كالاهاري"], a: 1},
+  {q: "كم عدد قارات العالم؟", o: ["٥", "٦", "٧", "٨"], a: 2},
+  {q: "ما الغاز الذي نتنفسه للبقاء؟", o: ["الكربون", "الأكسجين", "النيتروجين", "الهيدروجين"], a: 1},
+  {q: "أسرع طائر في العالم؟", o: ["النسر", "الشاهين", "اللقلق", "البومة"], a: 1},
+  {q: "كم دقيقة في اليوم الواحد؟", o: ["١٤٤٠", "١٢٠٠", "١٦٠٠", "٨٦٤"], a: 0},
+  {q: "من اخترع المصباح الكهربائي عملياً؟", o: ["نيوتن", "إديسون", "أينشتاين", "غراهام بل"], a: 1},
+  {q: "ما عاصمة السعودية؟", o: ["جدة", "الرياض", "مكة", "الدمام"], a: 1},
+  {q: "كم عدد لاعبي فريق كرة السلة في الملعب؟", o: ["٤", "٥", "٦", "٧"], a: 1},
+  {q: "أي منتخب فاز بأول كأس عالم ١٩٣٠؟", o: ["البرازيل", "الأوروغواي", "إيطاليا", "الأرجنتين"], a: 1},
+  {q: "الهلال والمريخ ناديان من أي مدينة؟", o: ["أم درمان", "بورتسودان", "الأبيض", "مدني"], a: 0},
+  {q: "كم مرة فاز السودان بكأس أمم أفريقيا؟", o: ["ولا مرة", "مرة واحدة ١٩٧٠", "مرتين", "ثلاث مرات"], a: 1}
 ];
 let _quiz = null;
 function startQuiz(){
-  const picks = QUIZ_BANK.slice().sort(() => Math.random() - 0.5).slice(0, 10);
+  let seen = [];
+  try{ seen = JSON.parse(localStorage.getItem("af_quiz_seen") || "[]"); }catch(e){}
+  let pool = QUIZ_BANK.filter(q => !seen.includes(q.q));
+  if(pool.length < 10){ seen = []; pool = QUIZ_BANK.slice(); }
+  const picks = pool.sort(() => Math.random() - 0.5).slice(0, 10);
+  try{ localStorage.setItem("af_quiz_seen", JSON.stringify(seen.concat(picks.map(q => q.q)))); }catch(e){}
   _quiz = {qs: picks, i: 0, score: 0, picked: -1, saved: false};
   go("game_quiz");
 }
@@ -3431,14 +3459,14 @@ async function ludoSaveRoom(room, patch){
   try{ await q(sb.from("ludo_rooms").update(patch).eq("id", room.id)); }catch(e){}
 }
 function vLudoLobby(){
-  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
-  const waiting = (DB.ludoRooms || []).filter(r => r.status === "waiting");
+  const me = currentMember();
+  if(!me){ loginNotice = true; go("login"); return; }
   const myActive = (DB.ludoRooms || []).filter(r => r.status === "playing" && (r.players || []).some(p => p.id === me.id));
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec" style="text-align:center">🎲 الليدو مع الأعضاء</h2>
+  <h2 class="sec" style="text-align:center">🎲 الليدو</h2>
   <div class="card">
-    <b>🔍 بحث تلقائي — اختر عدد اللاعبين وادخل طوالي</b>
-    <p class="mut" style="line-height:1.8">بنضمّك لأول غرفة منتظرة بنفس العدد، ولو ما في غرفة بنفتح ليك واحدة — واللعبة بتبدأ براها أول ما الغرفة تتملأ.</p>
+    <b>👥 العب مع الأعضاء — بحث تلقائي</b>
+    <p class="mut" style="line-height:1.8">اختر عدد اللاعبين وبنجمع ليك لاعبين من الأعضاء طوالي — بدون غرف ولا أكواد. اللعبة بتبدأ أول ما العدد يكتمل.</p>
     <div style="display:flex; gap:8px">
       <button class="btn gold" style="flex:1" onclick="ludoQuick(2)">👥 لاعبين</button>
       <button class="btn gold" style="flex:1" onclick="ludoQuick(3)">👥 ٣ لاعبين</button>
@@ -3446,19 +3474,15 @@ function vLudoLobby(){
     </div>
   </div>
   <div class="card">
-    <b>🚪 غرفة خاصة بدعوات</b>
-    <p class="mut" style="line-height:1.8">افتح غرفة وادعُ أعضاء بعينهم من داخلها.</p>
+    <b>🤖 العب ضد الكمبيوتر — براك</b>
+    <p class="mut" style="line-height:1.8">ما في زول متاح؟ العب طوالي ضد الكمبيوتر، واختر عدد اللاعبين الكلي.</p>
     <div style="display:flex; gap:8px">
-      <button class="btn primary" style="flex:1" onclick="ludoCreate(2)">غرفة ٢</button>
-      <button class="btn primary" style="flex:1" onclick="ludoCreate(3)">غرفة ٣</button>
-      <button class="btn primary" style="flex:1" onclick="ludoCreate(4)">غرفة ٤</button>
+      <button class="btn primary" style="flex:1" onclick="startLudoLocal(2)">🤖 لاعبين</button>
+      <button class="btn primary" style="flex:1" onclick="startLudoLocal(3)">🤖 ٣ لاعبين</button>
+      <button class="btn primary" style="flex:1" onclick="startLudoLocal(4)">🤖 ٤ لاعبين</button>
     </div>
-    <label class="f">أو ادخل بكود غرفة</label>
-    <div style="display:flex; gap:8px"><input class="inp" id="ludo_code" inputmode="numeric" placeholder="الكود من ٤ أرقام" style="flex:1"><button class="btn" onclick="ludoJoinByCode()">دخول</button></div>
-    ${msgHTML("ludo_msg")}
   </div>
-  ${myActive.length ? `<div class="card"><b>▶️ ألعابك الشغالة</b>${myActive.map(r => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)"><span style="flex:1">غرفة ${esc(r.code)} — ${(r.players || []).map(p => esc(p.name)).join("، ")}</span><button class="btn small primary" onclick="go('ludoRoom', '${r.id}')">متابعة</button></div>`).join("")}</div>` : ""}
-  ${waiting.length ? `<div class="card"><b>🚪 غرف منتظرة لاعبين</b>${waiting.map(r => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)"><span style="flex:1">غرفة ${esc(r.code)} — ${(r.players || []).length} من ${(r.state && r.state.size) || 4} لاعبين</span><button class="btn small gold" onclick="ludoJoinRoom('${r.id}')">انضم</button></div>`).join("")}</div>` : ""}
+  ${myActive.length ? `<div class="card"><b>▶️ ألعابك الشغالة مع الأعضاء</b>${myActive.map(r => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)"><span style="flex:1">${(r.players || []).map(p => esc(p.name)).join("، ")}</span><button class="btn small primary" onclick="go('ludoRoom', '${r.id}')">متابعة</button></div>`).join("")}</div>` : ""}
   <div class="card"><b>🏆 لوحة شرف الليدو</b>${boardHTML("ludo")}</div>`;
 }
 async function ludoCreate(size){
@@ -3543,6 +3567,7 @@ function ludoMovable(st, pid, dice){
   return out;
 }
 async function ludoRoll(id){
+  if(id === "local") return ludoLocalRoll();
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
   const cur = room.players[st.turn]; if(!cur || cur.id !== me.id || st.phase !== "roll") return;
@@ -3565,6 +3590,7 @@ async function ludoPassTurn(id){
   _ludoRoomCache = room; if(view === "ludoRoom") render();
 }
 async function ludoMove(id, ti){
+  if(id === "local") return ludoLocalMove(ti);
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
   const cur = room.players[st.turn]; if(!cur || cur.id !== me.id || st.phase !== "move") return;
@@ -3690,12 +3716,14 @@ async function ludoVoiceToggle(id){
 }
 function vLudoRoom(){
   const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(viewArg === "local"){ vLudoLocal(); return; }
   const id = viewArg;
   const room = ludoRoomById(id);
   if(!room){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">الغرفة غير موجودة — ارجع لقسم الألعاب</div></div>`; return; }
   _ludoRoomCache = room;
-  if(_ludoFxRoom !== id){ _ludoFxRoom = id; _ludoFxTs = room.state && room.state.fx ? room.state.fx.ts : 0; }
+  if(_ludoFxRoom !== id){ _ludoFxRoom = id; _ludoFxTs = room.state && room.state.fx ? room.state.fx.ts : 0; _ludoTokSig = room.state ? JSON.stringify(room.state.tokens || {}) : ""; }
   else if(room.state && room.state.fx && room.state.fx.ts > _ludoFxTs){ _ludoFxTs = room.state.fx.ts; playLudoFx(room.state.fx); }
+  if(room.state && room.status === "playing"){ const sig = JSON.stringify(room.state.tokens || {}); if(_ludoTokSig && sig !== _ludoTokSig) playMoveTok(); _ludoTokSig = sig; }
   startLudoPoll(id);
   const players = room.players || [];
   const inRoom = players.some(p => p.id === me.id);
@@ -3705,13 +3733,10 @@ function vLudoRoom(){
   if(room.status === "waiting"){
     main = `<div class="card" style="text-align:center">
       <div style="font-size:38px">🎲</div>
-      <h3 style="margin:4px 0">غرفة الليدو — الكود <span style="letter-spacing:3px">${esc(room.code)}</span></h3>
+      <h3 style="margin:4px 0">🎲 بنجمع اللاعبين…</h3>
       <p class="mut">اللاعبون ${players.length} من ${size} — اللعبة بتبدأ براها أول ما تتملأ الغرفة، أو صاحب الغرفة يبدأها بلاعبين فأكثر.</p>
       ${players.map(p => { const cm = LUDO_COLORS.find(c => c.k === p.color); return `<div class="rowflex" style="padding:6px 0; border-top:1px solid var(--line)"><span>${cm.em}</span><b style="flex:1; text-align:start">${esc(p.name)}</b><span class="mut">${cm.n}</span></div>`; }).join("")}
-      <div style="display:flex; gap:8px; margin-top:10px">
-        <button class="btn primary" style="flex:1" onclick="go('ludoInvite', '${room.id}')">📩 دعوة الأعضاء</button>
-        ${room.host_id === me.id ? `<button class="btn gold" style="flex:1" onclick="ludoStartNow('${room.id}')" ${players.length < 2 ? "disabled" : ""}>▶️ ابدأ الآن</button>` : ""}
-      </div>
+      ${room.host_id === me.id ? `<button class="btn gold block" style="margin-top:10px" onclick="ludoStartNow('${room.id}')" ${players.length < 2 ? "disabled" : ""}>▶️ ابدأ الآن بلاعبين فأكثر</button>` : ""}
       <button class="btn danger block" style="margin-top:8px" onclick="ludoLeaveRoom('${room.id}')">خروج من الغرفة</button>
     </div>`;
   } else if(room.state){
@@ -3736,8 +3761,7 @@ function vLudoRoom(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec" style="text-align:center">🎲 غرفة الليدو ${esc(room.code)}</h2>
   <div style="display:flex; gap:8px; margin-bottom:10px">
-    <button class="btn" style="flex:1" onclick="ludoMusicToggle()">${ludoMusicOn() ? "🎵 الموسيقى شغالة — إيقاف" : "🎵 تشغيل موسيقى اللعبة"}</button>
-    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 الأصوات مفتوحة" : "🔇 الأصوات مقفولة"}</button>
+    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
   </div>
   ${main}
   <div class="card">
@@ -3882,7 +3906,7 @@ function tapSpeed(){
 }
 
 /* ---- أصوات وموسيقى الليدو ---- */
-let _ludoFxTs = 0, _ludoFxRoom = "";
+let _ludoFxTs = 0, _ludoFxRoom = "", _ludoTokSig = "";
 function ludoSndOn(){ try{ return localStorage.getItem("af_ludo_sound") !== "0"; }catch(e){ return true; } }
 function ludoSndToggle(){ try{ localStorage.setItem("af_ludo_sound", ludoSndOn() ? "0" : "1"); }catch(e){} render(); }
 function playLudoClip(file){
@@ -3912,51 +3936,22 @@ function tauntSpeak(victim){
 function playLudoFx(fx){
   if(!fx || !ludoSndOn()) return;
   if(fx.k === "capture") tauntSpeak(fx.victim);
-  else if(fx.k === "six") playLudoClip("six.mp3");
-  else if(fx.k === "out") playLudoClip("out.mp3");
-  else if(fx.k === "home") playLudoClip("home.mp3");
-  else if(fx.k === "win") playLudoClip("win.mp3");
-  else if(fx.k === "start") playLudoClip("start.mp3");
 }
-let _musCtx = null, _musTimer = null, _musStep = 0;
-function ludoMusicOn(){ return !!_musTimer; }
-function ludoMusicToggle(){ if(_musTimer) stopLudoMusic(); else startLudoMusic(); render(); }
-function startLudoMusic(){
+let _tokCtx = null;
+function playMoveTok(){
+  if(!ludoSndOn()) return;
   try{
-    _musCtx = _musCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const ctx = _musCtx;
-    if(ctx.state === "suspended") ctx.resume();
-    const scale = [220, 261.6, 293.7, 329.6, 392, 440];
-    const mel = [0, 2, 4, 3, 2, 1, 2, 4, 5, 4, 2, 1, 0, 1, 2, -1];
-    _musStep = 0;
-    _musTimer = setInterval(() => {
-      const t = ctx.currentTime, s = _musStep % 16;
-      if(s % 4 === 0){
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-        g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.16);
-      }
-      if(s % 4 === 2){
-        const b = ctx.createBuffer(1, 2205, ctx.sampleRate), d = b.getChannelData(0);
-        for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-        const src = ctx.createBufferSource(); src.buffer = b;
-        const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1500;
-        const g2 = ctx.createGain(); g2.gain.value = 0.1;
-        src.connect(f); f.connect(g2); g2.connect(ctx.destination); src.start(t);
-      }
-      const mi = mel[s];
-      if(mi >= 0){
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = "triangle"; o.frequency.value = scale[mi];
-        g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.24);
-      }
-      _musStep++;
-    }, 210);
-  }catch(e){ alert("المتصفح منع تشغيل الموسيقى"); }
+    _tokCtx = _tokCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _tokCtx; if(ctx.state === "suspended") ctx.resume();
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.07);
+    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+  }catch(e){}
 }
-function stopLudoMusic(){ if(_musTimer){ clearInterval(_musTimer); _musTimer = null; } }
+function stopLudoMusic(){ /* لا موسيقى في الألعاب — بأمر Azmi */ }
 
 /* ---- وضع الأوفلاين: نسخة محفوظة للقراءة والألعاب ---- */
 let OFFLINE_BOOT = false;
@@ -3997,6 +3992,259 @@ async function flushScoreQueue(){
 }
 window.addEventListener("online", async () => { if(OFFLINE_BOOT){ OFFLINE_BOOT = false; try{ await loadAll(); }catch(e){} } render(); });
 window.addEventListener("offline", () => { render(); });
+
+/* ---- ترتيب الصور + خمّن الصورة ---- */
+const PUZZLES = [
+  {src: "puz1.jpg", label: "نخيل على ضفة النيل"},
+  {src: "puz2.jpg", label: "جمل وأهرامات النوبة"},
+  {src: "puz3.jpg", label: "قرية سودانية وجامع"},
+  {src: "puz4.jpg", label: "سوق سوداني شعبي"}
+];
+const GP_DECOYS = ["مزرعة قمح في الجزيرة", "ميناء بورتسودان", "جبال التاكا في كسلا", "شلالات السبلوقة", "ميدان في الخرطوم", "حقل سمسم في القضارف"];
+let _puz = null;
+function startPuzzle(idx){
+  const tiles = [0, 1, 2, 3, 4, 5, 6, 7, -1];
+  let empty = 8;
+  for(let n = 0; n < 90; n++){
+    const r = Math.floor(empty / 3), c = empty % 3;
+    const opts = [];
+    if(r > 0) opts.push(empty - 3);
+    if(r < 2) opts.push(empty + 3);
+    if(c > 0) opts.push(empty - 1);
+    if(c < 2) opts.push(empty + 1);
+    const pick = opts[Math.floor(Math.random() * opts.length)];
+    tiles[empty] = tiles[pick]; tiles[pick] = -1; empty = pick;
+  }
+  _puz = {idx: idx || 0, tiles, moves: 0, started: Date.now(), done: false, saved: false, peek: false};
+  go("game_puzzle");
+}
+function vGamePuzzle(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_puz){ startPuzzle(0); return; }
+  const p = _puz, img = PUZZLES[p.idx];
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🧩 ترتيب الصور — صورة ${p.idx + 1} من ${PUZZLES.length}</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">الحركات: <b>${p.moves}</b></span><span class="mut" style="margin-inline-start:auto">${esc(img.label)}</span></div>
+    ${p.peek || p.done ? `<img src="${img.src}" style="width:100%; border-radius:14px; margin-top:10px; display:block">` :
+    `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:3px; margin-top:10px">
+      ${p.tiles.map((v, i) => v === -1
+        ? `<div style="aspect-ratio:1; background:rgba(0,0,0,.35); border-radius:8px"></div>`
+        : `<div onclick="tapTile(${i})" style="aspect-ratio:1; border-radius:8px; cursor:pointer; background-image:url('${img.src}'); background-size:300% 300%; background-position:${(v % 3) * 50}% ${Math.floor(v / 3) * 50}%"></div>`).join("")}
+    </div>`}
+    ${p.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:36px">🎉</div><p>كمّلتها في <b>${p.moves}</b> حركة و<b>${p.secs}</b> ثانية — نتيجتك <b>${p.finalScore}</b> نقطة</p>
+      <button class="btn gold block" onclick="startPuzzle((${p.idx} + 1) % ${PUZZLES.length})">🖼️ الصورة البعدها</button>
+      <button class="btn block" style="margin-top:6px" onclick="startPuzzle(${p.idx})">🔄 نفس الصورة من جديد</button></div>`
+    : `<div style="display:flex; gap:8px; margin-top:10px">
+        <button class="btn" style="flex:1" onmousedown="_puz.peek = true; render()" onmouseup="_puz.peek = false; render()" ontouchstart="_puz.peek = true; render()" ontouchend="_puz.peek = false; render()">👀 زِر الصورة كاملة وانت ضاغط</button>
+        <button class="btn" style="flex:1" onclick="startPuzzle(${p.idx})">🔀 خلط من جديد</button>
+      </div>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف ترتيب الصور</b>${boardHTML("puzzle")}</div>`;
+}
+function tapTile(i){
+  const p = _puz; if(!p || p.done) return;
+  const empty = p.tiles.indexOf(-1);
+  const r = Math.floor(i / 3), c = i % 3, er = Math.floor(empty / 3), ec = empty % 3;
+  if(Math.abs(r - er) + Math.abs(c - ec) !== 1) return;
+  p.tiles[empty] = p.tiles[i]; p.tiles[i] = -1; p.moves++;
+  if(p.tiles.slice(0, 8).every((v, ix) => v === ix)){
+    p.done = true; p.secs = Math.round((Date.now() - p.started) / 1000);
+    p.finalScore = Math.max(300 - p.moves * 2 - p.secs, 30);
+    if(!p.saved){ p.saved = true; saveGameScore("puzzle", p.finalScore).then(() => loadAll()); }
+  }
+  render();
+}
+/* ---- خمّن الصورة ---- */
+let _gp = null;
+function startGuessPic(idx){
+  const others = PUZZLES.map((x, i) => i).filter(i => i !== idx);
+  const decoys = GP_DECOYS.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+  const opts = [PUZZLES[idx].label, PUZZLES[others[0]].label, decoys[0], decoys[1]].sort(() => Math.random() - 0.5);
+  _gp = {idx, revealed: [], points: 100, opts, showOpts: false, done: false, won: false, msg: "اضغط على المربعات المغطية عشان تكشف الصورة حتة حتة — كل كشف بينقص ٦ نقاط. لما تعرفها اضغط «خمّن»."};
+  go("game_guesspic");
+}
+function vGameGuessPic(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_gp){ startGuessPic(Math.floor(Math.random() * PUZZLES.length)); return; }
+  const g = _gp, img = PUZZLES[g.idx];
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🖼️ خمّن الصورة</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">النقاط الممكنة: <b style="font-size:17px">${g.points}</b></span><span class="mut" style="margin-inline-start:auto">اتكشف ${g.revealed.length} من ١٢</span></div>
+    <p class="mut" style="line-height:1.9">${esc(g.msg)}</p>
+    <div style="position:relative; width:100%; aspect-ratio:1; border-radius:14px; overflow:hidden; margin-top:6px">
+      <img src="${img.src}" style="width:100%; height:100%; object-fit:cover; display:block">
+      <div style="position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(4,1fr)">
+        ${Array.from({length: 12}, (_, i) => g.revealed.includes(i) || g.done
+          ? `<div></div>`
+          : `<div onclick="revealGP(${i})" style="background:#123324; border:1px solid rgba(255,255,255,.15); display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer">❓</div>`).join("")}
+      </div>
+    </div>
+    ${g.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:36px">${g.won ? "🎉" : "😅"}</div><p>${g.won ? `صح! الصورة: <b>${esc(img.label)}</b> — نتيجتك <b>${g.points}</b> نقطة` : `الصح كان: <b>${esc(img.label)}</b>`}</p><button class="btn gold block" onclick="startGuessPic(Math.floor(Math.random() * ${PUZZLES.length}))">🖼️ صورة جديدة</button></div>`
+    : g.showOpts ? `<div style="margin-top:10px">${g.opts.map(o => `<button class="btn block" style="margin-top:6px" onclick="answerGP('${esc(o)}')">${esc(o)}</button>`).join("")}<button class="btn block" style="margin-top:6px" onclick="_gp.showOpts = false; render()">لسه — أكشف أكتر</button></div>`
+    : `<button class="btn gold block" style="margin-top:10px" onclick="_gp.showOpts = true; render()">🤔 خمّن — دي صورة شنو؟</button>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف خمّن الصورة</b>${boardHTML("guesspic")}</div>`;
+}
+function revealGP(i){ const g = _gp; if(!g || g.done || g.revealed.includes(i)) return; g.revealed.push(i); g.points = Math.max(g.points - 6, 20); render(); }
+function answerGP(choice){
+  const g = _gp; if(!g || g.done) return;
+  if(choice === PUZZLES[g.idx].label){
+    g.done = true; g.won = true;
+    saveGameScore("guesspic", g.points).then(() => loadAll());
+  } else {
+    g.points = Math.max(g.points - 15, 20); g.showOpts = false;
+    g.msg = "❌ غلط! نقصنا ١٥ نقطة — أكشف حتت أكتر وجرّب تاني.";
+  }
+  render();
+}
+
+/* ---- الليدو ضد الكمبيوتر (محلي) ---- */
+let _ludoLocal = null, _cpuTimer = null;
+function startLudoLocal(size){
+  const me = currentMember(); if(!me) return;
+  const names = ["الكمبيوتر 🤖", "الكمبيوتر ٢ 🤖", "الكمبيوتر ٣ 🤖"];
+  const players = [{id: me.id, name: me.name, color: "red", cpu: false}];
+  for(let i = 1; i < size; i++) players.push({id: "cpu" + i, name: names[i - 1], color: LUDO_COLORS[i].k, cpu: true});
+  const tokens = {}; players.forEach(p => tokens[p.id] = [-1, -1, -1, -1]);
+  _ludoLocal = {id: "local", code: "🤖", status: "playing", host_id: me.id, players,
+    state: {size, turn: 0, dice: null, phase: "roll", tokens, winner: null, fx: {k: "start", ts: Date.now()}, log: "لعبة ضد الكمبيوتر — دورك إنت أول"}};
+  go("ludoRoom", "local");
+  playLudoFx({k: "start"});
+}
+function vLudoLocal(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  const room = _ludoLocal;
+  if(!room){ go("ludoLobby"); return; }
+  const st = room.state, players = room.players;
+  const cur = players[st.turn];
+  const winner = st.winner ? players.find(p => p.id === st.winner) : null;
+  const diceFaces = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec" style="text-align:center">🎲 ليدو ضد الكمبيوتر 🤖</h2>
+  <div style="display:flex; gap:8px; margin-bottom:10px">
+    <button class="btn" style="flex:1" onclick="ludoSndToggle()">${ludoSndOn() ? "🔊 أصوات اللعبة مفتوحة" : "🔇 أصوات اللعبة مقفولة"}</button>
+  </div>
+  <div class="card">
+    <div class="rowflex" style="flex-wrap:wrap; gap:6px">${players.map(p => { const cm = LUDO_COLORS.find(c => c.k === p.color); const isTurn = cur && cur.id === p.id && room.status === "playing"; return `<span class="pill" style="${isTurn ? "background:" + cm.bg + "; color:#fff" : ""}">${cm.em} ${esc(p.name)}${isTurn ? " — الدور عليهو" : ""}</span>`; }).join("")}</div>
+    <div style="margin-top:10px">${ludoBoardHTML(room, st, me)}</div>
+    ${room.status === "finished" ? `<div style="text-align:center; margin-top:10px"><div style="font-size:36px">🏆</div><p style="font-size:17px"><b>${esc(winner ? winner.name : "")}</b> فاز!${st.winner === me.id ? " +٥٠ نقطة في لوحة الشرف" : ""}</p><button class="btn gold block" onclick="go('ludoLobby')">🎲 لعبة جديدة</button></div>`
+    : `<div style="text-align:center; margin-top:12px">
+        <div style="font-size:44px; line-height:1">${st.dice ? diceFaces[st.dice] : "🎲"}</div>
+        <p class="mut" style="min-height:24px; line-height:1.8">${esc(st.log || "")}</p>
+        ${cur && !cur.cpu && st.phase === "roll" ? `<button class="btn gold block" style="font-size:17px; padding:13px" onclick="ludoRoll('local')">🎲 ارمِ النرد</button>` : ""}
+        ${cur && !cur.cpu && st.phase === "move" ? `<p><b>اختر القطعة الذهبية المتحركة</b></p>` : ""}
+        ${cur && cur.cpu ? `<p class="mut">الكمبيوتر بيفكر… 🤖</p>` : ""}
+      </div>`}
+    <button class="btn danger block" style="margin-top:8px" onclick="endLudoLocal()">إنهاء اللعبة</button>
+  </div>`;
+}
+function endLudoLocal(){ if(_cpuTimer){ clearTimeout(_cpuTimer); _cpuTimer = null; } _ludoLocal = null; stopLudoMusic(); go("games"); }
+function ludoLocalRoll(){
+  const room = _ludoLocal; if(!room || room.status !== "playing") return;
+  const st = room.state, cur = room.players[st.turn];
+  if(cur.cpu || st.phase !== "roll") return;
+  const dice = 1 + Math.floor(Math.random() * 6);
+  st.dice = dice;
+  if(dice === 6){ st.fx = {k: "six", ts: Date.now()}; playLudoFx(st.fx); }
+  const mv = ludoMovable(st, cur.id, dice);
+  st.phase = mv.length ? "move" : "pass";
+  st.log = "رميت " + dice + (mv.length ? "" : " — ما عندك حركة ممكنة");
+  render();
+  if(!mv.length) _cpuTimer = setTimeout(() => ludoLocalAdvance(), 1300);
+}
+function ludoLocalMove(ti){
+  const room = _ludoLocal; if(!room || room.status !== "playing") return;
+  const st = room.state, cur = room.players[st.turn];
+  if(cur.cpu || st.phase !== "move") return;
+  ludoLocalApply(ti);
+}
+function ludoLocalApply(ti){
+  playMoveTok();
+  const room = _ludoLocal, st = room.state, players = room.players;
+  const cur = players[st.turn], dice = st.dice;
+  const toks = st.tokens[cur.id];
+  const from = toks[ti];
+  const to = from === -1 ? 0 : from + dice;
+  toks[ti] = to;
+  let captured = false, victimName = "";
+  if(to <= 50){
+    const cell = (LUDO_OFF[cur.color] + to) % 52;
+    if(!LUDO_SAFE.includes(cell)){
+      players.forEach(p => { if(p.id === cur.id) return; const ot = st.tokens[p.id]; ot.forEach((op, oi) => { if(op >= 0 && op <= 50 && (LUDO_OFF[p.color] + op) % 52 === cell){ ot[oi] = -1; captured = true; victimName = p.name; } }); });
+    }
+  }
+  const reached = to === 56;
+  const won = toks.every(t => t === 56);
+  const fxk = won ? "win" : captured ? "capture" : reached ? "home" : from === -1 ? "out" : null;
+  if(fxk){ st.fx = {k: fxk, ts: Date.now(), victim: victimName, by: cur.name}; playLudoFx(st.fx); }
+  st.log = cur.name + " حرّك قطعة" + (captured ? " وأكل قطعة " + victimName + "! 🍽️" : "") + (reached ? " ووصل قطعة للبيت 🏠" : "");
+  if(won){
+    st.winner = cur.id; st.phase = "done"; room.status = "finished";
+    const me = currentMember();
+    if(me && cur.id === me.id) saveGameScore("ludo", 50).then(() => loadAll());
+    render(); return;
+  }
+  const extra = dice === 6 || captured || reached;
+  if(!extra){ st.turn = (st.turn + 1) % players.length; st.log += " — دور " + players[st.turn].name; }
+  else st.log += " — ويلعب تاني";
+  st.dice = null; st.phase = "roll";
+  render();
+  ludoLocalSchedule();
+}
+function ludoLocalAdvance(){
+  const room = _ludoLocal; if(!room || room.status !== "playing") return;
+  const st = room.state;
+  st.turn = (st.turn + 1) % room.players.length; st.dice = null; st.phase = "roll";
+  st.log = "دور " + room.players[st.turn].name;
+  render();
+  ludoLocalSchedule();
+}
+function ludoLocalSchedule(){
+  if(_cpuTimer){ clearTimeout(_cpuTimer); _cpuTimer = null; }
+  const room = _ludoLocal; if(!room || room.status !== "playing") return;
+  const cur = room.players[room.state.turn];
+  if(cur && cur.cpu) _cpuTimer = setTimeout(cpuPlay, 1000);
+}
+function cpuPlay(){
+  const room = _ludoLocal;
+  if(!room || room.status !== "playing" || view !== "ludoRoom" || viewArg !== "local") return;
+  const st = room.state, cur = room.players[st.turn];
+  if(!cur.cpu) return;
+  if(st.phase === "roll"){
+    const dice = 1 + Math.floor(Math.random() * 6);
+    st.dice = dice;
+    if(dice === 6){ st.fx = {k: "six", ts: Date.now()}; playLudoFx(st.fx); }
+    const mv = ludoMovable(st, cur.id, dice);
+    st.phase = mv.length ? "move" : "pass";
+    st.log = cur.name + " رمى " + dice + (mv.length ? "" : " — ما عندو حركة");
+    render();
+    if(!mv.length){ _cpuTimer = setTimeout(() => ludoLocalAdvance(), 1200); return; }
+    _cpuTimer = setTimeout(cpuPlay, 850);
+    return;
+  }
+  if(st.phase === "move"){
+    const mv = ludoMovable(st, cur.id, st.dice);
+    let best = mv[0], bestScore = -1;
+    mv.forEach(ti => {
+      const from = st.tokens[cur.id][ti];
+      const to = from === -1 ? 0 : from + st.dice;
+      let s = to;
+      if(from === -1) s += 40;
+      if(to === 56) s += 80;
+      if(to <= 50){
+        const cell = (LUDO_OFF[cur.color] + to) % 52;
+        room.players.forEach(p => { if(p.id === cur.id) return; (st.tokens[p.id] || []).forEach(op => { if(op >= 0 && op <= 50 && (LUDO_OFF[p.color] + op) % 52 === cell && !LUDO_SAFE.includes(cell)) s += 120; }); });
+        if(LUDO_SAFE.includes(cell)) s += 15;
+      }
+      if(s > bestScore){ bestScore = s; best = ti; }
+    });
+    ludoLocalApply(best);
+  }
+}
 function adminNameReqsHTML(){
   const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
   const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
