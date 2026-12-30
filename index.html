@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-29";
+const APP_VERSION = "2026-12-30-30";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -476,7 +476,7 @@ function render(){
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
-    settings: vSettings, admin: vAdmin
+    settings: vSettings, admin: vAdmin, adminPage: vAdminPage
   };
   (V[view] || vHome)();
   updateChrome();
@@ -967,7 +967,7 @@ function postCardHTML(p, ctx){
   const canReact = !(ctx === "page" && a.page_reactions === false);
   const canComment = !(ctx === "page" && a.page_comments === false);
   return `<div class="card">
-    ${p.is_app ? `<div class="rowflex">
+    ${p.is_app ? `<div class="rowflex" style="cursor:pointer" onclick="go('adminPage')">
       <span class="avatar" style="width:40px; height:40px; font-size:19px">🌴</span>
       <div><b>إدارة اشكانية</b> <span class="pill">📢 منشورات الإدارة</span>${p.category ? ` <span class="pill">${esc(p.category)}</span>` : ""}<div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>
     </div>` : `<div class="rowflex" style="cursor:pointer" onclick="go('memberPage', '${a.id}')">
@@ -1108,6 +1108,7 @@ function vHome(){
   ${setting("welcome_visible", "1") !== "0" && welcome ? `<div class="card" style="border-color:var(--gold)"><b>👋 رسالة ترحيب</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(welcome)}</div></div>` : ""}
   ${setting("notice_visible", "1") !== "0" && notice ? `<div class="card"><b>📢 تنبيه</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(notice)}</div></div>` : ""}
   ${pushCard}
+  <div class="card" style="cursor:pointer" onclick="go('adminPage')"><div class="rowflex"><span style="font-size:22px">🏛️</span><div style="flex:1"><b>إدارة اللجنة</b><div class="mut" style="font-size:12.5px">للشكاوى والملاحظات — اضغط هنا</div></div><span class="mut">‹</span></div></div>
   <h2 class="sec">📣 منشورات الأعضاء</h2>
   ${pinPost ? postCardHTML(pinPost, "home") : ""}
   ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
@@ -2705,18 +2706,6 @@ function vSettings(){
     <button class="btn gold block" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button>
     ${msgHTML("setpush_msg")}
   </div>` : ""}
-  ${me ? `<div class="card">
-    <b>💬 الشكاوى والملاحظات</b>
-    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اللجنة مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
-    <textarea class="inp" id="cp_body" rows="3" placeholder="اكتب شكوتك أو ملاحظتك…"></textarea>
-    ${msgHTML("cp_msg")}
-    <button class="btn primary block" onclick="submitComplaint()">إرسال للإدارة</button>
-    ${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).length ? `<div style="margin-top:10px"><b style="font-size:14px">📨 رسائلي السابقة</b>${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).map(c => `<div style="padding:8px 0; border-top:1px solid var(--line)">
-      <div style="white-space:pre-wrap; line-height:1.8">${esc(c.body)}</div>
-      <div class="mut" style="font-size:12px; margin-top:3px">${fmtDateTime(c.created_at)} · ${c.status === "replied" ? "تم الرد ✓" : c.status === "closed" ? "مغلقة" : "عند الإدارة ⏳"}</div>
-      ${c.admin_reply ? `<div style="margin-top:5px; background:var(--surface2, rgba(255,255,255,.05)); border-radius:10px; padding:7px 10px; line-height:1.8"><b>رد الإدارة:</b> ${esc(c.admin_reply)}</div>` : ""}
-    </div>`).join("")}</div>` : ""}
-  </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
     <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة اللجنة</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
     ${isAdminUnlocked() ? `
@@ -3032,6 +3021,36 @@ function adminAppPostsHTML(){
 }
 
 /* ================= الإدارة: الدخول بالاسم + الشكاوى والملاحظات ================= */
+function complaintBoxHTML(){
+  const me = currentMember(); if(!me) return "";
+  return `<div class="card">
+    <b>💬 الشكاوى والملاحظات</b>
+    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اللجنة مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
+    <textarea class="inp" id="cp_body" rows="3" placeholder="اكتب شكوتك أو ملاحظتك…"></textarea>
+    ${msgHTML("cp_msg")}
+    <button class="btn primary block" onclick="submitComplaint()">إرسال للإدارة</button>
+    ${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).length ? `<div style="margin-top:10px"><b style="font-size:14px">📨 رسائلي السابقة</b>${(DB.complaints || []).filter(c => c.member_id === me.id && !c.deleted_at).map(c => `<div style="padding:8px 0; border-top:1px solid var(--line)">
+      <div style="white-space:pre-wrap; line-height:1.8">${esc(c.body)}</div>
+      <div class="mut" style="font-size:12px; margin-top:3px">${fmtDateTime(c.created_at)} · ${c.status === "replied" ? "تم الرد ✓" : c.status === "closed" ? "مغلقة" : "عند الإدارة ⏳"}</div>
+      ${c.admin_reply ? `<div style="margin-top:5px; background:var(--surface2, rgba(255,255,255,.05)); border-radius:10px; padding:7px 10px; line-height:1.8"><b>رد الإدارة:</b> ${esc(c.admin_reply)}</div>` : ""}
+    </div>`).join("")}</div>` : ""}
+  </div>`;
+}
+
+
+function vAdminPage(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🏛️ إدارة اللجنة</h2>
+  <div class="card" style="text-align:center">
+    <div style="font-size:34px">🌴</div>
+    <b style="font-size:17px">صفحة إدارة اللجنة</b>
+    <p class="mut" style="line-height:1.9; margin-top:4px">دي صفحة التواصل مع إدارة اللجنة — اكتب شكوتك أو ملاحظتك تحت وبتوصلهم مباشرة، وردّهم بيظهر ليك هنا.</p>
+    ${isAdminUnlocked() ? `<button class="btn primary block" onclick="go('admin')">🔐 فتح لوحة الإدارة الكاملة</button>` : ""}
+  </div>
+  ${complaintBoxHTML()}`;
+}
 function adminNameTap(){
   if(isAdminUnlocked()){ go("admin"); return; }
   const inp = document.getElementById("adm_pin") || document.getElementById("adm_new");
@@ -3069,7 +3088,7 @@ async function replyComplaint(id){
   if(badWordHit(reply)) return alert(CLEAN_MSG);
   try{
     await q(sb.from("complaints").update({admin_reply: reply, status: "replied", replied_at: new Date().toISOString()}).eq("id", id));
-    recordNotif("💬 رد إدارة اللجنة على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:settings");
+    recordNotif("💬 رد إدارة اللجنة على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:adminPage");
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
