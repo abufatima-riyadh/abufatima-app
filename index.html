@@ -146,6 +146,7 @@ html.noanim *, html.noanim *::before, html.noanim *::after{transition:none !impo
 @media (max-width:480px){ .apphead h1{font-size:26px} }
 @keyframes ludoPulse{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.22)}}
 @keyframes ludoPulseD{0%{transform:scale(1)}50%{transform:scale(1.14)}}
+@keyframes diceShake{0%{transform:rotate(-14deg) translate(0,0)}25%{transform:rotate(10deg) translate(1px,-2px)}50%{transform:rotate(-8deg) translate(-2px,1px)}75%{transform:rotate(12deg) translate(2px,2px)}100%{transform:rotate(-10deg) translate(-1px,-1px)}}
 </style>
 </head>
 <body>
@@ -245,7 +246,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-46";
+const APP_VERSION = "2026-12-30-47";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3557,6 +3558,11 @@ function ludoMovable(st, pid, dice){
 }
 async function ludoRoll(id){
   primeAudio();
+  if(_dieRolling) return;
+  return ludoRollAnimated(id, () => ludoRollReal(id));
+}
+async function ludoRollReal(id){
+  primeAudio();
   if(id === "local") return ludoLocalRoll();
   const me = currentMember(); const room = await ludoFetchRoom(id); if(!room || room.status !== "playing") return;
   const st = JSON.parse(JSON.stringify(room.state));
@@ -3683,10 +3689,11 @@ function ludoBoardHTML(room, st, me){
     const isTurn = cur && cur.id === p.id && room.status === "playing";
     const mine = p.id === me.id;
     const canRoll = mine && isTurn && st.phase === "roll";
-    const val = (st.lastDice && st.lastDice[p.id]) || null;
+    const rolling = _dieRolling && _dieRolling.roomId === room.id && mine;
+    const val = rolling ? _dieRolling.val : (st.lastDice && st.lastDice[p.id]) || null;
     const pips = val ? `<div style="display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); width:72%; height:72%">${[0,1,2,3,4,5,6,7,8].map(i => `<div style="display:flex; align-items:center; justify-content:center">${PIPS[val].includes(i) ? `<span style="display:block; width:82%; aspect-ratio:1; border-radius:50%; background:${cm.bg}"></span>` : ""}</div>`).join("")}</div>`
       : `<span style="display:block; width:26%; aspect-ratio:1; border-radius:50%; background:${cm.bg}; opacity:.4"></span>`;
-    return `<div ${canRoll ? `onclick="ludoRoll('${room.id}')"` : ""} title="${esc(p.name)}" style="position:absolute; ${cornerOf[p.color]}; width:12.5%; aspect-ratio:1; background:#fff; border:3px solid ${cm.bg}; border-radius:20%; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,.5); z-index:6; opacity:${isTurn ? 1 : 0.45}; ${canRoll ? "cursor:pointer; animation:ludoPulseD .8s infinite" : ""}">${pips}</div>`;
+    return `<div ${canRoll ? `onclick="ludoRoll('${room.id}')"` : ""} title="${esc(p.name)}" style="position:absolute; ${cornerOf[p.color]}; width:12.5%; aspect-ratio:1; background:#fff; border:3px solid ${cm.bg}; border-radius:20%; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,.5); z-index:6; opacity:${isTurn ? 1 : 0.45}; ${rolling ? "animation:diceShake .09s infinite" : canRoll ? "cursor:pointer; animation:ludoPulseD .8s infinite" : ""}">${pips}</div>`;
   }).join("");
   return `<div dir="ltr" style="position:relative; width:100%; aspect-ratio:1; background:#fdfdf8; overflow:hidden">
     <div style="position:absolute; inset:0; display:grid; grid-template-columns:repeat(15,1fr); grid-template-rows:repeat(15,1fr)">${cells}</div>
@@ -3962,18 +3969,56 @@ function primeAudio(){
 function playMoveTok(){
   if(!ludoSndOn()) return;
   try{
-    _tokCtx = _tokCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const ctx = _tokCtx; if(ctx.state === "suspended") ctx.resume();
+    primeAudio();
+    const ctx = _tokCtx; if(!ctx) return;
     const t = ctx.currentTime;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = "sine";
-    o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.07);
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+    o.frequency.setValueAtTime(430, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.06);
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.08);
+    const nb = ctx.createBuffer(1, 900, ctx.sampleRate), nd = nb.getChannelData(0);
+    for(let i = 0; i < 900; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / 900);
+    const ns = ctx.createBufferSource(); ns.buffer = nb;
+    const nf = ctx.createBiquadFilter(); nf.type = "highpass"; nf.frequency.value = 1800;
+    const ng = ctx.createGain(); ng.gain.value = 0.12;
+    ns.connect(nf); nf.connect(ng); ng.connect(ctx.destination); ns.start(t);
+  }catch(e){}
+}
+function playDiceRattle(){
+  if(!ludoSndOn()) return;
+  try{
+    primeAudio();
+    const ctx = _tokCtx; if(!ctx) return;
+    const t0 = ctx.currentTime;
+    const hits = [0, 70, 130, 210, 270, 350, 420, 510, 590];
+    hits.forEach((ms, ix) => {
+      const t = t0 + ms / 1000;
+      const nb = ctx.createBuffer(1, 1100, ctx.sampleRate), nd = nb.getChannelData(0);
+      for(let i = 0; i < 1100; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / 1100);
+      const ns = ctx.createBufferSource(); ns.buffer = nb;
+      const nf = ctx.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 2400 + Math.random() * 900; nf.Q.value = 1.1;
+      const ng = ctx.createGain(); ng.gain.value = ix === hits.length - 1 ? 0.05 : 0.16;
+      ns.connect(nf); nf.connect(ng); ng.connect(ctx.destination); ns.start(t);
+    });
+    const t = t0 + 0.68;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.09);
+    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.12);
   }catch(e){}
 }
 function stopLudoMusic(){ /* لا موسيقى في الألعاب — بأمر Azmi */ }
-
+let _dieRolling = null;
+async function ludoRollAnimated(id, realFn){
+  if(_dieRolling) return;
+  _dieRolling = {roomId: id, val: 1 + Math.floor(Math.random() * 6)};
+  playDiceRattle();
+  const iv = setInterval(() => { if(_dieRolling){ _dieRolling.val = 1 + Math.floor(Math.random() * 6); if(view === "ludoRoom") render(); } }, 85);
+  render();
+  setTimeout(async () => { clearInterval(iv); _dieRolling = null; await realFn(); }, 700);
+}
 /* ---- وضع الأوفلاين: نسخة محفوظة للقراءة والألعاب ---- */
 let OFFLINE_BOOT = false;
 function saveSnapshot(){
