@@ -243,7 +243,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-35";
+const APP_VERSION = "2026-12-30-36";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -355,6 +355,48 @@ function fitChatViewport(){
 if(window.visualViewport){
   window.visualViewport.addEventListener("resize", fitChatViewport);
   window.visualViewport.addEventListener("scroll", fitChatViewport);
+/* تحديث الصفحة بسحب الشاشة إلى الأسفل (في جميع الأماكن) */
+let _ptY = null, _ptTop = false;
+function ptrBarEl(){
+  let el = document.getElementById("ptrBar");
+  if(!el){
+    el = document.createElement("div");
+    el.id = "ptrBar";
+    el.style.cssText = "position:fixed; top:calc(env(safe-area-inset-top, 0px) + 10px); left:50%; transform:translate(-50%,-80px); z-index:600; background:var(--card); border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:7px 16px; font-size:13.5px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.35); transition:transform .18s ease; pointer-events:none";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+document.addEventListener("touchstart", e => {
+  if(e.touches.length !== 1){ _ptY = null; return; }
+  if(e.target.closest("input, textarea, select, .sheetBg, .menuBox, .chatMenu")){ _ptY = null; return; }
+  const th = document.querySelector(".chatThread");
+  _ptTop = th ? th.scrollTop <= 0 : window.scrollY <= 0;
+  _ptY = e.touches[0].clientY;
+}, {passive: true});
+document.addEventListener("touchmove", e => {
+  if(_ptY === null || !_ptTop) return;
+  const dy = e.touches[0].clientY - _ptY;
+  if(dy < 40) return;
+  const el = ptrBarEl();
+  el.textContent = dy > 90 ? "⬆️ اترك للتحديث" : "⬇️ اسحب للتحديث";
+  el.style.transform = "translate(-50%," + Math.min((dy - 40) * 0.45, 2) + "px)";
+}, {passive: true});
+document.addEventListener("touchend", async e => {
+  if(_ptY === null) return;
+  const dy = e.changedTouches[0].clientY - _ptY, wasTop = _ptTop;
+  _ptY = null; _ptTop = false;
+  const el = document.getElementById("ptrBar");
+  if(!el) return;
+  if(wasTop && dy > 90){
+    el.textContent = "🔄 جاري التحديث…";
+    el.style.transform = "translate(-50%,2px)";
+    try{ await loadAll(); render(); }catch(err){}
+    setTimeout(() => { el.style.transform = "translate(-50%,-80px)"; }, 450);
+  } else {
+    el.style.transform = "translate(-50%,-80px)";
+  }
+}, {passive: true});
 /* التنقل بين أقسام الشريط السفلي بسحب الشاشة يميناً ويساراً */
 const TAB_ORDER = ["home", "sections", "notifs", "messages", "mypage"];
 let _swX = null, _swY = null;
