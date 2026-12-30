@@ -209,7 +209,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-15";
+const APP_VERSION = "2026-12-30-16";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -271,7 +271,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -292,12 +292,12 @@ async function loadAll(){
     q(sb.from("notifications").select("*").order("created_at", {ascending:false}).limit(200)).catch(() => []),
     q(sb.from("messages").select("*").order("created_at", {ascending:false}).limit(500)).catch(() => []),
     T("chat_blocks"),
-    T("chat_groups"), T("chat_group_members"), T("name_change_requests")
+    T("chat_groups"), T("chat_group_members"), T("name_change_requests"), T("call_logs")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs};
 }
 
 /* ================= الثيمات والتصميم ================= */
@@ -1428,7 +1428,7 @@ function renderMemberPage(id){
       ${m.bio ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(m.bio)}</div>` : `<div class="mut">عضو في اشكانية</div>`}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">
-        ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">📞 مكالمة</a>` : ""}
+        ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}" onclick="logCall('${m.id}')">📞 مكالمة</a>` : ""}
         ${!mine && me ? `<button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button>` : ""}
         ${mine ? `<button class="btn small" onclick="go('settings')">⚙️ تعديل صفحتي وبياناتي</button>` : ""}
         ${admin && !mine ? `<button class="btn small ${m.page_locked ? "" : "danger"}" onclick="adminTogglePageLock('${m.id}')">${m.page_locked ? "🔓 فك قفل الصفحة" : "🔒 قفل الصفحة"}</button>` : ""}
@@ -1486,6 +1486,28 @@ function unreadMsgCount(){
   const me = currentMember(); if(!me) return 0;
   return (DB.messages || []).filter(x => x.recipient_id === me.id && !x.read_at).length;
 }
+function callsListHTML(){
+  const me = currentMember(); if(!me) return "";
+  const qEl = document.getElementById("call_q");
+  const qv = qEl ? normKey(qEl.value || "") : "";
+  const logs = (DB.callLogs || []).filter(l => l.caller_id === me.id || l.callee_id === me.id)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const rows = logs.map(l => {
+    const out = l.caller_id === me.id;
+    const other = memberById(out ? l.callee_id : l.caller_id);
+    return other ? {l, out, other} : null;
+  }).filter(Boolean).filter(r => !qv || normKey(r.other.name).includes(qv));
+  if(!logs.length) return `<div class="card"><div class="empty">ما في مكالمات عن طريق التطبيق لسه — لما تتصل بزول من جوة التطبيق (من دردشتو أو صفحتو) بتتسجل مكالمتك هنا، والمكالمات البتجيك من التطبيق بتظهر برضو</div></div>`;
+  if(!rows.length) return `<div class="card"><div class="empty">ما في مكالمات بالاسم دا</div></div>`;
+  return `<div class="card">` + rows.map(r => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)">
+    <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('chat', '${r.other.id}')">${avatarHTML(r.other, "sm")}<div><b>${esc(r.other.name)}</b><div class="mut" style="font-size:12px">${r.out ? "📤 مكالمة صادرة" : "📥 مكالمة واردة"} · ${fmtDateTime(r.l.created_at)}</div></div></div>
+    ${r.other.phone ? `<a class="btn small" href="tel:${esc(r.other.phone)}" onclick="logCall('${r.other.id}')">📞 اتصال</a>` : ""}
+  </div>`).join("") + `</div>`;
+}
+function filterCalls(){
+  const box = document.getElementById("call_list");
+  if(box) box.innerHTML = callsListHTML();
+}
 function vMessages(){
   const me = currentMember();
   if(!me){ loginNotice = true; go("login"); return; }
@@ -1524,8 +1546,8 @@ function vMessages(){
   const emptyTxt = _msgTab === "unread" ? "ما في رسائل غير مقروءة 🎉" : _msgTab === "groups" ? "ما في قروبات لسه — أنشئ قروب من إعدادات الرسائل (زر ☰ فوق)" : "ما في محادثات لسه — ابحث عن اسم أي عضو فوق وابدأ مراسلته";
   const tabBtn = (k, label) => `<button class="btn small ${_msgTab === k ? "gold" : ""}" onclick="setMsgTab('${k}')">${label}</button>`;
   const tabsHTML = `<div class="card" style="display:flex; gap:6px; flex-wrap:wrap">${tabBtn("all", "💬 الرسائل")}${tabBtn("unread", "🔴 غير المقروءة" + (totalUnread ? ` (${totalUnread})` : ""))}${tabBtn("calls", "📞 المكالمات")}${tabBtn("groups", "👥 المجموعات")}</div>`;
-  const callRows = (DB.members || []).filter(m => m.id !== me.id && m.status === "active" && m.phone).sort((a, b) => a.name.localeCompare(b.name));
-  const callsHTML = callRows.length ? `<div class="card">` + callRows.map(m => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line)">${avatarHTML(m, "sm")}<div style="flex:1"><b>${esc(m.name)}</b><div class="mut" style="font-size:12px">${esc(m.phone)}</div></div><a class="btn small" href="tel:${esc(m.phone)}">📞 اتصال</a> <a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(m.phone)}" target="_blank" rel="noopener">💬 واتساب</a></div>`).join("") + `</div>` : `<div class="card"><div class="empty">ما في أعضاء بأرقام مسجلة</div></div>`;
+
+  const callsHTML = `<div class="card"><input class="inp" id="call_q" placeholder="🔍 ابحث في مكالماتك بالاسم…" oninput="filterCalls()"></div><div id="call_list">${callsListHTML()}</div>`;
   $app.innerHTML = backBtn() + `
   <h2 class="sec">✉️ ${esc(secTitle("messages"))}</h2>
   <div class="card"><input class="inp" id="conv_q" placeholder="🔍 ابحث عن اسم أي عضو أو محادثة…" oninput="filterConvs()"><div id="member_hits"></div></div>
@@ -1803,6 +1825,12 @@ function setChatPriv(patch){
 function chatUnlocked(){ try{ return sessionStorage.getItem("af_chatunlocked") === "1"; }catch(e){ return false; } }
 function setChatUnlocked(v){ try{ v ? sessionStorage.setItem("af_chatunlocked", "1") : sessionStorage.removeItem("af_chatunlocked"); }catch(e){} }
 const CHAT_VIEWS = ["messages", "chat", "groupChat", "groupNew", "groupInfo", "msgSettings"];
+function logCall(calleeId){
+  const me = currentMember(); if(!me || !calleeId || calleeId === me.id) return;
+  const row = {caller_id: me.id, callee_id: calleeId, created_at: new Date().toISOString()};
+  DB.callLogs = DB.callLogs || []; DB.callLogs.push(row);
+  try{ sb.from("call_logs").insert({caller_id: me.id, callee_id: calleeId}).then(() => {}, () => {}); }catch(e){}
+}
 let _lockTarget = null;
 const CHAT_BGS = { sand:"background:#e7dcc0", night:"background:#0d1117", nile:"background:linear-gradient(180deg,#0b3d5c,#07293f)", rose:"background:#33202c", olive:"background:#272d16", paper:"background:#f2e9d5" };
 const CHAT_BG_NAMES = { sand:"رملية", night:"ليلية", nile:"نيلية", rose:"وردية", olive:"زيتونية", paper:"فاتحة" };
@@ -1960,7 +1988,7 @@ function vChat(){
     <div class="chatHead">
       <button class="btn small" onclick="go('messages')">→</button>
       <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff">${esc(partner.name)}</b></div>
-      ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}">📞 مكالمة</a>` : ""}
+      ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')">📞 مكالمة</a>` : ""}
       ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener">💬 واتساب</a>` : ""}
       <button class="btn small" onclick="toggleChatMenu()">☰</button>
     </div>
