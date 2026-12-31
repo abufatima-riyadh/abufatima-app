@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-88";
+const APP_VERSION = "2026-12-31-90";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -636,10 +636,12 @@ function updateChrome(){
     const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
     bar.innerHTML =
       item("🏠", "الرئيسية", "tabGo('home')", view === "home", 0) +
-      item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage"].includes(view), 0) +
+      item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage","magazine"].includes(view), 0) +
       item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) +
       item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) +
-      item("👤", "صفحتي", "tabGo('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0);
+      (setting("tabbar_fifth", "magazine") === "mypage"
+        ? item("👤", "صفحتي", "tabGo('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0)
+        : item("📖", "المجلة", "tabGo('magazine')", view === "magazine", 0));
     bar.style.display = "flex";
     document.body.classList.add("hasbar");
   } else {
@@ -5444,6 +5446,17 @@ function adminSetupHTML(){
     <button class="btn primary block" onclick="saveAdminGate()">حفظ</button>
   </div>
   <div class="card">
+    <b>📱 الشريط السفلي</b>
+    <p class="mut" style="line-height:1.9">التبويب الخامس في الشريط التحت — اختر يودي وين:</p>
+    <label class="f">التبويب الخامس</label>
+    <select class="inp" id="tabbar_fifth">
+      <option value="magazine" ${setting("tabbar_fifth", "magazine") === "magazine" ? "selected" : ""}>📖 المجلة</option>
+      <option value="mypage" ${setting("tabbar_fifth", "magazine") === "mypage" ? "selected" : ""}>👤 صفحتي</option>
+    </select>
+    ${msgHTML("tabbar_msg")}
+    <button class="btn primary block" onclick="saveTabbarFifth()">حفظ</button>
+  </div>
+  <div class="card">
     <b>📝 اسم التطبيق وسطر التعريف</b>
     <label class="f">اسم التطبيق</label><input class="inp" id="st_name" value="${esc(setting("app_name", "أشكانية"))}">
     <label class="f">سطر التعريف</label><input class="inp" id="st_tagline" value="${esc(setting("app_tagline", ""))}">
@@ -5506,6 +5519,11 @@ async function toggleAdminReply(){
 function gateModeChange(){
   const v = document.getElementById("gate_mode").value;
   document.getElementById("gate_members").style.display = v === "selected" ? "block" : "none";
+}
+async function saveTabbarFifth(){
+  const v = document.getElementById("tabbar_fifth").value;
+  try{ await saveSetting("tabbar_fifth", v); await loadAll(); render(); showMsg("tabbar_msg", "تم الحفظ ✅ — الشريط اتحدّث"); }
+  catch(e){ showMsg("tabbar_msg", "حدث خطأ: " + e.message); }
 }
 async function saveAdminGate(){
   try{
