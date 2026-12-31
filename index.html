@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-103";
+const APP_VERSION = "2026-12-31-104";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1994,7 +1994,7 @@ function vAssoc(){
   }
   const editRow = _assocEditId ? rows.find(r => r.id === _assocEditId) : null;
   $app.innerHTML = headHTML() + backBtn() + `
-  ${assocCoverHTML("كشف الأعضاء المحدّث")}
+  ${assocCoverHTML("محبة • تواصل • ترابط • تكاتف")}
   <div class="rowflex" style="margin-bottom:10px"><span style="display:inline-block; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:4px 14px; font-weight:800">إجمالي الأعضاء: ${rows.length}</span><span style="flex:1"></span>${assocSessionRow() && !admin ? `<button class="btn small" onclick="assocLogout()">🔒 قفل قسم الرابطة</button>` : ""}</div>
   <input class="inp" id="assoc_q" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterAssoc()">
   ${(() => { const counts = {}; rows.forEach(r => { const s = r.status || "غير مسدد"; counts[s] = (counts[s] || 0) + 1; });
