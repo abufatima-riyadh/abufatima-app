@@ -262,7 +262,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-59";
+const APP_VERSION = "2026-12-31-60";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1190,6 +1190,15 @@ function addPostBoxHTML(){
 
 /* ================= الرئيسية ================= */
 let _menuOpen = false;
+async function shareAppLink(){
+  const url = "https://abufatima-riyadh.github.io/abufatima-app/";
+  if(navigator.share){
+    try{ await navigator.share({ title: "أشكانية", text: "تطبيق أشكانية — أهل أشكان في مكان واحد 🌴", url }); }catch(e){}
+    return;
+  }
+  try{ await navigator.clipboard.writeText(url); alert("اتنسخ رابط أشكانية ✓\nالصقو في أي محادثة وارسلو"); }
+  catch(e){ prompt("انسخ الرابط:", url); }
+}
 function toggleHomeMenu(){ _menuOpen = !_menuOpen; render(); }
 function clockText(d){
   const t = d || new Date();
@@ -1239,6 +1248,7 @@ function vHome(){
         <button onclick="go('settings')">⚙️ الإعدادات</button>
         <button onclick="go('adminPage')">🏛️ إدارة أشكانية</button>
         ${isAdminUnlocked() ? `<button onclick="go('admin')">🔐 لوحة الإدارة</button>` : ""}
+        <button onclick="shareAppLink()">🔗 مشاركة رابط أشكانية</button>
         <button onclick="logout()">🚪 تسجيل الخروج</button>
       </div></div>` : ""}
     ${me ? `<div style="background:linear-gradient(180deg,var(--bg2),var(--bg)); padding:10px 14px; border-bottom:1px solid var(--line)">
