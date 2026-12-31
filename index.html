@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-99";
+const APP_VERSION = "2026-12-31-100";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1902,23 +1902,29 @@ function vAssoc(){
     <div class="card" style="text-align:center; border:1.5px solid var(--gold); background:linear-gradient(160deg, rgba(217,180,91,.16), rgba(217,180,91,.03)); padding:18px 14px">
       <div>${assocLogoHTML(84)}</div>
       <div style="font-size:20px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("assoc"))}</div>
-      <div class="mut" style="margin-top:3px">تسجيل ودخول خاص بأعضاء الرابطة</div>
+      <div class="mut" style="margin-top:3px">قسم خاص بأعضاء رابطة الرياض</div>
     </div>
     <div class="card">
-      <b>🔐 تسجيل دخول أعضاء الرابطة</b>
-      <div class="mut" style="line-height:1.9; margin:6px 0">لو سجلت واتوافق عليك من الإدارة، دخّل رقم جوالك ورقمك السري الخاص بالرابطة.</div>
+      <b>📝 طريقة التسجيل في القسم</b>
+      <div style="line-height:2; margin-top:6px">
+        1️⃣ ابحث عن اسمك في خانة البحث تحت.<br>
+        2️⃣ لما يظهر اسمك اضغط عليهو.<br>
+        3️⃣ سجّل رقم جوالك واعمل رقم سري خاص بيك.<br>
+        4️⃣ انتظر موافقة الإدارة — بتتم خلال 48 ساعة.<br>
+        5️⃣ بعد الموافقة ارجع وسجّل دخولك برقم جوالك ورقمك السري.
+      </div>
+      <label class="f">ابحث عن اسمك</label>
+      <input class="inp" id="assoc_q" placeholder="🔍 اكتب اسمك هنا…" oninput="filterAssocPublic()">
+      <div id="assocNoRes" class="card" style="display:none; margin-top:8px"><div class="empty">اسمك ما ظهر في الكشف — راجع إدارة الرابطة</div></div>
+      ${claimRow ? assocClaimHTML(claimRow) : ""}
+      <div style="margin-top:8px">${rows.map((r, i) => assocPublicRowHTML(r, i + 1)).join("")}</div>
+    </div>
+    <div class="card">
+      <b>🔐 سجلت قبل كدا ووافقت عليك الإدارة؟</b>
       <label class="f">رقم الجوال</label><input class="inp" id="al_phone" inputmode="tel" autocomplete="tel">
       <label class="f">الرقم السري للرابطة</label><input class="inp" id="al_pin" type="password" inputmode="numeric" autocomplete="current-password">
       ${msgHTML("assoc_login_msg")}
       <button class="btn primary block" onclick="assocLogin2()">دخول</button>
-    </div>
-    <div class="card">
-      <b>📝 أول مرة؟ سجّل اسمك</b>
-      <div class="mut" style="line-height:1.9; margin:6px 0">ابحث عن اسمك في الكشف تحت واضغط عليهو — حتفتح ليك خانات التسجيل (رقم الجوال والرقم السري)، وبعدها بتنتظر موافقة الإدارة خلال 48 ساعة.</div>
-      <input class="inp" id="assoc_q" placeholder="🔍 ابحث عن اسمك في الكشف…" oninput="filterAssoc()">
-      <div id="assocNoRes" class="card" style="display:none; margin-top:8px"><div class="empty">اسمك ما ظهر في الكشف — راجع إدارة الرابطة</div></div>
-      ${claimRow ? assocClaimHTML(claimRow) : ""}
-      <div style="margin-top:8px">${rows.map((r, i) => assocPublicRowHTML(r, i + 1)).join("") || `<div class="empty">الكشف لسه ما نزل</div>`}</div>
     </div>`;
     return;
   }
@@ -1977,7 +1983,7 @@ function vAssoc(){
     return shownRows.map(r => assocRowHTML(r, rows.indexOf(r) + 1, admin)).join("") || `<div class="card"><div class="empty">${rows.length ? "لا يوجد أعضاء في القسم دا" : "الكشف فاضي هسي — الإدارة حتضيف الأسماء قريباً بإذن الله"}</div></div>`; })()}`;
 }
 function assocPublicRowHTML(r, n){
-  return `<div class="card assocrow" data-search="${esc(normKey(r.full_name))}" style="padding:10px 12px; cursor:pointer" onclick="_assocClaimId = '${r.id}'; render(); window.scrollTo(0, 0)">
+  return `<div class="card assocrow" data-search="${esc(normKey(r.full_name))}" style="padding:10px 12px; cursor:pointer; display:none" onclick="_assocClaimId = '${r.id}'; render(); window.scrollTo(0, 0)">
     <div class="rowflex">
       <span style="flex:none; width:34px; height:34px; border-radius:50%; background:rgba(217,180,91,.14); border:1.5px solid var(--gold); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-weight:800">${n}</span>
       <div style="flex:1; min-width:0"><b style="font-size:15.5px">${esc(r.full_name)}</b></div>
@@ -2011,6 +2017,17 @@ function assocRowHTML(r, n, admin){
       ${r.phone ? `<a class="btn small gold" style="flex:none" href="tel:${esc(r.phone)}">📞</a>` : ""}
       ${admin ? `<button class="btn small" style="flex:none" onclick="_assocWarnId = '${r.id}'; render(); window.scrollTo(0, 0)">⚠️ إنذار</button><button class="btn small" style="flex:none" onclick="_assocEditId = '${r.id}'; render(); window.scrollTo(0, 0)">✏️</button><button class="btn small danger" style="flex:none" onclick="delAssocMember('${r.id}')">🗑️</button>` : ""}
     </div></div>`;
+}
+function filterAssocPublic(){
+  const el = document.getElementById("assoc_q");
+  const qv = normKey(el ? el.value || "" : "");
+  let any = false;
+  document.querySelectorAll(".assocrow").forEach(x => {
+    const show = !!qv && (x.dataset.search || "").includes(qv);
+    x.style.display = show ? "" : "none"; if(show) any = true;
+  });
+  const nr = document.getElementById("assocNoRes");
+  if(nr) nr.style.display = qv && !any ? "" : "none";
 }
 function filterAssoc(){
   const el = document.getElementById("assoc_q");
