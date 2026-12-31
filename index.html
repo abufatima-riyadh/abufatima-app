@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-86";
+const APP_VERSION = "2026-12-31-87";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3468,6 +3468,23 @@ async function setupAdminPin(){
     go("admin");
   }catch(e){ showMsg("adm_msg", "حدث خطأ: " + e.message); }
 }
+let _adminSearch = "";
+function adminSearch(v){
+  _adminSearch = v || "";
+  if(_adminTab !== "members"){ _adminTab = "members"; render(); const inp = document.getElementById("adm_search"); if(inp){ inp.focus(); const n = inp.value.length; try{ inp.setSelectionRange(n, n); }catch(e){} } return; }
+  applyAdminSearch();
+}
+function applyAdminSearch(){
+  const q = (_adminSearch || "").replace(/\s+/g, "");
+  let visible = 0;
+  document.querySelectorAll(".admMemberCard").forEach(c => {
+    const hit = !q || (c.getAttribute("data-search") || "").replace(/\s+/g, "").includes(q);
+    c.style.display = hit ? "" : "none";
+    if(hit) visible++;
+  });
+  const nr = document.getElementById("admNoResults");
+  if(nr) nr.style.display = visible ? "none" : "";
+}
 function lockAdmin(){
   setAdminUnlocked(false);
   _adminTab = "requests";
@@ -3495,7 +3512,7 @@ function vAdmin(){
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("inbox", "📨 صندوق رسائل الإدارة", (DB.messages || []).filter(x => x.is_admin && isChannelUnread(x)).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
-    <button class="btn small danger" style="grid-column:1/-1" onclick="lockAdmin()">🔒 قفل الإدارة</button>
+    <input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">
   </div></div>
   ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : _adminTab === "inbox" ? adminInboxHTML() : adminPinHTML()}`;
 }
@@ -5324,7 +5341,7 @@ async function rejectRequest(id){
 }
 function adminMembersHTML(){
   const list = (DB.members || []).filter(m => !m.is_admin_account);
-  return list.map(m => `<div class="card">
+  return (list.map(m => `<div class="card admMemberCard" data-search="${esc((m.name || "") + " " + (m.phone || ""))}">
     <div class="rowflex">${avatarHTML(m, "sm")}
       <div style="flex:1"><b class="nameLink" onclick="go('memberPage', '${m.id}')">${esc(m.name)}</b>
       <div class="mut">${esc(m.phone || "بدون رقم")} · عضو منذ ${fmtDate(m.created_at)}${m.page_locked ? " · 🔒 صفحته مقفلة" : ""}</div></div>
@@ -5340,7 +5357,7 @@ function adminMembersHTML(){
       ${msgHTML("np_msg_" + m.id)}
       <button class="btn primary block" onclick="adminResetPin('${m.id}')">حفظ الرقم السري الجديد</button>
     </div>` : ""}
-  </div>`).join("") || `<div class="card"><div class="empty">ما في أعضاء</div></div>`;
+  </div>`).join("") || `<div class="card"><div class="empty">ما في أعضاء</div></div>`) + `<div class="card" id="admNoResults" style="display:none"><div class="empty">لا يوجد عضو بهذا الاسم أو الرقم</div></div>`;
 }
 async function adminResetPin(id){
   const m = memberById(id); if(!m) return;
