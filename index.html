@@ -262,7 +262,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-60";
+const APP_VERSION = "2026-12-31-61";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1254,7 +1254,7 @@ function vHome(){
     ${me ? `<div style="background:linear-gradient(180deg,var(--bg2),var(--bg)); padding:10px 14px; border-bottom:1px solid var(--line)">
       <div class="rowflex">
         <span onclick="go('mypage')" style="cursor:pointer">${avatarHTML(me)}</span>
-        <div style="flex:1; cursor:pointer" onclick="go('mypage')"><b style="font-size:16.5px">${esc(me.name)}</b><div class="mut" style="font-size:12px">اضغط هنا للدخول إلى صفحتك الشخصية</div></div>
+        <div style="flex:1; cursor:pointer" onclick="go('mypage')"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:3px 13px; font-size:16px; font-weight:800">${esc(me.name)}</span><div class="mut" style="font-size:12px; margin-top:3px">اضغط هنا للدخول إلى صفحتك الشخصية</div></div>
       </div>
     </div>` : `<div style="padding:12px 14px"><b>وضع الإدارة مفعّل</b> <button class="btn small" onclick="go('admin')">🔐 لوحة الإدارة</button> <button class="btn small danger" onclick="lockAdmin()">قفل الإدارة</button></div>`}`;
   const welcome = setting("welcome_text", ""), notice = setting("notice_text", "");
@@ -1739,6 +1739,20 @@ function vMyPage(){
   if(!me){ loginNotice = true; go("login"); return; }
   renderMemberPage(me.id);
 }
+function bioHTML(m){
+  const bio = m.bio || "";
+  if(!bio) return `<div class="mut">عضو في أشكانية</div>`;
+  if(bio.length <= 180) return `<div style="white-space:pre-wrap; line-height:1.85; font-size:15px">${esc(bio)}</div>`;
+  let cut = bio.slice(0, 180);
+  const sp = Math.max(cut.lastIndexOf("\n"), cut.lastIndexOf(" "));
+  if(sp > 80) cut = cut.slice(0, sp);
+  return `<div style="white-space:pre-wrap; line-height:1.85; font-size:15px"><span id="bioShort">${esc(cut)}<span style="color:var(--gold); font-weight:700; cursor:pointer" onclick="toggleBio(true)"> …قراءة المزيد</span></span><span id="bioFull" style="display:none">${esc(bio)}<span style="color:var(--gold); font-weight:700; cursor:pointer" onclick="toggleBio(false)"> عرض أقل</span></span></div>`;
+}
+function toggleBio(full){
+  const sh = document.getElementById("bioShort"), fu = document.getElementById("bioFull");
+  if(sh) sh.style.display = full ? "none" : "";
+  if(fu) fu.style.display = full ? "" : "none";
+}
 function renderMemberPage(id){
   const me = currentMember();
   const m = memberById(id);
@@ -1762,10 +1776,10 @@ function renderMemberPage(id){
     <button class="backlink oncover" onclick="goBack()">→ رجوع</button>
     ${mine ? `<button class="btn small" style="position:absolute; bottom:10px; inset-inline-end:10px; z-index:4; background:rgba(6,24,15,.75); color:#fff; border:1px solid rgba(217,180,91,.65)" onclick="go('settings')">📷 تعديل الغلاف</button>` : ""}
     </div>
-    <div style="padding:0 15px 15px; margin-top:-26px">
+    <div style="padding:0 15px 15px; margin-top:-26px; position:relative; z-index:2">
       ${avatarHTML(m)}
-      <h2 style="margin:8px 0 2px">${esc(m.name)}</h2>
-      ${m.bio ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(m.bio)}</div>` : `<div class="mut">عضو في أشكانية</div>`}
+      <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
+      ${bioHTML(m)}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">
         ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}" onclick="logCall('${m.id}')">📞 مكالمة</a>` : ""}
