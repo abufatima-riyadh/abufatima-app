@@ -274,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-74";
+const APP_VERSION = "2026-12-31-75";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -657,6 +657,9 @@ function u8(b64){
   for(let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
   return arr;
 }
+async function cleanOldPushSubs(phone, endpoint){
+  try{ await sb.from("push_subscriptions").delete().eq("phone", phone).neq("endpoint", endpoint); }catch(e){}
+}
 async function enablePush(phone, msgId){
   const say = (t, ok) => { if(msgId) showMsg(msgId, t, ok); };
   try{
@@ -670,8 +673,11 @@ async function enablePush(phone, msgId){
     let sub = await reg.pushManager.getSubscription();
     if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: u8(VAPID_PUBLIC)});
     const j = sub.toJSON();
+    const existing = await q(sb.from("push_subscriptions").select("endpoint").eq("phone", phone).eq("endpoint", sub.endpoint)).catch(() => []);
     await q(sb.from("push_subscriptions").upsert({phone, endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}, {onConflict: "endpoint"}));
-    say("تمام ✅ الإشعارات اتفعّلت — بيوصلك إشعار برا التطبيق أول ما يحدث جديد يخصك", true);
+    await cleanOldPushSubs(phone, sub.endpoint);
+    if(existing && existing.length) say("الإشعارات مفعّلة من قبل ✅ — اشتراكك واحد بس ومسجّل، ما بيتكرر", true);
+    else say("تمام ✅ الإشعارات اتفعّلت — بيوصلك إشعار برا التطبيق أول ما يحدث جديد يخصك", true);
   }catch(e){ say("ما اتفعّلت: " + e.message); }
 }
 async function autoPushSetup(){
@@ -685,6 +691,7 @@ async function autoPushSetup(){
     if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: u8(VAPID_PUBLIC)});
     const j = sub.toJSON();
     await sb.from("push_subscriptions").upsert({phone: me.phone, endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}, {onConflict: "endpoint"});
+    await cleanOldPushSubs(me.phone, sub.endpoint);
   }catch(e){}
 }
 async function sendPushTo(phones, title, body){
