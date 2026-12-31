@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-107";
+const APP_VERSION = "2026-12-31-108";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -340,7 +340,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings, assocPosts] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -366,7 +366,7 @@ async function loadAll(){
     ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments"),
     ord("complaints", "created_at"),
     ord("game_scores", "created_at"),
-    ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at"), ord("statuses", "created_at"),
+    ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at"), ord("statuses", "created_at"), T("status_reactions"),
     ord("assoc_members", "sort_order", true),
     ord("assoc_warnings", "created_at"),
     ord("assoc_posts", "created_at")
@@ -374,7 +374,7 @@ async function loadAll(){
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings, assocPosts};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   maybeAutoAppPost();
@@ -1009,7 +1009,8 @@ const KINDS = {
   pers: {rt:"personality_reactions",  ct:"personality_comments",  fk:"personality_id",  rKey:"persReacts", cKey:"persComments", nameCol:true},
   cond: {rt:"condolence_reactions",   ct:"condolence_comments",   fk:"condolence_id",   rKey:"condReacts", cKey:"condComments", nameCol:true},
   med:  {rt:"media_reactions",        ct:"media_comments",        fk:"media_id",        rKey:"medReacts",  cKey:"medComments",  nameCol:true},
-  com:  {rt:"committee_reactions",    ct:"committee_comments",    fk:"post_id",         rKey:"comReacts",  cKey:"comComments",  nameCol:true}
+  com:  {rt:"committee_reactions",    ct:"committee_comments",    fk:"post_id",         rKey:"comReacts",  cKey:"comComments",  nameCol:true},
+  st:   {rt:"status_reactions",       ct:"",                      fk:"status_id",     rKey:"stReacts",   cKey:"",            nameCol:true}
 };
 function reactsOf(kind, id){ const K = KINDS[kind]; return (DB[K.rKey] || []).filter(r => r[K.fk] === id); }
 function commentsOf(kind, id){
@@ -1038,7 +1039,7 @@ function reactBarHTML(kind, item, ownerId){
   const canSeeWho = me && (ownerId === me.id || isAdminUnlocked());
   return `<div class="reactbar">${btns}</div>
   ${canSeeWho && rs.length ? `<button class="mini" onclick="toggleWho('who_${kind}_${item.id}')">👀 من تفاعل (${rs.length})</button>
-  <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); return `${r.emoji} ${esc(rm ? rm.name : (r.member_name || "عضو"))}`; }).join(" · ")}</div>` : ""}`;
+  <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); const nm = esc(rm ? rm.name : (r.member_name || "عضو")); return `${r.emoji} ${rm && !rm.is_admin_account ? `<span class="nameLink" onclick="go('memberPage', '${rm.id}')">${nm}</span>` : nm}`; }).join(" · ")}</div>` : ""}`;
 }
 function toggleWho(id){ const el = document.getElementById(id); if(el) el.style.display = el.style.display === "block" ? "none" : "block"; }
 async function toggleReact(kind, id, emoji){
@@ -1052,7 +1053,7 @@ async function toggleReact(kind, id, emoji){
       if(K.nameCol) row.member_name = me.name;
       await q(sb.from(K.rt).insert(row));
       const owner = itemOwnerId(kind, id);
-      if(owner && owner !== me.id) notifyInteract(owner, "❤️ تفاعل جديد", me.name + " تفاعل مع منشورك بـ " + emoji);
+      if(owner && owner !== me.id) notifyInteract(owner, "❤️ تفاعل جديد", me.name + (kind === "st" ? " تفاعل مع حالتك بـ " : " تفاعل مع منشورك بـ ") + emoji);
     }
     try{ await loadAll(); }catch(_){ }
     render();
@@ -1062,6 +1063,7 @@ function itemOwnerId(kind, id){
   if(kind === "mp"){ const p = (DB.memberPosts || []).find(x => x.id === id); return p ? p.member_id : null; }
   if(kind === "mag"){ const p = (DB.magazine || []).find(x => x.id === id); return p ? p.member_id : null; }
   if(kind === "cond"){ const p = (DB.condol || []).find(x => x.id === id); return p ? p.member_id : null; }
+  if(kind === "st"){ const p = (DB.statuses || []).find(x => x.id === id); return p ? p.member_id : null; }
   return null;
 }
 let _replyTo = null; // {kind, itemId, commentId, authorName}
@@ -1630,7 +1632,7 @@ function vCondolences(){
     <b>إنا لله وإنا إليه راجعون</b>
     <div style="margin-top:4px">تعزية في وفاة: <b>${esc(c.deceased_name)}</b></div>
     ${c.body ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(c.body)}</div>` : ""}
-    <div class="mut" style="font-size:12px; margin-top:5px">${esc(c.author_name || "")} · ${fmtDateTime(c.created_at)}</div>
+    <div class="mut" style="font-size:12px; margin-top:5px">${c.member_id && memberById(c.member_id) ? `<span class="nameLink" onclick="go('memberPage', '${c.member_id}')">${esc(c.author_name || "")}</span>` : esc(c.author_name || "")} · ${fmtDateTime(c.created_at)}</div>
     ${reactBarHTML("cond", c, c.member_id)}
     ${commentsHTML("cond", c, true)}
     ${(me && c.member_id === me.id) || isAdminUnlocked() ? `<button class="btn small danger" style="margin-top:8px" onclick="delCondolence('${c.id}')">حذف التعزية</button>` : ""}
@@ -2639,7 +2641,7 @@ function vStatus(){
   const mine = m.id === me.id;
   const list = activeStatuses().filter(x => x.member_id === m.id);
   $app.innerHTML = headHTML() + backBtn() + `
-  <div class="card"><div class="rowflex">${avatarHTML(m)}<div><b style="font-size:16.5px">${esc(m.name)}</b><div class="mut" style="font-size:12px">${list.length} حالة نشطة</div></div>
+  <div class="card"><div class="rowflex"><div style="display:flex; gap:10px; align-items:center; cursor:pointer" onclick="go('${mine ? "mypage" : "memberPage"}', '${m.id}')">${avatarHTML(m)}<div><b style="font-size:16.5px">${esc(m.name)}</b><div class="mut" style="font-size:12px">${list.length} حالة نشطة</div></div></div>
   ${mine ? `<button class="btn small gold" style="margin-inline-start:auto" onclick="go('statusAdd')">➕ حالة جديدة</button>` : ""}</div></div>
   ${list.length ? list.map(x => `
     <div class="card" style="padding:0; overflow:hidden">
@@ -2647,6 +2649,8 @@ function vStatus(){
       ${x.body ? `<div style="white-space:pre-wrap; line-height:1.95; font-size:16px; ${x.media_url ? "padding:14px 15px" : "background:linear-gradient(135deg,#2a6f4e,#173d29); color:#fff; text-align:center; padding:34px 15px"}">${esc(x.body)}</div>` : ""}
       <div style="padding:9px 15px; display:flex; align-items:center; gap:8px"><span class="mut" style="font-size:12.5px">🕐 ${fmtDateTime(x.created_at)}</span>
       ${mine ? `<button class="btn small danger" style="margin-inline-start:auto" onclick="delStatus('${x.id}')">حذف الحالة</button>` : ""}</div>
+      <div style="padding:0 15px 10px">${reactBarHTML("st", x, m.id)}</div>
+      ${mine ? "" : `<div style="padding:0 15px 13px"><div style="display:flex; gap:8px"><input class="inp" id="strep_${x.id}" placeholder="اكتب ردك… بيصل صاحب الحالة كرسالة خاصة" style="margin:0; flex:1"><button class="btn gold" onclick="sendStatusReply('${x.id}')">إرسال</button></div>${msgHTML("strepmsg_" + x.id)}</div>`}
     </div>`).join("") : `<div class="card"><div class="empty">ما في حالات نشطة عند العضو دا</div></div>`}`;
 }
 function vStatusAdd(){
@@ -2682,6 +2686,23 @@ async function delStatus(id){
     await q(sb.from("statuses").delete().eq("id", id));
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function sendStatusReply(statusId){
+  const me = currentMember(); if(!me) return;
+  const inp = document.getElementById("strep_" + statusId);
+  const txt = inp ? inp.value.trim() : "";
+  if(!txt) return showMsg("strepmsg_" + statusId, "اكتب ردك أولاً");
+  if(badWordHit(txt)) return showMsg("strepmsg_" + statusId, CLEAN_MSG);
+  const st = (DB.statuses || []).find(x => x.id === statusId); if(!st) return;
+  const owner = memberById(st.member_id); if(!owner) return;
+  try{
+    const quote = st.body ? "↪️ رد على حالتك: «" + st.body.slice(0, 80) + "»\n" : "↪️ رد على حالتك 📷\n";
+    await q(sb.from("messages").insert({sender_id: me.id, recipient_id: owner.id, body: quote + txt}));
+    recordNotif("💬 رد على حالتك", me.name + ": " + txt.slice(0, 60), "message", owner.id, "chat:" + me.id);
+    if(owner.phone) sendPushTo([owner.phone], "💬 رد على حالتك — أشكانية", me.name + ": " + txt.slice(0, 60));
+    inp.value = "";
+    showMsg("strepmsg_" + statusId, "✅ اترسل كرسالة خاصة لـ" + owner.name, true);
+  }catch(e){ showMsg("strepmsg_" + statusId, "حدث خطأ: " + e.message); }
 }
 function vMessages(){
   const me = currentMember();
@@ -4271,7 +4292,7 @@ function boardHTML(game){
   const rows = bestScores(game);
   if(!rows.length) return `<div class="empty">لسه ما في نتائج — كون أول واحد يلعب 🏆</div>`;
   const medal = i => i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + ".";
-  return rows.map((s, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${medal(i)}</span><b style="flex:1">${esc(s.member_name || "عضو")}</b><span class="pill">${s.score} نقطة</span></div>`).join("");
+  return rows.map((s, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${medal(i)}</span>${s.member_id && memberById(s.member_id) ? `<span class="nameLink" style="flex:1; font-weight:700" onclick="go('memberPage', '${s.member_id}')">${esc(s.member_name || "عضو")}</span>` : `<b style="flex:1">${esc(s.member_name || "عضو")}</b>`}<span class="pill">${s.score} نقطة</span></div>`).join("");
 }
 function championsHTML(){
   const totals = {};
