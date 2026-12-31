@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-54";
+const APP_VERSION = "2026-12-31-55";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1082,6 +1082,17 @@ async function uploadFile(f, folder){
   return {url: sb.storage.from("media").getPublicUrl(path).data.publicUrl, path};
 }
 
+const MAG_POST_CAT = "📖 مجلة أشكانية";
+function appPostHeaderHTML(p){
+  if(p.category === MAG_POST_CAT) return `<div class="rowflex" style="cursor:pointer" onclick="go('magazine')">
+      <span class="avatar" style="width:40px; height:40px; font-size:19px">📖</span>
+      <div><b>مجلة أشكانية</b> <span class="pill">📖 مقال المجلة</span><div class="mut" style="font-size:12px">✍️ إدارة أشكانية · ${fmtDateTime(p.created_at)}</div></div>
+    </div>`;
+  return `<div class="rowflex" style="cursor:pointer" onclick="go('adminPage')">
+      <span class="avatar" style="width:40px; height:40px; font-size:19px">🌴</span>
+      <div><b>إدارة أشكانية</b> <span class="pill">📢 منشورات الإدارة</span>${p.category ? ` <span class="pill">${esc(p.category)}</span>` : ""}<div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>
+    </div>`;
+}
 /* ================= منشورات الأعضاء ================= */
 function postCardHTML(p, ctx){
   const me = currentMember();
@@ -1091,10 +1102,7 @@ function postCardHTML(p, ctx){
   const canReact = !(ctx === "page" && a.page_reactions === false);
   const canComment = !(ctx === "page" && a.page_comments === false);
   return `<div class="card">
-    ${p.is_app ? `<div class="rowflex" style="cursor:pointer" onclick="go('adminPage')">
-      <span class="avatar" style="width:40px; height:40px; font-size:19px">🌴</span>
-      <div><b>إدارة أشكانية</b> <span class="pill">📢 منشورات الإدارة</span>${p.category ? ` <span class="pill">${esc(p.category)}</span>` : ""}<div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>
-    </div>` : `<div class="rowflex" style="cursor:pointer" onclick="go('memberPage', '${a.id}')">
+    ${p.is_app ? appPostHeaderHTML(p) : `<div class="rowflex" style="cursor:pointer" onclick="go('memberPage', '${a.id}')">
       ${avatarHTML(a, "sm")}
       <div><b>${esc(a.name)}</b><div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>`}
       ${p.pinned_at ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت</span>` : ""}
