@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-104";
+const APP_VERSION = "2026-12-31-105";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2152,7 +2152,7 @@ function vMembersDir(){
   const list = (DB.members || []).filter(m => !m.is_admin_account && (isAdminUnlocked() || m.page_visible !== false));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">👥 ${esc(secTitle("members"))}</h2>
-  <input class="inp" id="dir_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterDir()">
+  <div style="position:sticky; top:0; z-index:40; background:var(--bg); padding:8px 0 10px; margin:-4px 0 2px"><input class="inp" id="dir_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterDir()" style="margin:0"></div>
   <div id="dir_list">${list.map(m => dirRowHTML(m)).join("") || `<div class="card"><div class="empty">ما في أعضاء</div></div>`}</div>`;
 }
 function dirRowHTML(m){
