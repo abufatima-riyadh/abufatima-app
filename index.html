@@ -244,6 +244,17 @@ function emblemSVG(size){
 function emblemHTML(cls){
   return `<div class="emblem ${cls || ""}">${emblemSVG(cls === "sm" ? 20 : 54)}</div>`;
 }
+function openPhoto(url){
+  if(!url) return;
+  const v = document.getElementById("photoView"); if(!v) return;
+  document.getElementById("photoViewImg").src = url;
+  v.style.display = "flex";
+}
+function closePhoto(){
+  const v = document.getElementById("photoView"); if(!v) return;
+  v.style.display = "none";
+  document.getElementById("photoViewImg").src = "";
+}
 function avatarHTML(m, cls){
   if(m && m.photo_url) return `<img class="avatar ${cls || ""}" src="${esc(m.photo_url)}" alt="">`;
   const ch = m && m.name ? esc(m.name.trim().charAt(0)) : "؟";
@@ -263,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-71";
+const APP_VERSION = "2026-12-31-72";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1757,12 +1768,12 @@ function renderMemberPage(id){
   $app.innerHTML = headHTML() + `
   <div class="card" style="padding:0; overflow:hidden">
     <div style="position:relative">
-    ${m.page_cover_url ? `<img src="${esc(m.page_cover_url)}" alt="" style="width:100%; height:150px; object-fit:cover; display:block">` : `<div style="height:110px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
+    ${m.page_cover_url ? `<img src="${esc(m.page_cover_url)}" alt="" onclick="openPhoto('${esc(m.page_cover_url)}')" style="width:100%; height:150px; object-fit:cover; display:block; cursor:pointer">` : `<div style="height:110px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
     <button class="backlink oncover" onclick="goBack()">→ رجوع</button>
     ${mine ? `<button class="btn small" style="position:absolute; bottom:10px; inset-inline-end:10px; z-index:4; background:rgba(6,24,15,.75); color:#fff; border:1px solid rgba(217,180,91,.65)" onclick="go('settings')">📷 تعديل الغلاف</button>` : ""}
     </div>
     <div style="padding:0 15px 15px; margin-top:-26px; position:relative; z-index:2">
-      ${avatarHTML(m)}
+      ${m.photo_url ? `<span onclick="openPhoto('${esc(m.photo_url)}')" style="cursor:pointer; display:inline-block">${avatarHTML(m)}</span>` : avatarHTML(m)}
       <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
       ${bioHTML(m)}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
@@ -5460,5 +5471,9 @@ async function boot(){
 }
 boot();
 </script>
+<div id="photoView" onclick="closePhoto()" style="position:fixed; inset:0; background:rgba(0,0,0,.93); z-index:300; display:none; align-items:center; justify-content:center">
+  <span style="position:absolute; top:14px; inset-inline-end:16px; color:#fff; font-size:22px; background:rgba(255,255,255,.14); border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center">✕</span>
+  <img id="photoViewImg" alt="" style="max-width:100%; max-height:100%; object-fit:contain">
+</div>
 </body>
 </html>
