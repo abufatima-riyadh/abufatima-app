@@ -263,7 +263,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-67";
+const APP_VERSION = "2026-12-31-68";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1135,7 +1135,7 @@ function postCardHTML(p, ctx){
       ${isAdminUnlocked() ? (setting("home_pin", "") === p.id
         ? `<button class="btn small" onclick="unpinHomePost()">📌 إلغاء التثبيت من الرئيسية</button>`
         : `<button class="btn small" onclick="pinHomePost('${p.id}')">📌 تثبيت في الرئيسية</button>`) : ""}
-      ${mine || isAdminUnlocked() ? `<button class="btn small danger" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
+      ${isAdminUnlocked() ? `<button class="btn small danger" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
     </div>
   </div>`;
 }
@@ -1487,7 +1487,7 @@ function vMagazineDetail(){
       ${reactBarHTML("mag", p, p.member_id)}
       <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
         ${mine ? `<button class="btn small" onclick="_editMag = '${p.id}'; render()">تعديل المقال</button>` : ""}
-        ${mine || isAdminUnlocked() ? `<button class="btn small danger" onclick="delMagazine('${p.id}')">حذف المقال</button>` : ""}
+        ${isAdminUnlocked() ? `<button class="btn small danger" onclick="delMagazine('${p.id}')">حذف المقال</button>` : ""}
       </div>`}
   </div>
   <div class="card">${commentsHTML("mag", p, true)}</div>`;
