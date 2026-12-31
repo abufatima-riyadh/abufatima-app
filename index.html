@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-80";
+const APP_VERSION = "2026-12-31-81";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3500,7 +3500,8 @@ function adminInboxHTML(){
   <div class="mut" style="margin:4px 0 10px; line-height:1.9">رسالة واحدة من هنا بتوصل كل الأعضاء في قناة «إدارة أشكانية» — ما في رسائل فردية ولا قائمة أسماء. ودا مكان الصندوق الوحيد: هنا في لوحة الإدارة.</div>
   <textarea class="inp" id="bcast_body" rows="3" placeholder="اكتب رسالة الإدارة لكل الأعضاء…"></textarea>
   <div style="margin-top:8px"><button class="btn primary block" onclick="sendBroadcast()">📨 إرسال للجميع</button></div>
-  ${msgHTML("bcast_msg")}</div>
+  ${msgHTML("bcast_msg")}
+  <div class="rowflex" style="margin-top:10px; border-top:1px solid var(--line); padding-top:10px"><span style="line-height:1.8">↩️ رد الأعضاء على رسائل الإدارة: <b>${adminReplyOpen() ? "مفتوح ✅" : "مقفول 🔒"}</b></span><button class="btn small ${adminReplyOpen() ? "danger" : "gold"}" onclick="toggleAdminReply()">${adminReplyOpen() ? "🔒 قفل الرد" : "🔓 فتح الرد"}</button></div></div>
   <div class="card"><b>الرسائل المرسلة (${broadcasts.length})</b>
   ${broadcasts.length ? broadcasts.map(x => `<div style="padding:9px 0; border-top:1px solid var(--line)"><div style="white-space:pre-wrap; line-height:1.9">${esc(x.body)}</div><div class="rowflex" style="margin-top:4px"><span class="mut" style="font-size:11.5px">${fmtDateTime(x.created_at)}</span><button class="btn small danger" onclick="delBroadcast('${x.id}')">🗑️ حذف من عند الجميع</button></div></div>`).join("") : `<div class="empty">ما في رسائل مرسلة لسه — أول رسالة تكتبها فوق بتوصل الكل</div>`}</div>
   ${replies.length ? `<div class="card"><b>↩️ ردود الأعضاء (${replies.length})</b>${replies.map(x => { const m = memberById(x.sender_id); return `<div style="padding:8px 0; border-top:1px solid var(--line)"><b>${esc(m ? m.name : "عضو")}</b> <span class="mut" style="font-size:11.5px">${fmtDateTime(x.created_at)}</span><div style="white-space:pre-wrap; line-height:1.9; margin-top:2px">${esc(x.body)}</div></div>`; }).join("")}</div>` : ""}`;
@@ -5458,12 +5459,7 @@ function adminSetupHTML(){
     <button class="btn primary block" onclick="addCustomSection()">إضافة القسم</button>
     ${(DB.custom || []).length ? `<h3 style="margin:14px 0 6px">الأقسام المضافة</h3>` + (DB.custom || []).map(cs => `<div class="switchRow"><span>${esc(cs.icon || "📌")} ${esc(cs.title)}</span><button class="btn small danger" onclick="delCustomSection('${cs.id}')">حذف القسم</button></div>`).join("") : ""}
   </div>
-  <div class="card">
-    <b>💬 الرد على رسائل الإدارة الإرشادية</b>
-    <p class="mut" style="line-height:1.9">رسائل قناة «إدارة أشكانية» الإرشادية أصلاً من طرف واحد — العضو بيقراها بس. لو فتحت الرد من هنا، الأعضاء بيقدروا يردوا على الإدارة من نفس المحادثة. التحكم من إعدادات الإدارة بس.</p>
-    <div class="switchRow"><span>الرد على رسائل الإدارة</span><button class="btn small ${adminReplyOpen() ? "gold" : ""}" onclick="toggleAdminReply()">${adminReplyOpen() ? "مفتوح ✓" : "مقفول"}</button></div>
-    ${msgHTML("gar_msg")}
-  </div>`;
+`;
 }
 function gateMemberChecks(){
   let ids = []; try{ ids = JSON.parse(setting("admin_gate_members", "[]")); }catch(e){}
