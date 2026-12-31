@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-82";
+const APP_VERSION = "2026-12-31-83";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -548,6 +548,11 @@ function go(v, arg, isBack){
 }
 const TRANSIENT_VIEWS = ["login", "register", "chatLock"];
 function tabGo(v){ navStack.length = 0; go(v, undefined, true); }
+function backTo(v){
+  const top = navStack[navStack.length - 1];
+  if(top && top.view === v) goBack();
+  else tabGo(v);
+}
 function goBack(){
   let prev = navStack.pop();
   while(prev && TRANSIENT_VIEWS.includes(prev.view)) prev = navStack.pop();
@@ -2763,7 +2768,7 @@ function vGroupChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px; flex:none" onclick="go('messages')">→ رجوع</button>
+      <button class="backlink" style="padding:6px 13px; flex:none" onclick="backTo('messages')">→ رجوع</button>
       <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('groupInfo', '${g.id}')"><span style="width:40px; height:40px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">👥</span><span><b style="color:#fff">${esc(g.name)}</b><div class="mut" style="font-size:11.5px">${mems.length} عضو — اضغط للتفاصيل</div></span></div>
       <button class="btn small" onclick="toggleGrpMenu()">☰</button>
     </div>
@@ -3110,7 +3115,7 @@ function vChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px; flex:none" onclick="go('messages')">→ رجوع</button>
+      <button class="backlink" style="padding:6px 13px; flex:none" onclick="backTo('messages')">→ رجوع</button>
       <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${esc(partner.name)}</b></div>
       ${partner.phone ? `<a class="btn small gold" style="padding:6px 10px; flex:none" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')" aria-label="مكالمة">📞</a>` : ""}
       ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff; padding:6px 10px; flex:none" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener" aria-label="واتساب">💬</a>` : ""}
@@ -3208,7 +3213,7 @@ function vAdminChat(){
   $app.innerHTML = `
   <div class="chatWrap">
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
+      <button class="backlink" style="padding:6px 13px" onclick="backTo('messages')">→ رجوع</button>
       <span style="width:38px; height:38px; border-radius:50%; background:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">🏛️</span>
       <div style="flex:1"><b style="color:#fff">إدارة أشكانية</b><div style="font-size:11.5px; color:#ffe9a8">رسائل إرشادية رسمية</div></div>
     </div>
@@ -3872,7 +3877,7 @@ function vGameQuiz(){
       <h3>انتهت المسابقة</h3>
       <p style="font-size:19px">نتيجتك: <b>${z.score}</b> من ١٠٠</p>
       <button class="btn gold block" onclick="startQuiz()">🔄 العب من جديد</button>
-      <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button></div>
+      <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button></div>
       <div class="card"><b>🏆 لوحة شرف المسابقة</b>${boardHTML("quiz")}</div>`;
     return;
   }
@@ -3916,7 +3921,7 @@ function vGameMemory(){
     </div>
     ${m.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:36px">🏆</div><p>خلّصتها في <b>${m.moves}</b> حركة و<b>${m.secs}</b> ثانية — نتيجتك <b>${m.finalScore}</b> نقطة</p><button class="btn gold block" onclick="startMemory()">🔄 العب من جديد</button></div>` : ""}
     <button class="btn block" style="margin-top:10px" onclick="startMemory()">🔀 خلط من جديد</button>
-    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:6px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف الذاكرة</b>${boardHTML("memory")}</div>`;
 }
@@ -3955,7 +3960,7 @@ function vGameXO(){
       ${x.b.map((v, i) => `<button onclick="playXO(${i})" style="aspect-ratio:1; font-size:34px; border-radius:14px; border:1px solid var(--line); background:var(--surface2, rgba(255,255,255,.06)); cursor:pointer">${v === "X" ? "❌" : v === "O" ? "⭕" : ""}</button>`).join("")}
     </div>
     <button class="btn gold block" onclick="startXO()">🔄 جولة جديدة</button>
-    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:6px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف إكس أو</b>${boardHTML("xo")}</div>`;
 }
@@ -4087,7 +4092,7 @@ function vGameDomino(){
     </div>
     ${d.sel >= 0 ? `<div class="rowflex" style="margin-top:10px; gap:8px"><button class="btn primary" style="flex:1" onclick="domPickSide('L')">◀ ركّبها شمال (على ${d.ends[0]})</button><button class="btn primary" style="flex:1" onclick="domPickSide('R')">ركّبها يمين (على ${d.ends[1]}) ▶</button></div>` : ""}
     <div class="rowflex" style="margin-top:10px; gap:8px"><button class="btn" style="flex:1" onclick="domDraw()">🎴 اسحب من الكوم / عدّي</button><span class="pill">${d.turn === "me" ? "دورك إنت" : "دور الكمبيوتر…"}</span></div>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف الدومينو</b>${boardHTML("domino")}</div>`;
 }
@@ -4148,7 +4153,7 @@ function vGameSnake(){
       <button class="btn" onclick="snkSetDir('R')">➡️</button><button class="btn" onclick="snkSetDir('D')">⬇️</button><button class="btn" onclick="snkSetDir('L')">⬅️</button>
     </div>
     <p class="mut" style="text-align:center; margin-top:8px">أو اسحب بإصبعك على الشبكة لتغيير الاتجاه</p>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف الثعبان</b>${boardHTML("snake")}</div>`;
 }
@@ -4198,7 +4203,7 @@ function vGameWord(){
     <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:10px">
       ${WORD_LETTERS.split("").map(ch => { const used = s.guessed.includes(ch); const good = used && s.w.includes(ch); return `<button class="btn small" ${used ? "disabled" : ""} style="padding:8px 0; ${used ? (good ? "background:#14532d; color:#fff; " : "background:#7f1d1d; color:#fff; opacity:.65; ") : ""}" onclick="wrdGuess('${ch}')">${ch}</button>`; }).join("")}
     </div>`}
-    <button class="btn block" style="margin-top:10px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:10px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف خمّن الكلمة</b>${boardHTML("word")}</div>`;
 }
@@ -4263,7 +4268,7 @@ function vGameSudoku(){
       <button class="btn danger" onclick="sdkNum(0)">مسح</button>
     </div>
     <button class="btn block" style="margin-top:8px" onclick="startSudoku()">🔀 لعبة جديدة</button>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف سودوكو</b>${boardHTML("sudoku")}</div>`;
 }
@@ -4322,7 +4327,7 @@ function vGame2048(){
     </div>
     <p class="mut" style="text-align:center; margin-top:8px">أو اسحب بإصبعك على الشبكة</p>
     <button class="btn block" onclick="start2048()">🔀 لعبة جديدة</button>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف 2048</b>${boardHTML("g2048")}</div>`;
 }
@@ -4772,7 +4777,7 @@ function vGameRPS(){
     <p>نقاط الجلسة: <b style="font-size:19px">${r.total}</b> · جولات: ${r.rounds} · فوز: ${r.wins}</p>
     <button class="btn gold block" onclick="saveRPS()" ${r.total <= 0 || r.saved ? "disabled" : ""}>${r.saved ? "✅ اتحفظت" : "💾 احفظ نتيجتي في لوحة الشرف"}</button>
     <button class="btn block" style="margin-top:6px" onclick="startRPS()">🔄 جلسة جديدة</button>
-    <button class="btn block" style="margin-top:6px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:6px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف حجر ورقة مقص</b>${boardHTML("rps")}</div>`;
 }
@@ -4802,7 +4807,7 @@ function vGameGuess(){
     <p style="font-size:16.5px; line-height:1.9">${esc(g.msg)}</p>
     <p class="mut">المحاولات الباقية: <b>${g.left}</b></p>
     ${g.over ? `<button class="btn gold block" onclick="startGuess()">🔄 رقم جديد</button>` : `<div style="display:flex; gap:8px"><input class="inp" id="guess_in" type="number" min="1" max="100" placeholder="اكتب رقمك" style="flex:1; text-align:center; font-size:18px" onkeydown="if(event.key==='Enter') tryGuess()"><button class="btn primary" onclick="tryGuess()">خمّن</button></div>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف التخمين</b>${boardHTML("guess")}</div>`;
 }
@@ -4841,7 +4846,7 @@ function vGameSpeed(){
     <div onclick="tapSpeed()" style="background:${bg}; border-radius:18px; height:190px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; cursor:pointer; user-select:none; -webkit-user-select:none; border:1px solid var(--line)">${label}</div>
     ${s.phase === "done" ? `<p style="font-size:16.5px">نتيجتك: <b>${s.score}</b> نقطة</p><button class="btn gold block" onclick="startSpeed()">🔄 حاول تاني</button>` : ""}
     ${s.phase === "ready" ? `<button class="btn gold block" style="margin-top:10px" onclick="armSpeed()">▶️ ابدأ</button>` : ""}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف السرعة</b>${boardHTML("speed")}</div>`;
 }
@@ -5020,7 +5025,7 @@ function vGamePuzzle(){
         <button class="btn" style="flex:1" onmousedown="_puz.peek = true; render()" onmouseup="_puz.peek = false; render()" ontouchstart="_puz.peek = true; render()" ontouchend="_puz.peek = false; render()">👀 زِر الصورة كاملة وانت ضاغط</button>
         <button class="btn" style="flex:1" onclick="startPuzzle(${p.idx})">🔀 خلط من جديد</button>
       </div>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف ترتيب الصور</b>${boardHTML("puzzle")}</div>`;
 }
@@ -5066,7 +5071,7 @@ function vGameGuessPic(){
     ${g.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:36px">${g.won ? "🎉" : "😅"}</div><p>${g.won ? `صح! الصورة: <b>${esc(img.label)}</b> — نتيجتك <b>${g.points}</b> نقطة` : `الصح كان: <b>${esc(img.label)}</b>`}</p><button class="btn gold block" onclick="startGuessPic(Math.floor(Math.random() * ${PUZZLES.length}))">🖼️ صورة جديدة</button></div>`
     : g.showOpts ? `<div style="margin-top:10px">${g.opts.map(o => `<button class="btn block" style="margin-top:6px" onclick="answerGP('${esc(o)}')">${esc(o)}</button>`).join("")}<button class="btn block" style="margin-top:6px" onclick="_gp.showOpts = false; render()">لسه — أكشف أكتر</button></div>`
     : `<button class="btn gold block" style="margin-top:10px" onclick="_gp.showOpts = true; render()">🤔 خمّن — دي صورة شنو؟</button>`}
-    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+    <button class="btn block" style="margin-top:8px" onclick="backTo('games')">رجوع للألعاب</button>
   </div>
   <div class="card"><b>🏆 لوحة شرف خمّن الصورة</b>${boardHTML("guesspic")}</div>`;
 }
