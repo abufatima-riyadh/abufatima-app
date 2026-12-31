@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-106";
+const APP_VERSION = "2026-12-31-107";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -587,7 +587,7 @@ function relTimeAr(t){
   const d = Math.floor(h / 24); if(d < 30) return "منذ " + d + " يوم";
   return fmtDate(new Date(t).toISOString());
 }
-const ONLINE_MS = 180000;
+const ONLINE_MS = 60000;
 function presenceHTML(m){
   if(!m || !m.last_seen_at) return "";
   const t = new Date(m.last_seen_at).getTime();
@@ -599,11 +599,21 @@ let _presenceAt = 0;
 async function touchPresence(){
   try{
     const me = currentMember(); if(!me) return;
-    if(Date.now() - _presenceAt < 45000) return;
+    if(Date.now() - _presenceAt < 15000) return;
     _presenceAt = Date.now();
     await q(sb.from("members").update({last_seen_at: new Date().toISOString()}).eq("id", me.id));
     const mine = (DB.members || []).find(x => x.id === me.id);
     if(mine) mine.last_seen_at = new Date().toISOString();
+  }catch(e){}
+}
+async function markLeaving(){
+  try{
+    const me = currentMember(); if(!me) return;
+    _presenceAt = Date.now();
+    const iso = new Date().toISOString();
+    await q(sb.from("members").update({last_seen_at: iso}).eq("id", me.id));
+    const mine = (DB.members || []).find(x => x.id === me.id);
+    if(mine) mine.last_seen_at = iso;
   }catch(e){}
 }
 async function refreshPresence(){
@@ -6132,8 +6142,9 @@ async function changeAdminPin(){
 async function boot(){
   render();
   touchPresence();
-  setInterval(() => { touchPresence(); }, 60000);
-  document.addEventListener("visibilitychange", () => { if(!document.hidden) touchPresence(); });
+  setInterval(() => { if(!document.hidden) touchPresence(); }, 20000);
+  document.addEventListener("visibilitychange", () => { if(document.hidden) markLeaving(); else touchPresence(); });
+  window.addEventListener("pagehide", () => { markLeaving(); });
   let onlineOk = true;
   try{ await loadAll(); if(!(DB.members || []).length) onlineOk = false; }catch(e){ onlineOk = false; }
   if(!onlineOk){
