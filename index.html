@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-108";
+const APP_VERSION = "2026-12-31-109";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1042,6 +1042,11 @@ function reactBarHTML(kind, item, ownerId){
   <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); const nm = esc(rm ? rm.name : (r.member_name || "عضو")); return `${r.emoji} ${rm && !rm.is_admin_account ? `<span class="nameLink" onclick="go('memberPage', '${rm.id}')">${nm}</span>` : nm}`; }).join(" · ")}</div>` : ""}`;
 }
 function toggleWho(id){ const el = document.getElementById(id); if(el) el.style.display = el.style.display === "block" ? "none" : "block"; }
+function renderKeepScroll(){
+  const y = window.scrollY || 0;
+  render();
+  window.scrollTo(0, y);
+}
 async function toggleReact(kind, id, emoji){
   const me = currentMember(); if(!me) return;
   const K = KINDS[kind];
@@ -1056,7 +1061,7 @@ async function toggleReact(kind, id, emoji){
       if(owner && owner !== me.id) notifyInteract(owner, "❤️ تفاعل جديد", me.name + (kind === "st" ? " تفاعل مع حالتك بـ " : " تفاعل مع منشورك بـ ") + emoji);
     }
     try{ await loadAll(); }catch(_){ }
-    render();
+    renderKeepScroll();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function itemOwnerId(kind, id){
@@ -1157,7 +1162,11 @@ async function addComment(kind, itemId){
         notifyInteract(parent.member_id, "↩️ رد على تعليقك", me.name + " رد على تعليقك: " + body.slice(0, 60));
     }
     _replyTo = null;
+    const _y = window.scrollY || 0;
     await loadAll(); render();
+    window.scrollTo(0, _y);
+    const _ta = document.getElementById(`cmt_${kind}_${itemId}`);
+    if(_ta) _ta.scrollIntoView({block: "center"});
   }catch(e){ showMsg(msgId, "حدث خطأ: " + e.message); }
 }
 async function delComment(kind, id){
@@ -1215,7 +1224,9 @@ function postCardHTML(p, ctx){
   const mine = me && me.id === p.member_id;
   const canReact = !(ctx === "page" && a.page_reactions === false);
   const canComment = !(ctx === "page" && a.page_comments === false);
+  const rpAuthor = p.repost_author_id ? memberById(p.repost_author_id) : null;
   return `<div class="card">
+    ${p.repost_of ? `<div style="font-size:12.5px; margin-bottom:7px; color:var(--gold); font-weight:700">🔁 مُعاد نشره${rpAuthor ? ` — المنشور الأصلي لـ <span class="nameLink" onclick="go('memberPage', '${rpAuthor.id}')">${esc(rpAuthor.name)}</span>` : ""}</div>` : ""}
     ${p.is_app ? appPostHeaderHTML(p) : `<div class="rowflex" style="cursor:pointer" onclick="go('memberPage', '${a.id}')">
       ${avatarHTML(a, "sm")}
       <div><b>${esc(a.name)}</b><div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>`}
@@ -1228,6 +1239,7 @@ function postCardHTML(p, ctx){
     ${canReact ? reactBarHTML("mp", p, p.member_id) : ""}
     ${commentsHTML("mp", p, canComment)}
     <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
+      ${me && !mine ? `<button class="btn small" onclick="repostPost('${p.id}')">🔁 إعادة نشر</button>` : ""}
       ${mine && !p.is_app ? `<button class="btn small" onclick="togglePinPost('${p.id}')">${p.pinned_at ? "إلغاء التثبيت من صفحتي" : "📌 تثبيت في صفحتي"}</button>` : ""}
       ${isAdminUnlocked() ? (setting("home_pin", "") === p.id
         ? `<button class="btn small" onclick="unpinHomePost()">📌 إلغاء التثبيت من الرئيسية</button>`
@@ -1235,6 +1247,28 @@ function postCardHTML(p, ctx){
       ${(mine && !p.is_app) || isAdminUnlocked() ? `<button class="btn small danger" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
     </div>
   </div>`;
+}
+async function repostPost(id){
+  const me = currentMember(); if(!me) return;
+  const p = (DB.memberPosts || []).find(x => x.id === id); if(!p) return;
+  if(p.member_id === me.id) return;
+  if(!confirm("إعادة نشر المنشور دا في صفحتك والرئيسية؟ حيظهر مكتوب عليهو «🔁 مُعاد نشره» وباسم صاحب المنشور الأصلي.")) return;
+  try{
+    const origAuthorId = p.repost_author_id || p.member_id;
+    await q(sb.from("member_posts").insert({
+      member_id: me.id,
+      body: p.body || null,
+      photo_url: p.photo_url || null,
+      photo_path: p.photo_path || null,
+      link_url: p.link_url || null,
+      category: p.category || null,
+      is_app: false,
+      repost_of: p.repost_of || p.id,
+      repost_author_id: origAuthorId
+    }));
+    if(origAuthorId !== me.id) notifyInteract(origAuthorId, "🔁 إعادة نشر", me.name + " أعاد نشر منشورك");
+    await loadAll(); go("mypage");
+  }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 async function delMpPost(id){
   if(!confirm("حذف المنشور؟ (بيتحفظ عند الإدارة في المحذوفات)")) return;
