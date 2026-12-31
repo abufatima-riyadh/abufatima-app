@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-92";
+const APP_VERSION = "2026-12-31-93";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1283,13 +1283,14 @@ function vHome(){
   const coverOn = setting("cover_visible", "1") !== "0" && cover;
   const unreadN = me ? notifUnreadCount() : 0;
   _homeHead = `
-    <div style="position:relative; height:${coverOn ? "130px" : "118px"}; overflow:hidden; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
+    <div style="position:relative; height:${coverOn ? "164px" : "148px"}; overflow:hidden; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
       ${coverOn ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover">
       <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,18,10,.42), rgba(4,18,10,.16) 45%, rgba(4,18,10,.52))"></div>` : ""}
       ${me ? `<button class="covbtn" style="position:absolute; top:8px; inset-inline-start:10px; z-index:3" onclick="toggleHomeMenu()">☰</button>
       <button class="covbtn" style="position:absolute; top:8px; inset-inline-end:10px; z-index:3" onclick="go('notifs')">🔔${unreadN ? `<span class="covbdg">${unreadN}</span>` : ""}</button>` : ""}
       <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; padding:0 58px">
         <div style="font-size:37px; font-weight:800; color:var(--gold); text-shadow:0 2px 10px rgba(0,0,0,.65); line-height:1.2">${esc(setting("app_name", "أشكانية"))}</div>
+        ${setting("app_motto", "مجتمعنا • عزوتنا • أهلنا") ? `<div style="color:var(--gold); font-size:14.5px; font-weight:700; letter-spacing:.4px; text-shadow:0 1px 6px rgba(0,0,0,.75); margin-top:1px">${esc(setting("app_motto", "مجتمعنا • عزوتنا • أهلنا"))}</div>` : ""}
         ${setting("app_tagline", "") ? `<div style="color:#eee7d2; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(setting("app_tagline", ""))}</div>` : ""}
         <div style="margin-top:5px; background:rgba(0,0,0,.45); color:#fff; border-radius:10px; padding:2px 10px; font-size:12px" id="clockNow">${clockText()}</div>
       </div>
@@ -5503,6 +5504,7 @@ function adminSetupHTML(){
     <b>📝 اسم التطبيق وسطر التعريف</b>
     <label class="f">اسم التطبيق</label><input class="inp" id="st_name" value="${esc(setting("app_name", "أشكانية"))}">
     <label class="f">سطر التعريف</label><input class="inp" id="st_tagline" value="${esc(setting("app_tagline", ""))}">
+    <label class="f">سطر العزوة (تحت اسم التطبيق في الغلاف)</label><input class="inp" id="st_motto" value="${esc(setting("app_motto", "مجتمعنا • عزوتنا • أهلنا"))}">
     ${msgHTML("st_msg")}
     <button class="btn primary block" onclick="saveAdminTexts()">حفظ</button>
   </div>
@@ -5586,9 +5588,11 @@ async function saveAdminTexts(){
   try{
     const name = document.getElementById("st_name").value.trim();
     const tag = document.getElementById("st_tagline").value.trim();
+    const motto = document.getElementById("st_motto").value.trim();
     if(!name) return showMsg("st_msg", "اسم التطبيق ما يكون فاضي");
     await saveSetting("app_name", name);
     await saveSetting("app_tagline", tag);
+    await saveSetting("app_motto", motto);
     document.title = name;
     await loadAll(); render();
     showMsg("st_msg", "تم الحفظ ✅", true);
