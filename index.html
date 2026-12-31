@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-116";
+const APP_VERSION = "2026-12-31-117";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1546,20 +1546,20 @@ function readMinsOf(body){
 function magCoverHTML(){
   const cov = setting("magazine_cover", "");
   const showBack = (currentMember() || isAdminUnlocked());
-  return `<div style="position:sticky; top:0; z-index:45; background:var(--bg); padding:6px 0 8px; margin:-6px 0 4px"><div style="position:relative; border-radius:14px; overflow:hidden; margin-bottom:10px">
+  return `<div style="position:relative; border-radius:14px; overflow:hidden; margin-bottom:10px">
     ${cov ? `<img src="${esc(cov)}" alt="" style="width:100%; height:120px; object-fit:cover; display:block">` : `<div style="height:104px; background:linear-gradient(135deg,#2a6f4e,#173d29); display:flex; align-items:center; justify-content:center; font-size:40px">📖</div>`}
     ${showBack ? `<button class="backlink oncover" onclick="goBack()">→ رجوع</button>` : ""}
   </div>
   <div style="text-align:center; margin-bottom:12px">
     <div style="font-size:24px; font-weight:800; color:var(--gold)">📖 ${esc(secTitle("magazine"))}</div>
     <div class="mut" style="font-size:13px">مقالات وأفكار وحِكم — من الإدارة والأعضاء</div>
-  </div></div>`;
+  </div>`;
 }
 function vMagazine(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   const items = (DB.magazine || []).filter(p => !p.deleted_at);
-  $app.innerHTML = headHTML() + magCoverHTML() + `
+  $app.innerHTML = headHTML() + `<div style="position:sticky; top:0; z-index:45; background:var(--bg); padding:6px 0 8px; margin:-6px 0 4px">${magCoverHTML()}${me && !_magFormOpen ? `<button class="btn block" style="margin:2px 0 0" onclick="_magFormOpen = true; render()">➕ أضف مقالاً</button>` : ""}</div>` + `
   ${me ? (_magFormOpen ? `<div class="card">
     <b>✍️ مقال جديد</b>
     <label class="f">العنوان (اختياري)</label><input class="inp" id="mg_title">
@@ -1568,7 +1568,7 @@ function vMagazine(){
     ${msgHTML("mg_msg")}
     <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر المقال</button>
     <button class="btn block" onclick="_magFormOpen = false; render()">إغلاق</button>
-  </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_magFormOpen = true; render()">➕ أضف مقالاً</button>`) : ""}
+  </div>` : ``) : ""}
   ${items.length ? items.map(p => {
     const ph = magPhotos(p);
     const topic = magTopicOf(p);
