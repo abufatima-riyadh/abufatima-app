@@ -262,7 +262,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-63";
+const APP_VERSION = "2026-12-31-64";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -530,7 +530,9 @@ function go(v, arg, isBack){
   window.scrollTo(0, 0);
 }
 function goBack(){
-  if(view !== "home") go("home");
+  const prev = navStack.pop();
+  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); }
+  else go("home");
 }
 function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" ? `<div style="margin:0 0 8px"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
 function msgHTML(id){ return `<div class="msg" id="${id}"></div>`; }
