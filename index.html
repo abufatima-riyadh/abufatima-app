@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>اشكانية</title>
-<meta name="description" content="اشكانية — تطبيق أهل قرية أشكان: أخبار القرية ومناسباتها وذكرياتها في مكان واحد">
+<title>أشكانية</title>
+<meta name="description" content="أشكانية — تطبيق أهل قرية أشكان: أخبار القرية ومناسباتها وذكرياتها في مكان واحد">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="اشكانية">
+<meta name="apple-mobile-web-app-title" content="أشكانية">
 <meta name="theme-color" content="#0c1f16">
 <style>
 :root{
@@ -172,7 +172,7 @@ body.gameFull #ludoChatBox{flex:1; max-height:none !important; min-height:40px}
 <script>
 "use strict";
 /* =====================================================================
-   اشكانية — تطبيق أهل قرية أشكان
+   أشكانية — تطبيق أهل قرية أشكان
    تطبيق اجتماعي عام للقرية: منشورات وصفحات شخصية وأخبار ومناسبات،
    والتسجيل فيه بطلب وموافقة الإدارة.
    ===================================================================== */
@@ -186,7 +186,7 @@ const LS = {
   pending: "ash_pending",       // طلب التسجيل المرسل من هذا الجهاز
   notifSeen: "notifSeenAt"
 };
-const ADMIN_NAME = "إدارة اشكانية";
+const ADMIN_NAME = "إدارة أشكانية";
 
 /* ================= أدوات عامة ================= */
 const $app = document.getElementById("app");
@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-53";
+const APP_VERSION = "2026-12-31-54";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -538,10 +538,10 @@ function showMsg(id, text, ok){
   el.scrollIntoView({behavior:"smooth", block:"center"});
 }
 function headHTML(){
-  return offlineBannerHTML() + `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "اشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", ""))}</div></div>`;
+  return offlineBannerHTML() + `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "أشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", ""))}</div></div>`;
 }
 function render(){
-  if(!sb){ $app.innerHTML = `<div class="apphead">${emblemHTML("")}<h1>اشكانية</h1></div><div class="card"><div class="empty">التطبيق غير متصل بقاعدة البيانات حالياً — حاول بعد قليل.</div></div>`; return; }
+  if(!sb){ $app.innerHTML = `<div class="apphead">${emblemHTML("")}<h1>أشكانية</h1></div><div class="card"><div class="empty">التطبيق غير متصل بقاعدة البيانات حالياً — حاول بعد قليل.</div></div>`; return; }
   if(!DB){ $app.innerHTML = headHTML() + `<div class="empty">جارٍ التحميل…</div>`; return; }
   const _locked = CHAT_VIEWS.includes(view);
   if(_locked && !window._wasLocked) window._lockScrollY = window.scrollY || 0;
@@ -594,7 +594,7 @@ function updateChrome(){
   const authView = ["login", "register"].includes(view);
   if(DB && !authView){
     tb.style.display = "block";
-    tb.innerHTML = `<div class="in">${emblemHTML("sm")}<span class="nm">${esc(setting("app_name", "اشكانية"))}</span>
+    tb.innerHTML = `<div class="in">${emblemHTML("sm")}<span class="nm">${esc(setting("app_name", "أشكانية"))}</span>
       ${isAdminUnlocked() ? `<span class="pill">وضع الإدارة</span>` : ""}
       ${me ? `<span style="margin-inline-start:auto; display:inline-flex; gap:12px; align-items:center"><button class="bell" style="margin-inline-start:0" title="إعدادات الرسائل" onclick="go('msgSettings')">☰</button><button class="bell" style="margin-inline-start:0" onclick="go('notifs')">🔔${notifUnreadCount() ? `<span class="bdg">${notifUnreadCount()}</span>` : ""}</button></span>` : ""}</div>`;
   } else tb.style.display = "none";
@@ -707,7 +707,7 @@ async function notifyAllNew(title, body, kind, excludePhone, pushTitle, link){
 }
 async function notifyAdminNewRequest(name){
   const ph = setting("admin_notify_phone", "");
-  if(ph) await sendPushTo([ph], "📝 طلب تسجيل جديد — اشكانية", "وصل طلب تسجيل من: " + name + " — بانتظار موافقتك من قسم الإدارة داخل التطبيق");
+  if(ph) await sendPushTo([ph], "📝 طلب تسجيل جديد — أشكانية", "وصل طلب تسجيل من: " + name + " — بانتظار موافقتك من قسم الإدارة داخل التطبيق");
 }
 
 /* ================= المصادقة: طلب التسجيل والدخول ================= */
@@ -743,7 +743,7 @@ function vLegal(){
   <h2 class="sec" style="text-align:center">📜 سياسة الخصوصية وشروط الاستخدام</h2>
   <div class="card">
     <h3 style="margin-top:0">🔒 سياسة الخصوصية</h3>
-    <p style="line-height:1.9">تطبيق «اشكانية» مجتمع خاص لأهل قرية أشكان، والتسجيل فيه بموافقة الإدارة. الصفحة دي بتوضح ببساطة: شنو البيانات البنجمعها، وليه، ومنو بيشوفها، وحقوقك عليها.</p>
+    <p style="line-height:1.9">تطبيق «أشكانية» مجتمع خاص لأهل قرية أشكان، والتسجيل فيه بموافقة الإدارة. الصفحة دي بتوضح ببساطة: شنو البيانات البنجمعها، وليه، ومنو بيشوفها، وحقوقك عليها.</p>
     <p style="line-height:1.9"><b>البيانات البنجمعها:</b></p>
     <ul style="line-height:2; padding-inline-start:20px; margin:0">
       <li>الاسم الحقيقي ورقم الجوال — عشان نعرفك ونفتح ليك حسابك.</li>
@@ -755,7 +755,7 @@ function vLegal(){
     <p style="line-height:1.9"><b>منو بيشوف بياناتك؟</b> الأعضاء المسجلون والمقبولة طلباتهم بس — بيشوفوا اسمك وصورتك ومنشوراتك جوه التطبيق، ورقم جوالك بيظهر في سياق المراسلة والمكالمات داخل التطبيق. الزوار من بره ما بيقدروا يفتحوا أي محتوى.</p>
     <p style="line-height:1.9"><b>رقمك السري</b> محفوظ مشفّراً — لا الإدارة ولا أي زول بيقدر يشوفو، ولو نسيتو الإدارة بتصفّرو ليك وبتختار واحد جديد بنفسك.</p>
     <p style="line-height:1.9"><b>التخزين:</b> البيانات محفوظة على خوادم مزوّد خدمة سحابية (Supabase) في أوروبا، وبنتعامل معاها بعناية وبأذونات مقيدة.</p>
-    <p style="line-height:1.9"><b>حقوقك:</b> من حقك في أي وقت تطلب حذف حسابك وبياناتك نهائياً، أو تصحيح اسمك — راسلنا من صفحة «إدارة اشكانية» (خانة الشكاوى والملاحظات) وبننفذ طلبك.</p>
+    <p style="line-height:1.9"><b>حقوقك:</b> من حقك في أي وقت تطلب حذف حسابك وبياناتك نهائياً، أو تصحيح اسمك — راسلنا من صفحة «إدارة أشكانية» (خانة الشكاوى والملاحظات) وبننفذ طلبك.</p>
   </div>
   <div class="card">
     <h3 style="margin-top:0">📋 شروط الاستخدام</h3>
@@ -768,7 +768,7 @@ function vLegal(){
       <li>الخدمة مجانية ومقدَّمة «كما هي» لخدمة أهل القرية، وقد تتعدل أو تتوقف لأسباب فنية.</li>
       <li>قد نحدّث هذه الشروط، وأي تحديث جوهري بنعلن عنو داخل التطبيق، واستمرارك في الاستخدام بعدها يعني موافقتك.</li>
     </ul>
-    <p style="line-height:1.9">لأي سؤال عن الخصوصية أو الشروط: صفحة «إدارة اشكانية» من قائمة ☰ أو من منشورات الإدارة.</p>
+    <p style="line-height:1.9">لأي سؤال عن الخصوصية أو الشروط: صفحة «إدارة أشكانية» من قائمة ☰ أو من منشورات الإدارة.</p>
   </div>
   <p class="mut" style="text-align:center">آخر تحديث: 30 ديسمبر 2026</p>`;
 }
@@ -780,7 +780,7 @@ function vRegister(){
       <div class="card" style="text-align:center">
         <div style="font-size:40px">🎉</div>
         <h3 style="margin:6px 0">تمت الموافقة على طلبك يا ${esc(s.name)}</h3>
-        <p class="mut" style="line-height:1.9">أهلاً بيك في اشكانية — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.</p>
+        <p class="mut" style="line-height:1.9">أهلاً بيك في أشكانية — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.</p>
         ${stepsHTML(3)}
         <button class="btn primary block" onclick="go('login')">تسجيل الدخول</button>
       </div>`;
@@ -820,7 +820,7 @@ function vRegister(){
     <p class="mut" style="margin:4px 0 0">اكتب الرقم بدون الصفر الأول وبدون المفتاح — بيتركّب مع مفتاح الدولة تلقائياً وبيتسجل كاملاً بالمفتاح.</p>
     <label class="f">الرقم السري (٤ أرقام على الأقل)</label><input class="inp" id="r_pin" type="password" inputmode="numeric" autocomplete="new-password">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="r_pin2" type="password" inputmode="numeric" autocomplete="new-password">
-    <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0; line-height:1.8; cursor:pointer"><input type="checkbox" id="r_agree" style="width:20px; height:20px; margin-top:3px; flex:none"> <span>أوافق على <span style="text-decoration:underline; color:var(--gold)" onclick="event.preventDefault(); go('legal')">سياسة الخصوصية وشروط الاستخدام</span> الخاصة بتطبيق اشكانية</span></label>
+    <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0; line-height:1.8; cursor:pointer"><input type="checkbox" id="r_agree" style="width:20px; height:20px; margin-top:3px; flex:none"> <span>أوافق على <span style="text-decoration:underline; color:var(--gold)" onclick="event.preventDefault(); go('legal')">سياسة الخصوصية وشروط الاستخدام</span> الخاصة بتطبيق أشكانية</span></label>
     ${msgHTML("r_msg")}
     <button class="btn gold block" id="r_btn" onclick="submitRegister()">طلب التسجيل</button>
     <button class="btn block" onclick="go('login')">عندك حساب؟ تسجيل الدخول</button>
@@ -1093,7 +1093,7 @@ function postCardHTML(p, ctx){
   return `<div class="card">
     ${p.is_app ? `<div class="rowflex" style="cursor:pointer" onclick="go('adminPage')">
       <span class="avatar" style="width:40px; height:40px; font-size:19px">🌴</span>
-      <div><b>إدارة اشكانية</b> <span class="pill">📢 منشورات الإدارة</span>${p.category ? ` <span class="pill">${esc(p.category)}</span>` : ""}<div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>
+      <div><b>إدارة أشكانية</b> <span class="pill">📢 منشورات الإدارة</span>${p.category ? ` <span class="pill">${esc(p.category)}</span>` : ""}<div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>
     </div>` : `<div class="rowflex" style="cursor:pointer" onclick="go('memberPage', '${a.id}')">
       ${avatarHTML(a, "sm")}
       <div><b>${esc(a.name)}</b><div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>`}
@@ -1182,7 +1182,7 @@ function vHome(){
     ${s && s.state === "pending" ? `<div class="card" style="text-align:center"><b>⏳ طلبك عند الإدارة يا ${esc(s.name)}</b><div class="mut" style="margin-top:4px; line-height:1.9">طلبك وصل وبانتظار الموافقة — أول ما يتوافق عليهو بيوصلك إشعار وبتقدر تسجل دخولك.</div><button class="btn block" onclick="go('register')">عرض حالة الطلب</button></div>` : ""}
     ${s && s.state === "approved" ? `<div class="card" style="text-align:center"><b>🎉 تمت الموافقة على طلبك يا ${esc(s.name)}</b><button class="btn primary block" onclick="go('login')">تسجيل الدخول</button></div>` : ""}
     <div class="card" style="text-align:center">
-      <p class="mut" style="margin-top:0; line-height:1.9">أهلاً بيك في اشكانية — بيت أهل قرية أشكان الرقمي: أخبار القرية ومناسباتها ومجلتها وذكرياتها. المحتوى للأعضاء المسجلين بعد موافقة الإدارة.</p>
+      <p class="mut" style="margin-top:0; line-height:1.9">أهلاً بيك في أشكانية — بيت أهل قرية أشكان الرقمي: أخبار القرية ومناسباتها ومجلتها وذكرياتها. المحتوى للأعضاء المسجلين بعد موافقة الإدارة.</p>
       <button class="btn primary block" onclick="loginNotice = true; go('login')">تسجيل الدخول</button>
       <button class="btn gold block" onclick="go('register')">طلب تسجيل جديد</button>
     </div>
@@ -1212,7 +1212,7 @@ function vHome(){
         <button onclick="go('mypage')">👤 صفحتي الشخصية</button>
         <button onclick="go('sections')">🗂️ الأقسام</button>
         <button onclick="go('settings')">⚙️ الإعدادات</button>
-        <button onclick="go('adminPage')">🏛️ إدارة اشكانية</button>
+        <button onclick="go('adminPage')">🏛️ إدارة أشكانية</button>
         ${isAdminUnlocked() ? `<button onclick="go('admin')">🔐 لوحة الإدارة</button>` : ""}
         <button onclick="logout()">🚪 تسجيل الخروج</button>
       </div>` : ""}
@@ -1243,7 +1243,7 @@ async function copyAppLink(){
   showMsg("appLinkMsg", "اتنسخ الرابط ✅", true);
 }
 async function shareApp(){
-  if(navigator.share){ try{ await navigator.share({title: setting("app_name", "اشكانية"), text: "تطبيق اشكانية — حمّلو من هنا:", url: APP_LINK}); }catch(e){} }
+  if(navigator.share){ try{ await navigator.share({title: setting("app_name", "أشكانية"), text: "تطبيق أشكانية — حمّلو من هنا:", url: APP_LINK}); }catch(e){} }
   else copyAppLink();
 }
 
@@ -1503,7 +1503,7 @@ async function saveCondolence(){
     if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
     await q(sb.from("condolences").insert({member_id: me.id, author_name: me.name, deceased_name: deceased, body}));
     _condFormOpen = false;
-    await notifyAllNew("🕊️ تعزية جديدة", "تعزية في وفاة: " + deceased, "cond", me.phone, "🕊️ تعزية — اشكانية", "sec:condolences");
+    await notifyAllNew("🕊️ تعزية جديدة", "تعزية في وفاة: " + deceased, "cond", me.phone, "🕊️ تعزية — أشكانية", "sec:condolences");
     await loadAll(); render();
   }catch(e){ showMsg("cd_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر التعزية"; } }
 }
@@ -1574,7 +1574,7 @@ async function savePersonality(id){
       await q(sb.from("personalities").update(row).eq("id", id));
     }else{
       await q(sb.from("personalities").insert({name, article: article || null, photo_url: photo_url || null, photo_path: photo_path || null}));
-      await notifyAllNew("🌟 شخصية جديدة في " + secTitle("personalities"), name, "pers", null, "🌟 رموز وشخصيات — اشكانية", "sec:personalities");
+      await notifyAllNew("🌟 شخصية جديدة في " + secTitle("personalities"), name, "pers", null, "🌟 رموز وشخصيات — أشكانية", "sec:personalities");
     }
     _editPers = null;
     await loadAll(); render();
@@ -1631,7 +1631,7 @@ async function saveMediaItem(key){
       url: up.url, path: up.path
     }));
     _mediaFormOpen = false;
-    await notifyAllNew("📸 جديد في " + secTitle(key), title || "تمت إضافة صورة / فيديو جديد", "media", me.phone, "📸 معرض القرية — اشكانية", "sec:village");
+    await notifyAllNew("📸 جديد في " + secTitle(key), title || "تمت إضافة صورة / فيديو جديد", "media", me.phone, "📸 معرض القرية — أشكانية", "sec:village");
     await loadAll(); render();
   }catch(e){ showMsg("md_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
 }
@@ -1654,7 +1654,7 @@ function dirRowHTML(m){
   return `<div class="card dirrow" data-name="${esc(normKey(m.name))}" style="cursor:pointer" onclick="go('memberPage', '${m.id}')">
     <div class="rowflex">${avatarHTML(m)}
       <div style="flex:1"><b>${esc(m.name)}</b>
-      ${m.bio ? `<div class="mut" style="white-space:pre-wrap">${esc(m.bio.slice(0, 90))}${m.bio.length > 90 ? "…" : ""}</div>` : `<div class="mut">عضو في اشكانية</div>`}
+      ${m.bio ? `<div class="mut" style="white-space:pre-wrap">${esc(m.bio.slice(0, 90))}${m.bio.length > 90 ? "…" : ""}</div>` : `<div class="mut">عضو في أشكانية</div>`}
       </div><span style="color:var(--muted)">‹</span>
     </div></div>`;
 }
@@ -1694,7 +1694,7 @@ function renderMemberPage(id){
     <div style="padding:0 15px 15px; margin-top:-26px">
       ${avatarHTML(m)}
       <h2 style="margin:8px 0 2px">${esc(m.name)}</h2>
-      ${m.bio ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(m.bio)}</div>` : `<div class="mut">عضو في اشكانية</div>`}
+      ${m.bio ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(m.bio)}</div>` : `<div class="mut">عضو في أشكانية</div>`}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">
         ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}" onclick="logCall('${m.id}')">📞 مكالمة</a>` : ""}
@@ -1980,7 +1980,7 @@ async function createGroup(){
     await loadAll();
     const phones = [];
     sel.forEach(id => { const m = memberById(id); if(m){ recordNotif("👥 قروب جديد", "أضافك " + me.name + " لقروب «" + name + "»", "group", id, "group:" + g.id); if(m.phone) phones.push(m.phone); } });
-    if(phones.length) sendPushTo(phones, "👥 اشكانية", "أُضفت لقروب «" + name + "»");
+    if(phones.length) sendPushTo(phones, "👥 أشكانية", "أُضفت لقروب «" + name + "»");
     go("groupChat", g.id);
   }catch(e){ showMsg("grp_msg", "حدث خطأ: " + e.message); }
 }
@@ -2156,7 +2156,7 @@ async function sendMediaMsg(kind, id, fields){
       const partner = memberById(id);
       const prev = msgPreviewText(fields);
       recordNotif("✉️ رسالة جديدة", me.name + ": " + prev, "message", id, "chat:" + me.id);
-      if(partner && partner.phone) sendPushTo([partner.phone], "✉️ رسالة جديدة — اشكانية", me.name + ": " + prev);
+      if(partner && partner.phone) sendPushTo([partner.phone], "✉️ رسالة جديدة — أشكانية", me.name + ": " + prev);
     }
     _chatMarkedFor = "";
     await loadAll(); render();
@@ -2420,7 +2420,7 @@ async function addToGroup(gid, mid){
     await q(sb.from("chat_group_members").insert({group_id: gid, member_id: mid}));
     await loadAll(); render();
     const m = memberById(mid), g = groupById(gid);
-    if(m && g){ recordNotif("👥 أُضفت لقروب", "أضافك " + (me ? me.name : "") + " لقروب «" + g.name + "»", "group", mid, "group:" + g.id); if(m.phone) sendPushTo([m.phone], "👥 اشكانية", "أُضفت لقروب «" + g.name + "»"); }
+    if(m && g){ recordNotif("👥 أُضفت لقروب", "أضافك " + (me ? me.name : "") + " لقروب «" + g.name + "»", "group", mid, "group:" + g.id); if(m.phone) sendPushTo([m.phone], "👥 أشكانية", "أُضفت لقروب «" + g.name + "»"); }
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 async function removeFromGroup(gid, mid){
@@ -2748,7 +2748,7 @@ async function sendChat(partnerId){
   try{
     await q(sb.from("messages").insert({sender_id: me.id, recipient_id: partnerId, body}));
     recordNotif("✉️ رسالة جديدة", me.name + ": " + body.slice(0, 60), "message", partnerId, "chat:" + me.id);
-    if(partner.phone) sendPushTo([partner.phone], "✉️ رسالة جديدة — اشكانية", me.name + ": " + body.slice(0, 60));
+    if(partner.phone) sendPushTo([partner.phone], "✉️ رسالة جديدة — أشكانية", me.name + ": " + body.slice(0, 60));
     _chatMarkedFor = "";
     await loadAll(); render();
   }catch(e){ showMsg("chat_msg", "حدث خطأ: " + e.message); }
@@ -2793,7 +2793,7 @@ function vSettings(){
   <div class="card">
     <b>👤 بياناتي وصفحتي</b>
     <div class="rowflex" style="margin-top:10px">${avatarHTML(me)}<div><b>${esc(me.name)}</b><div class="mut">${esc(me.phone || "")}</div></div></div>
-    <p class="mut" style="line-height:1.9; margin:2px 0 6px">🔒 اسمك ثابت باسمك الحقيقي وما بيتغيّر — دي قاعدة اشكانية الأساسية.</p>
+    <p class="mut" style="line-height:1.9; margin:2px 0 6px">🔒 اسمك ثابت باسمك الحقيقي وما بيتغيّر — دي قاعدة أشكانية الأساسية.</p>
     <label class="f">صورتي الشخصية</label>
     <input class="inp" id="pf_photo" type="file" accept="image/*">
     <button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
@@ -2827,7 +2827,7 @@ function vSettings(){
     ${msgHTML("setpush_msg")}
   </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
-    <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة اشكانية</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
+    <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة أشكانية</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
     ${isAdminUnlocked() ? `
       <p class="mut" style="line-height:1.9">وضع الإدارة مفعّل في الجلسة دي.</p>
       <button class="btn primary block" onclick="go('admin')">فتح لوحة الإدارة</button>
@@ -2972,7 +2972,7 @@ function vAdmin(){
   const pending = (DB.requests || []).filter(r => r.status === "pending").length + (DB.nameReqs || []).filter(r => r.status === "pending").length;
   const tab = (k, label, badge) => `<button class="btn small ${_adminTab === k ? "gold" : ""}" onclick="_adminTab = '${k}'; render()">${label}${badge ? ` (${badge})` : ""}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🔐 لوحة إدارة اشكانية</h2>
+  <h2 class="sec">🔐 لوحة إدارة أشكانية</h2>
   <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px">
     ${tab("requests", "📝 طلبات التسجيل", pending)}
     ${tab("members", "👥 الأعضاء")}
@@ -2999,8 +2999,8 @@ async function publishAppPost(item, me){
   await saveSetting("app_posts_last", new Date().toISOString());
   await q(sb.from("member_posts").insert({member_id: me.id, body: item.body, is_app: true, category: item.category || null, link_url: item.link_url || null}));
   if(item.id) await sb.from("app_posts_library").update({used_at: new Date().toISOString()}).eq("id", item.id).then(() => {}, () => {});
-  (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة اشكانية", (item.body || "").slice(0, 70), "app_post", m.id, "home"); });
-  pushToAllSubs("📢 منشور جديد من إدارة اشكانية", (item.body || "").slice(0, 70), me.phone);
+  (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة أشكانية", (item.body || "").slice(0, 70), "app_post", m.id, "home"); });
+  pushToAllSubs("📢 منشور جديد من إدارة أشكانية", (item.body || "").slice(0, 70), me.phone);
 }
 async function maybeAutoAppPost(){
   try{
@@ -3069,8 +3069,8 @@ async function publishManualAppPost(){
   try{
     await saveSetting("app_posts_last", new Date().toISOString());
     await q(sb.from("member_posts").insert({member_id: me.id, body, is_app: true, category: cat, link_url: link || null}));
-    (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة اشكانية", body.slice(0, 70), "app_post", m.id, "home"); });
-    pushToAllSubs("📢 منشور جديد من إدارة اشكانية", body.slice(0, 70), me.phone);
+    (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة أشكانية", body.slice(0, 70), "app_post", m.id, "home"); });
+    pushToAllSubs("📢 منشور جديد من إدارة أشكانية", body.slice(0, 70), me.phone);
     await loadAll(); render();
   }catch(e){ showMsg("apm_msg", "حدث خطأ: " + e.message); }
 }
@@ -3084,7 +3084,7 @@ function adminAppPostsHTML(){
   const published = (DB.memberPosts || []).filter(p => p.is_app && !p.deleted_at).slice(0, 10);
   return `<div class="card">
     <b>📰 منشورات الإدارة التلقائية</b>
-    <p class="mut" style="line-height:1.9">التطبيق بينشر براهو منشورات محترمة باسم «إدارة اشكانية»: أخبار السودان، رياضة عالمية، تذكير ودروس دينية، توعية ونصائح، شعر وحكمة — بدون أي أغاني. الأعضاء بيتفاعلوا معاها بالتعليقات والتفاعلات زي أي منشور.</p>
+    <p class="mut" style="line-height:1.9">التطبيق بينشر براهو منشورات محترمة باسم «إدارة أشكانية»: أخبار السودان، رياضة عالمية، تذكير ودروس دينية، توعية ونصائح، شعر وحكمة — بدون أي أغاني. الأعضاء بيتفاعلوا معاها بالتعليقات والتفاعلات زي أي منشور.</p>
     <div class="rowflex" style="padding:10px 0; border-top:1px solid var(--line)"><span style="flex:1">🔄 النشر التلقائي</span><button class="btn small ${on ? "gold" : ""}" onclick="toggleAutoPosts()">${on ? "شغّال ✅" : "موقوف ⛔"}</button></div>
     <label class="f">كل كم يوم ينزل منشور؟</label>
     <select class="inp" onchange="setAutoInterval(this.value)">
@@ -3133,7 +3133,7 @@ function complaintBoxHTML(){
   const me = currentMember(); if(!me) return "";
   return `<div class="card">
     <b>💬 الشكاوى والملاحظات</b>
-    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة اشكانية مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
+    <p class="mut" style="line-height:1.9">عندك شكوى أو ملاحظة؟ اكتبها هنا وبتوصل إدارة أشكانية مباشرة، وردّهم بيظهر ليك في نفس المكان دا.</p>
     <textarea class="inp" id="cp_body" rows="3" placeholder="اكتب شكوتك أو ملاحظتك…"></textarea>
     ${msgHTML("cp_msg")}
     <button class="btn primary block" onclick="submitComplaint()">إرسال للإدارة</button>
@@ -3150,11 +3150,11 @@ function vAdminPage(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">🏛️ إدارة اشكانية</h2>
+  <h2 class="sec">🏛️ إدارة أشكانية</h2>
   <div class="card" style="text-align:center">
     <div style="font-size:34px">🌴</div>
-    <b style="font-size:17px">صفحة إدارة اشكانية</b>
-    <p class="mut" style="line-height:1.9; margin-top:4px">دي صفحة التواصل مع إدارة اشكانية — اكتب شكوتك أو ملاحظتك تحت وبتوصلهم مباشرة، وردّهم بيظهر ليك هنا.</p>
+    <b style="font-size:17px">صفحة إدارة أشكانية</b>
+    <p class="mut" style="line-height:1.9; margin-top:4px">دي صفحة التواصل مع إدارة أشكانية — اكتب شكوتك أو ملاحظتك تحت وبتوصلهم مباشرة، وردّهم بيظهر ليك هنا.</p>
     ${isAdminUnlocked() ? `<button class="btn primary block" onclick="go('admin')">🔐 فتح لوحة الإدارة الكاملة</button>` : ""}
   </div>
   ${complaintBoxHTML()}`;
@@ -3172,7 +3172,7 @@ async function submitComplaint(){
   try{
     await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
     await loadAll(); render();
-    showMsg("cp_msg", "وصلت إدارة اشكانية ✅ شكراً ليك", true);
+    showMsg("cp_msg", "وصلت إدارة أشكانية ✅ شكراً ليك", true);
   }catch(e){ showMsg("cp_msg", "حدث خطأ: " + e.message); }
 }
 function adminComplaintsHTML(){
@@ -3196,7 +3196,7 @@ async function replyComplaint(id){
   if(badWordHit(reply)) return alert(CLEAN_MSG);
   try{
     await q(sb.from("complaints").update({admin_reply: reply, status: "replied", replied_at: new Date().toISOString()}).eq("id", id));
-    recordNotif("💬 رد إدارة اشكانية على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:adminPage");
+    recordNotif("💬 رد إدارة أشكانية على رسالتك", reply.slice(0, 70), "complaint", c.member_id, "sec:adminPage");
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
@@ -3241,7 +3241,7 @@ function championsHTML(){
   ["quiz", "memory", "puzzle", "guesspic", "domino", "snake", "word", "sudoku", "g2048"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
   const rows = Object.values(totals).sort((a, b) => b.total - a.total).slice(0, 5);
   if(!rows.length) return "";
-  return `<div class="card"><b>👑 أبطال اشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
+  return `<div class="card"><b>👑 أبطال أشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
 }
 function vGames(){
   const me = currentMember();
@@ -3858,7 +3858,7 @@ async function ludoJoinRoom(id){
   players.push({id: me.id, name: me.name, color: LUDO_COLORS[players.length].k});
   if(players.length >= size){ await ludoSaveRoom(room, {players}); ludoStartGame(room); }
   else await ludoSaveRoom(room, {players});
-  (room.players || []).forEach(p => { if(p.id !== me.id){ const m = memberById(p.id); if(m && m.phone) sendPushTo([m.phone], "🎲 الليدو — اشكانية", me.name + " انضم لغرفة الليدو"); } });
+  (room.players || []).forEach(p => { if(p.id !== me.id){ const m = memberById(p.id); if(m && m.phone) sendPushTo([m.phone], "🎲 الليدو — أشكانية", me.name + " انضم لغرفة الليدو"); } });
   await loadAll();
   go("ludoRoom", id);
 }
@@ -4201,7 +4201,7 @@ function vLudoInvite(){
 async function ludoInviteMember(roomId, memberId){
   const me = currentMember(); const m = memberById(memberId); if(!m) return;
   recordNotif("🎲 دعوة لعبة ليدو", me.name + " يدعوك تلعب معاه ليدو — اضغط هنا للدخول للغرفة", "ludo", memberId, "ludo:" + roomId);
-  if(m.phone) sendPushTo([m.phone], "🎲 دعوة ليدو — اشكانية", me.name + " يدعوك للعبة ليدو");
+  if(m.phone) sendPushTo([m.phone], "🎲 دعوة ليدو — أشكانية", me.name + " يدعوك للعبة ليدو");
   alert("اترسلت الدعوة لـ" + m.name + " ✅");
 }
 
@@ -4750,8 +4750,8 @@ async function approveRequest(id){
     }
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
     if(member){
-      recordNotif("🎉 أهلاً بيك في اشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.", "approval", member.id, "home");
-      await sendPushTo([r.phone], "🎉 اشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري");
+      recordNotif("🎉 أهلاً بيك في أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.", "approval", member.id, "home");
+      await sendPushTo([r.phone], "🎉 أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري");
     }
     await loadAll(); render();
     alert(member && !member.pin_hash
@@ -4873,7 +4873,7 @@ function adminSetupHTML(){
   </div>
   <div class="card">
     <b>📝 اسم التطبيق وسطر التعريف</b>
-    <label class="f">اسم التطبيق</label><input class="inp" id="st_name" value="${esc(setting("app_name", "اشكانية"))}">
+    <label class="f">اسم التطبيق</label><input class="inp" id="st_name" value="${esc(setting("app_name", "أشكانية"))}">
     <label class="f">سطر التعريف</label><input class="inp" id="st_tagline" value="${esc(setting("app_tagline", ""))}">
     ${msgHTML("st_msg")}
     <button class="btn primary block" onclick="saveAdminTexts()">حفظ</button>
@@ -5049,7 +5049,7 @@ async function boot(){
   } else { flushScoreQueue(); }
   const s = getSession();
   if(s && s.memberId && !memberById(s.memberId)) setSession(null);
-  document.title = setting("app_name", "اشكانية");
+  document.title = setting("app_name", "أشكانية");
   render();
 }
 boot();
