@@ -263,7 +263,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-70";
+const APP_VERSION = "2026-12-31-71";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -822,9 +822,9 @@ function vRegister(){
     <p class="mut" style="margin:4px 0 0">اكتب الرقم بدون الصفر الأول وبدون المفتاح — بيتركّب مع مفتاح الدولة تلقائياً وبيتسجل كاملاً بالمفتاح.</p>
     <label class="f">الرقم السري (٤ أرقام على الأقل)</label><input class="inp" id="r_pin" type="password" inputmode="numeric" autocomplete="new-password">
     <label class="f">تأكيد الرقم السري</label><input class="inp" id="r_pin2" type="password" inputmode="numeric" autocomplete="new-password">
-    <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0; line-height:1.8; cursor:pointer"><input type="checkbox" id="r_agree" style="width:20px; height:20px; margin-top:3px; flex:none"> <span>أوافق على <span style="text-decoration:underline; color:var(--gold)" onclick="event.preventDefault(); go('legal')">سياسة الخصوصية وشروط الاستخدام</span> الخاصة بتطبيق أشكانية</span></label>
+    <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0; line-height:1.8; cursor:pointer"><input type="checkbox" id="r_agree" style="width:20px; height:20px; margin-top:3px; flex:none" onchange="document.getElementById('r_btn').disabled = !this.checked"> <span>أوافق على <span style="text-decoration:underline; color:var(--gold)" onclick="event.preventDefault(); go('legal')">سياسة الخصوصية وشروط الاستخدام</span> الخاصة بتطبيق أشكانية</span></label>
     ${msgHTML("r_msg")}
-    <button class="btn gold block" id="r_btn" onclick="submitRegister()">طلب التسجيل</button>
+    <button class="btn gold block" id="r_btn" onclick="submitRegister()" disabled>طلب التسجيل</button>
     <button class="btn block" onclick="go('login')">عندك حساب؟ تسجيل الدخول</button>
   </div>`;
 }

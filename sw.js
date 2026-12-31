@@ -1,5 +1,5 @@
 /* عامل خدمة تطبيق اشكانية — الإشعارات الخارجية + وضع الأوفلاين */
-var CACHE = "ashkaniya-cache-2026-12-31-70";
+var CACHE = "ashkaniya-cache-2026-12-31-71";
 var CORE = ["./", "./index.html", "./apple-touch-icon.png", "./taunt-fast2.mp3", "./snd-step.mp3", "./snd-dice.mp3", "./six.mp3", "./out.mp3", "./home.mp3", "./win.mp3", "./start.mp3"];
 
 self.addEventListener("install", function (e) {
