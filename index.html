@@ -262,7 +262,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-61";
+const APP_VERSION = "2026-12-31-62";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -324,7 +324,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -350,12 +350,12 @@ async function loadAll(){
     ord("committee_posts", "created_at"), T("committee_reactions"), T("committee_comments"),
     ord("complaints", "created_at"),
     ord("game_scores", "created_at"),
-    ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at")
+    ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at"), ord("statuses", "created_at")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   maybeAutoAppPost();
@@ -529,9 +529,7 @@ function go(v, arg, isBack){
   window.scrollTo(0, 0);
 }
 function goBack(){
-  const prev = navStack.pop();
-  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); }
-  else go("home");
+  if(view !== "home") go("home");
 }
 function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" ? `<div style="margin:0 0 8px"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
 function msgHTML(id){ return `<div class="msg" id="${id}"></div>`; }
@@ -564,7 +562,7 @@ function render(){
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
-    notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
+    notifs: vNotifs, messages: vMessages, chat: vChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
@@ -1273,6 +1271,7 @@ function vHome(){
   ${setting("welcome_visible", "1") !== "0" && welcome ? `<div class="card" style="border-color:var(--gold)"><b>👋 رسالة ترحيب</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(welcome)}</div></div>` : ""}
   ${setting("notice_visible", "1") !== "0" && notice ? `<div class="card"><b>📢 تنبيه</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(notice)}</div></div>` : ""}
   ${pushCard}
+  ${me ? statusRowHTML(me) : ""}
   <h2 class="sec">📣 منشورات الأعضاء</h2>
   ${pinPost ? postCardHTML(pinPost, "home") : ""}
   ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
@@ -1887,6 +1886,87 @@ function callsListHTML(){
 function filterCalls(){
   const box = document.getElementById("call_list");
   if(box) box.innerHTML = callsListHTML();
+}
+/* ================= الحالات ================= */
+function activeStatuses(){
+  const cut = Date.now() - 24 * 3600 * 1000;
+  return (DB.statuses || []).filter(x => new Date(x.created_at).getTime() > cut)
+    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+}
+function statusFaceHTML(m, size){
+  return m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:${size}px; height:${size}px; object-fit:cover; border-radius:50%; display:block">` : `<div style="width:${size}px; height:${size}px; border-radius:50%; background:#2a6f4e; color:#fff; display:flex; align-items:center; justify-content:center; font-size:${Math.round(size * 0.42)}px; font-weight:800">${esc((m.name || "ع").trim().charAt(0))}</div>`;
+}
+function statusRowHTML(me){
+  const act = activeStatuses();
+  const ids = [];
+  act.forEach(x => { if(!ids.includes(x.member_id)) ids.push(x.member_id); });
+  const ordered = [me.id, ...ids.filter(id => id !== me.id)];
+  const circles = ordered.map(id => {
+    const m = memberById(id); if(!m) return "";
+    const mine = id === me.id;
+    const has = ids.includes(id);
+    return `<div style="text-align:center; width:72px; flex:0 0 auto; cursor:pointer" onclick="${has ? `go('status', '${id}')` : "go('statusAdd')" }">
+      <div style="width:62px; height:62px; margin:0 auto; border-radius:50%; padding:3px; border:2.5px solid ${has ? "var(--gold)" : "var(--line)"}; position:relative; box-sizing:border-box">
+        ${statusFaceHTML(m, 51)}
+        ${mine ? `<span style="position:absolute; bottom:-2px; inset-inline-end:-2px; width:20px; height:20px; border-radius:50%; background:var(--gold); color:#221a04; font-size:15px; font-weight:900; line-height:20px; border:2px solid var(--bg)">+</span>` : ""}
+      </div>
+      <div style="font-size:11.5px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${mine ? "حالتك" : esc((m.name || "").split(" ")[0])}</div>
+    </div>`;
+  }).join("");
+  return `<h2 class="sec">⭕ الحالات</h2>
+  <div class="card" style="padding:12px 10px"><div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:2px">${circles}</div>
+  <div class="mut" style="font-size:11.5px; margin-top:6px">الحالة بتقعد 24 ساعة وبتختفي براها — اضغط + وانشر حالتك</div></div>`;
+}
+function vStatus(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  const m = memberById(viewArg);
+  if(!m){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">العضو غير موجود</div></div>`; return; }
+  const mine = m.id === me.id;
+  const list = activeStatuses().filter(x => x.member_id === m.id);
+  $app.innerHTML = headHTML() + backBtn() + `
+  <div class="card"><div class="rowflex">${avatarHTML(m)}<div><b style="font-size:16.5px">${esc(m.name)}</b><div class="mut" style="font-size:12px">${list.length} حالة نشطة</div></div>
+  ${mine ? `<button class="btn small gold" style="margin-inline-start:auto" onclick="go('statusAdd')">➕ حالة جديدة</button>` : ""}</div></div>
+  ${list.length ? list.map(x => `
+    <div class="card" style="padding:0; overflow:hidden">
+      ${x.media_url ? `<img src="${esc(x.media_url)}" alt="" style="width:100%; max-height:340px; object-fit:cover; display:block">` : ""}
+      ${x.body ? `<div style="white-space:pre-wrap; line-height:1.95; font-size:16px; ${x.media_url ? "padding:14px 15px" : "background:linear-gradient(135deg,#2a6f4e,#173d29); color:#fff; text-align:center; padding:34px 15px"}">${esc(x.body)}</div>` : ""}
+      <div style="padding:9px 15px; display:flex; align-items:center; gap:8px"><span class="mut" style="font-size:12.5px">🕐 ${fmtDateTime(x.created_at)}</span>
+      ${mine ? `<button class="btn small danger" style="margin-inline-start:auto" onclick="delStatus('${x.id}')">حذف الحالة</button>` : ""}</div>
+    </div>`).join("") : `<div class="card"><div class="empty">ما في حالات نشطة عند العضو دا</div></div>`}`;
+}
+function vStatusAdd(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  $app.innerHTML = headHTML() + backBtn() + `
+  <div class="card">
+    <b>⭕ حالة جديدة</b>
+    <p class="mut" style="line-height:1.9">اكتب كلام أو ارفع صورة (أو الاتنين) — الحالة حتظهر لكل الأعضاء 24 ساعة وتختفي براها.</p>
+    <label class="f">نص الحالة</label><textarea class="inp" id="stt_body" rows="3" placeholder="اكتب حالتك هنا…"></textarea>
+    <label class="f">صورة (اختياري)</label><input class="inp" id="stt_photo" type="file" accept="image/*">
+    ${msgHTML("stt_msg")}
+    <button class="btn primary block" id="stt_btn" onclick="saveStatus()">نشر الحالة</button>
+  </div>`;
+}
+async function saveStatus(){
+  const btn = document.getElementById("stt_btn");
+  try{
+    const me = currentMember(); if(!me) return;
+    const body = document.getElementById("stt_body").value.trim();
+    const f = document.getElementById("stt_photo").files[0];
+    if(!body && !f) return showMsg("stt_msg", "اكتب نص أو اختر صورة أولاً");
+    if(body && badWordHit(body)) return showMsg("stt_msg", CLEAN_MSG);
+    if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
+    let media_url = null;
+    if(f){ const up = await uploadFile(f, "statuses"); media_url = up.url; }
+    await q(sb.from("statuses").insert({member_id: me.id, body: body || null, media_url}));
+    await loadAll(); go("status", me.id);
+  }catch(e){ showMsg("stt_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر الحالة"; } }
+}
+async function delStatus(id){
+  try{
+    if(!confirm("متأكد إنك عايز تحذف الحالة دي؟")) return;
+    await q(sb.from("statuses").delete().eq("id", id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function vMessages(){
   const me = currentMember();
