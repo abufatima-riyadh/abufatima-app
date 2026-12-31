@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-110";
+const APP_VERSION = "2026-12-31-112";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -685,7 +685,7 @@ function updateChrome(){
   if(hh.style.display === "block") hh.style.top = "0px";
   $app.style.paddingTop = ((hh.style.display === "block" ? hh.offsetHeight : 0) + 6) + "px";
   if(logged && !authView){
-    const nN = me ? notifUnreadCount() : 0;
+    const nN = me ? notifUnreadCount() + unreadMsgCount() : 0;
     const nM = me && !chatPriv().hideBadges ? unreadMsgCount() : 0;
     const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
     bar.innerHTML =
@@ -1345,7 +1345,7 @@ function vHome(){
   if(!me && !isAdminUnlocked()){ go("login"); return; }
   const cover = setting("cover_image", "");
   const coverOn = setting("cover_visible", "1") !== "0" && cover;
-  const unreadN = me ? notifUnreadCount() : 0;
+  const unreadN = me ? notifUnreadCount() + unreadMsgCount() : 0;
   _homeHead = `
     <div style="position:relative; height:${coverOn ? "164px" : "148px"}; overflow:hidden; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
       ${coverOn ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover">
@@ -1409,7 +1409,7 @@ function vSections(){
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   const tiles = allSections().filter(s => secVisible(s.k)).map(s => {
     let badge = 0;
-    if(s.k === "notifs") badge = me ? notifUnreadCount() : 0;
+    if(s.k === "notifs") badge = me ? notifUnreadCount() + unreadMsgCount() : 0;
     if(s.k === "messages") badge = me ? unreadMsgCount() : 0;
     const target = s.custom ? `go('mediaSection', '${s.id}')` : (s.k === "village" ? `go('village')` : s.k === "mypage" ? `go('mypage')` : `go('${s.k}')`);
     return `<div class="tile" onclick="${target}"><span class="ic">${s.k === "assoc" ? assocLogoHTML(42) : s.ic}</span><span class="tx">${esc(secTitle(s.k))}</span>${badge ? `<span class="bdg">${badge}</span>` : ""}</div>`;
@@ -2332,6 +2332,7 @@ function notifAct(n){
     const p = link.split(":"), t = p[0], a = p[1] || "";
     if(t === "chat" && a) return "go('chat', '" + a + "')";
     if(t === "adminchat") return isChannelAdmin() ? "_adminTab = 'inbox'; go('admin')" : "go('adminChat', '" + ADMIN_ID + "')";
+    if(t === "admin" && a === "complaints") return "_adminTab = 'complaints'; isAdminUnlocked() ? go('admin') : go('settings')";
     if(t === "group" && a) return "go('groupChat', '" + a + "')";
     if(t === "ludo" && a) return "go('ludoRoom', '" + a + "')";
     if(t === "sec" && a) return "go('" + a + "')";
@@ -2374,15 +2375,60 @@ function notifUnreadCount(){
     return notifRowsFor(me).filter(n => new Date(n.at).getTime() > seen).length;
   }catch(e){ return 0; }
 }
+function msgPreview(x){
+  if(x.body) return x.body;
+  if(x.media_type === "image") return "📷 صورة";
+  if(x.media_type === "video") return "🎥 فيديو";
+  if(x.media_type === "audio") return "🎤 رسالة صوتية";
+  if(x.media_url) return "📎 ملف";
+  return "";
+}
+function unreadChatItems(){
+  const me = currentMember(); if(!me) return [];
+  const items = [];
+  const msgs = DB.messages || [];
+  // the admin guidance channel
+  if(!isChannelAdmin()){
+    const ts = myDmReadMap()[ADMIN_ID];
+    const bc = msgs.filter(x => x.is_admin && x.sender_id === ADMIN_ID && x.recipient_id === ADMIN_ID && !(ts && new Date(x.created_at) <= new Date(ts)) && !x.deleted_at);
+    if(bc.length){
+      const last = bc[bc.length - 1];
+      items.push({ at: last.created_at, html: `<div class="card" onclick="go('adminChat', '${ADMIN_ID}')" style="cursor:pointer; border:1.5px solid var(--gold)"><b>📌 رسالة إرشادية من إدارة أشكانية</b>${bc.length > 1 ? `<span class="bdg" style="float:left">${bc.length}</span>` : ""}<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc((last.body || "").slice(0, 90))}</div><div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(last.created_at)}</div></div>` });
+    }
+  }
+  // 1:1 conversations, grouped by sender
+  const bySender = {};
+  msgs.filter(x => isUnreadForMe(x) && !x.deleted_at).forEach(x => { (bySender[x.sender_id] = bySender[x.sender_id] || []).push(x); });
+  Object.keys(bySender).forEach(sid => {
+    const arr = bySender[sid]; const last = arr[arr.length - 1];
+    const m = memberById(sid); if(!m) return;
+    items.push({ at: last.created_at, html: `<div class="card" onclick="go('chat', '${sid}')" style="cursor:pointer"><b>✉️ رسالة جديدة من ${esc(m.name)}</b>${arr.length > 1 ? `<span class="bdg" style="float:left">${arr.length}</span>` : ""}<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc(msgPreview(last).slice(0, 90))}</div><div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(last.created_at)}</div></div>` });
+  });
+  // groups I belong to
+  let gread = {};
+  try{ gread = (chatLocal("af_gread_v1", {}) || {})[me.id] || {}; }catch(_){ }
+  (myGroups() || []).forEach(g => {
+    const since = gread[g.id] || "";
+    const arr = msgs.filter(x => x.group_id === g.id && x.sender_id !== me.id && !x.deleted_at && (!since || x.created_at > since));
+    if(!arr.length) return;
+    const last = arr[arr.length - 1];
+    const sm = memberById(last.sender_id);
+    items.push({ at: last.created_at, html: `<div class="card" onclick="go('groupChat', '${g.id}')" style="cursor:pointer"><b>👥 ${esc(g.name || "مجموعة")}</b><span class="bdg" style="float:left">${arr.length}</span><div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc(((sm ? sm.name.split(" ")[0] + ": " : "") + msgPreview(last)).slice(0, 90))}</div><div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(last.created_at)}</div></div>` });
+  });
+  items.sort((a, b) => new Date(b.at) - new Date(a.at));
+  return items.map(i => i.html);
+}
 function vNotifs(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   const rows = notifRowsFor(me);
+  const chatItems = me ? unreadChatItems() : [];
   try{ localStorage.setItem(LS.notifSeen, String(Date.now())); }catch(e){}
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🔔 ${esc(secTitle("notifs"))}</h2>
+  ${chatItems.length ? `<div class="mut" style="font-size:12.5px; margin:2px 2px 7px">✉️ رسائل غير مقروءة</div>${chatItems.join("")}` : ""}
   ${rows.length ? rows.slice(0, 100).map(n => `<div class="card" ${n.act ? `onclick="${n.act}" style="cursor:pointer"` : ""}><b>${esc(n.t)}</b>${n.act ? `<span class="mut" style="float:left; font-size:12px">افتح ‹</span>` : ""}${n.b ? `<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc(n.b)}</div>` : ""}<div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(n.at)}</div></div>`).join("")
-  : `<div class="card"><div class="empty">ما في إشعارات لسه — أي جديد بيصلك هنا وبيتحفظ تقدر ترجع ليهو أي وقت.</div></div>`}`;
+  : (chatItems.length ? "" : `<div class="card"><div class="empty">ما في إشعارات لسه — أي جديد بيصلك هنا وبيتحفظ تقدر ترجع ليهو أي وقت.</div></div>`)}`;
   try{ updateChrome(); syncAppBadge(); }catch(e){}
 }
 
@@ -4281,6 +4327,17 @@ async function submitComplaint(){
   if(badWordHit(body)) return showMsg("cp_msg", CLEAN_MSG);
   try{
     await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
+    try{
+      let gateIds = [];
+      try{ gateIds = JSON.parse(setting("admin_gate_members", "[]") || "[]"); }catch(_){ }
+      const targets = [...new Set([ADMIN_OWNER_ID, ...gateIds])].filter(id => id && id !== me.id);
+      const phones = [];
+      targets.forEach(tid => {
+        recordNotif("💬 شكوى/ملاحظة جديدة", me.name + ": " + body.slice(0, 60), "complaint", tid, "admin:complaints");
+        const tm = memberById(tid); if(tm && tm.phone) phones.push(tm.phone);
+      });
+      if(phones.length) sendPushTo(phones, "💬 شكوى جديدة في أشكانية", me.name + ": " + body.slice(0, 60));
+    }catch(_){ }
     await loadAll(); render();
     showMsg("cp_msg", "وصلت إدارة أشكانية ✅ شكراً ليك", true);
   }catch(e){ showMsg("cp_msg", "حدث خطأ: " + e.message); }
