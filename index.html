@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-114";
+const APP_VERSION = "2026-12-31-115";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -654,8 +654,20 @@ function render(){
   updateChrome();
   fitChatViewport();
 }
+/* جسر إشعارات أندرويد الأصلية: تطبيق الـAPK يعرّف window.AshNative — الويب والآيفون يتجاهلانه */
+function nativeNotifySetup(){
+  try{
+    if(!window.AshNative || !AshNative.setMember) return;
+    const m = currentMember();
+    if(m) AshNative.setMember(m.id, m.name || "");
+  }catch(_){ }
+}
+function nativeNotifyClear(){
+  try{ if(window.AshNative && AshNative.clearMember) AshNative.clearMember(); }catch(_){ }
+}
 function logout(){
   if(!confirm("متأكد إنك عايز تسجل الخروج؟")) return;
+  nativeNotifyClear();
   setSession(null); setAdminUnlocked(false);
   navStack.length = 0; go("home");
 }
@@ -995,6 +1007,7 @@ async function doLogin(){
     setPendingReg(null);
     setSession({memberId: m.id});
     await loadAll();
+    nativeNotifySetup();
     navStack.length = 0;
     go("home");
     autoPushSetup();
@@ -6286,6 +6299,7 @@ async function boot(){
   } else { flushScoreQueue(); }
   const s = getSession();
   if(s && s.memberId && !memberById(s.memberId)) setSession(null);
+  nativeNotifySetup();
   document.title = setting("app_name", "أشكانية");
   render();
 }
