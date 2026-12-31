@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-105";
+const APP_VERSION = "2026-12-31-106";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -507,6 +507,7 @@ const SECTIONS = [
   {k:"personalities", t:"رموز وشخصيات", ic:"🌟"},
   {k:"village", t:"معرض القرية", ic:"🏡"},
   {k:"members", t:"الأعضاء", ic:"👥"},
+  {k:"online", t:"متصل الآن", ic:"🟢"},
   {k:"games", t:"الألعاب", ic:"🎮"},
   {k:"mypage", t:"صفحتي الشخصية", ic:"🧾"},
   {k:"notifs", t:"الإشعارات", ic:"🔔"},
@@ -586,11 +587,12 @@ function relTimeAr(t){
   const d = Math.floor(h / 24); if(d < 30) return "منذ " + d + " يوم";
   return fmtDate(new Date(t).toISOString());
 }
+const ONLINE_MS = 180000;
 function presenceHTML(m){
   if(!m || !m.last_seen_at) return "";
   const t = new Date(m.last_seen_at).getTime();
   if(isNaN(t)) return "";
-  if(Date.now() - t < 120000) return `<span style="color:#7dd87d; font-weight:700">🟢 متصل الآن</span>`;
+  if(Date.now() - t < ONLINE_MS) return `<span style="color:#7dd87d; font-weight:700">🟢 متصل الآن</span>`;
   return `<span class="mut">آخر ظهور ${relTimeAr(t)}</span>`;
 }
 let _presenceAt = 0;
@@ -602,6 +604,14 @@ async function touchPresence(){
     await q(sb.from("members").update({last_seen_at: new Date().toISOString()}).eq("id", me.id));
     const mine = (DB.members || []).find(x => x.id === me.id);
     if(mine) mine.last_seen_at = new Date().toISOString();
+  }catch(e){}
+}
+async function refreshPresence(){
+  try{
+    const rows = await q(sb.from("members").select("id, last_seen_at"));
+    const map = {};
+    (rows || []).forEach(r => { map[r.id] = r.last_seen_at; });
+    (DB.members || []).forEach(m => { if(map[m.id] !== undefined) m.last_seen_at = map[m.id]; });
   }catch(e){}
 }
 function render(){
@@ -622,7 +632,7 @@ function render(){
     com_riyadh: () => vCommittee("com_riyadh"), com_village: () => vCommittee("com_village"), com_agri: () => vCommittee("com_agri"), com_housing: () => vCommittee("com_housing"),
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
-    members: vMembersDir, memberPage: vMemberPage, mypage: vMyPage,
+    members: vMembersDir, online: vOnline, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
@@ -2154,6 +2164,13 @@ function vMembersDir(){
   <h2 class="sec">👥 ${esc(secTitle("members"))}</h2>
   <div style="position:sticky; top:0; z-index:40; background:var(--bg); padding:8px 0 10px; margin:-4px 0 2px"><input class="inp" id="dir_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterDir()" style="margin:0"></div>
   <div id="dir_list">${list.map(m => dirRowHTML(m)).join("") || `<div class="card"><div class="empty">ما في أعضاء</div></div>`}</div>`;
+  refreshPresence().then(() => {
+    if(view !== "members") return;
+    const el = document.getElementById("dir_list"); if(!el) return;
+    const l2 = (DB.members || []).filter(m => !m.is_admin_account && (isAdminUnlocked() || m.page_visible !== false));
+    el.innerHTML = l2.map(m => dirRowHTML(m)).join("") || `<div class="card"><div class="empty">ما في أعضاء</div></div>`;
+    if(document.getElementById("dir_q")) filterDir();
+  });
 }
 function dirRowHTML(m){
   return `<div class="card dirrow" data-name="${esc(normKey(m.name))}" style="cursor:pointer" onclick="go('memberPage', '${m.id}')">
@@ -2167,6 +2184,26 @@ function dirRowHTML(m){
 function filterDir(){
   const qv = normKey(document.getElementById("dir_q").value || "");
   document.querySelectorAll(".dirrow").forEach(el => {
+    el.style.display = !qv || (el.dataset.name || "").includes(qv) ? "" : "none";
+  });
+}
+function vOnline(){ renderOnline(); refreshPresence().then(() => { if(view === "online") renderOnline(); }); }
+function renderOnline(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const prevQ = (document.getElementById("onl_q") || {}).value || "";
+  const now = Date.now();
+  const list = (DB.members || []).filter(m => !m.is_admin_account && m.last_seen_at && (now - new Date(m.last_seen_at).getTime() < ONLINE_MS) && (isAdminUnlocked() || m.page_visible !== false));
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🟢 ${esc(secTitle("online"))}</h2>
+  <div style="position:sticky; top:0; z-index:40; background:var(--bg); padding:8px 0 10px; margin:-4px 0 2px"><input class="inp" id="onl_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterOnline()" style="margin:0" value="${esc(prevQ)}"></div>
+  <div class="mut" style="margin:2px 0 10px">المتصلون الآن: <b style="color:#7dd87d">${list.length}</b></div>
+  <div id="onl_list">${list.map(m => dirRowHTML(m)).join("") || `<div class="card"><div class="empty">ما في زول متصل الآن</div></div>`}</div>`;
+  if(prevQ) filterOnline();
+}
+function filterOnline(){
+  const qv = normKey(document.getElementById("onl_q").value || "");
+  document.querySelectorAll("#onl_list .dirrow").forEach(el => {
     el.style.display = !qv || (el.dataset.name || "").includes(qv) ? "" : "none";
   });
 }
@@ -6096,6 +6133,7 @@ async function boot(){
   render();
   touchPresence();
   setInterval(() => { touchPresence(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) touchPresence(); });
   let onlineOk = true;
   try{ await loadAll(); if(!(DB.members || []).length) onlineOk = false; }catch(e){ onlineOk = false; }
   if(!onlineOk){
