@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-98";
+const APP_VERSION = "2026-12-31-99";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1346,7 +1346,7 @@ async function shareApp(){
 function vSections(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
-  const tiles = allSections().filter(s => secVisible(s.k) && (s.k !== "assoc" || assocAllowed(me) || assocMatch(me))).map(s => {
+  const tiles = allSections().filter(s => secVisible(s.k)).map(s => {
     let badge = 0;
     if(s.k === "notifs") badge = me ? notifUnreadCount() : 0;
     if(s.k === "messages") badge = me ? unreadMsgCount() : 0;
@@ -1768,13 +1768,7 @@ function assocLogoHTML(size){
   return `<span style="position:relative; display:inline-block; width:${size}px; height:${size}px; border-radius:50%; border:2px solid var(--gold); background:#fff; overflow:hidden; vertical-align:middle"><span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:34px">🏛️</span><img src="${ASSOC_LOGO}" alt="شعار الرابطة" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover" onerror="this.remove()"></span>`;
 }
 function last9(p){ const d = String(p || "").replace(/\D/g, ""); return d.slice(-9); }
-function assocMatch(me){
-  if(!me) return null;
-  const myPhone = last9(me.phone), myName = normKey(me.name || "");
-  return assocRows().find(r =>
-    (r.phone && myPhone && last9(r.phone) === myPhone) ||
-    (myName && normKey(r.full_name || "") === myName)) || null;
-}
+let _assocClaimId = null;
 function assocSessionRow(){
   const id = sessionStorage.getItem("ash_assoc") || "";
   return id ? assocRows().find(r => r.id === id) || null : null;
@@ -1784,33 +1778,38 @@ function assocAllowed(me){
   if(me && me.id === ADMIN_OWNER_ID) return true;
   return !!assocSessionRow();
 }
-async function assocActivate(){
-  const row = assocMatch(currentMember());
+async function assocClaim(id){
+  const row = assocRows().find(r => r.id === id);
   if(!row) return;
-  const ph = document.getElementById("asc_phone").value.trim();
-  if(!ph) return showMsg("assoc_msg", "رقم الجوال إجباري — لازم تضيف رقمك");
-  if(row.phone && last9(ph) !== last9(row.phone)) return showMsg("assoc_msg", "الرقم دا ما مطابق للرقم المسجل ليك في الكشف — راجع إدارة الرابطة");
-  const p1 = document.getElementById("asc_pin1").value.trim();
-  const p2 = document.getElementById("asc_pin2").value.trim();
-  if(p1.length < 4) return showMsg("assoc_msg", "الرقم السري يكون 4 أرقام على الأقل");
-  if(p1 !== p2) return showMsg("assoc_msg", "الرقم السري والتأكيد ما متطابقين");
+  const ph = document.getElementById("cl_phone").value.trim();
+  if(!ph) return showMsg("assoc_claim_msg", "رقم الجوال إجباري");
+  const p1 = document.getElementById("cl_pin1").value.trim();
+  const p2 = document.getElementById("cl_pin2").value.trim();
+  if(p1.length < 4) return showMsg("assoc_claim_msg", "الرقم السري يكون 4 أرقام على الأقل");
+  if(p1 !== p2) return showMsg("assoc_claim_msg", "الرقم السري والتأكيد ما متطابقين");
   try{
     const h = await sha256(p1);
-    const upd = {pin_hash: h};
-    if(!row.phone) upd.phone = ph;
-    await q(sb.from("assoc_members").update(upd).eq("id", row.id));
-    sessionStorage.setItem("ash_assoc", row.id);
-    await loadAll(); render();
-  }catch(e){ showMsg("assoc_msg", "حدث خطأ: " + e.message); }
+    const nowIso = new Date().toISOString();
+    await q(sb.from("assoc_members").update({phone: ph, pin_hash: h, reg_status: "pending", reg_requested_at: nowIso}).eq("id", id));
+    row.phone = ph; row.pin_hash = h; row.reg_status = "pending"; row.reg_requested_at = nowIso;
+    const meNow = currentMember();
+    if(!meNow || meNow.id !== ADMIN_OWNER_ID)
+      recordNotif("📥 طلب تسجيل جديد في قسم الرابطة", row.full_name + " — " + ph, "assoc", ADMIN_OWNER_ID, "sec:assoc");
+    render();
+  }catch(e){ showMsg("assoc_claim_msg", "حدث خطأ: " + e.message); }
 }
-async function assocLogin(){
-  const row = assocMatch(currentMember());
-  if(!row || !row.pin_hash) return;
+async function assocLogin2(){
+  const ph = document.getElementById("al_phone").value.trim();
+  const pin = document.getElementById("al_pin").value.trim();
+  const row = ph ? assocRows().find(r => r.phone && last9(r.phone) === last9(ph)) : null;
+  if(!row) return showMsg("assoc_login_msg", "الرقم دا ما مسجل في كشف الرابطة");
+  if(row.reg_status === "pending") return showMsg("assoc_login_msg", "طلبك لسه في انتظار موافقة الإدارة (خلال 48 ساعة)");
+  if(row.reg_status === "rejected") return showMsg("assoc_login_msg", "طلب تسجيلك اترفض — راجع إدارة الرابطة");
+  if(row.reg_status !== "approved" || !row.pin_hash) return showMsg("assoc_login_msg", "لسه ما سجلت — ابحث عن اسمك تحت واضغط عليهو عشان تسجل");
   const key = "assoc_fails_" + row.id;
   let rec = {};
   try{ rec = JSON.parse(localStorage.getItem(key) || "{}"); }catch(e){}
-  if(rec.until && Date.now() < rec.until) return showMsg("assoc_msg", "الدخول اتقفل مؤقتاً من المحاولات الغلط — حاول بعد 15 دقيقة");
-  const pin = document.getElementById("asc_pin").value.trim();
+  if(rec.until && Date.now() < rec.until) return showMsg("assoc_login_msg", "الدخول اتقفل مؤقتاً من المحاولات الغلط — حاول بعد 15 دقيقة");
   const h = await sha256(pin);
   if(h === row.pin_hash){
     localStorage.removeItem(key);
@@ -1820,14 +1819,34 @@ async function assocLogin(){
     rec.n = (rec.n || 0) + 1;
     if(rec.n >= 5){ rec.until = Date.now() + 15 * 60000; rec.n = 0; }
     localStorage.setItem(key, JSON.stringify(rec));
-    showMsg("assoc_msg", "الرقم السري غلط");
+    showMsg("assoc_login_msg", "الرقم السري غلط");
   }
+}
+async function assocApprove(id){
+  try{
+    await q(sb.from("assoc_members").update({reg_status: "approved"}).eq("id", id));
+    const row = assocRows().find(r => r.id === id);
+    if(row && row.phone){
+      const appM = (DB.members || []).find(m => last9(m.phone) === last9(row.phone));
+      const meNow = currentMember();
+      if(appM && (!meNow || appM.id !== meNow.id))
+        recordNotif("✅ اتوافق على تسجيلك في رابطة أبو فاطمة", "بقيت تقدر تدخل قسم الرابطة برقم جوالك ورقمك السري", "assoc", appM.id, "sec:assoc");
+    }
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function assocReject(id){
+  if(!confirm("رفض طلب التسجيل دا؟")) return;
+  try{
+    await q(sb.from("assoc_members").update({reg_status: "rejected"}).eq("id", id));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function assocLogout(){ sessionStorage.removeItem("ash_assoc"); render(); }
 async function assocResetPin(id){
   if(!confirm("تصفير الرقم السري للعضو دا؟ حيرجع يفعّل دخولو من جديد")) return;
   try{
-    await q(sb.from("assoc_members").update({pin_hash: null}).eq("id", id));
+    await q(sb.from("assoc_members").update({pin_hash: null, reg_status: "none", reg_requested_at: null}).eq("id", id));
     if(assocSessionRow() && assocSessionRow().id === id) sessionStorage.removeItem("ash_assoc");
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
@@ -1878,43 +1897,28 @@ function vAssoc(){
   const admin = isAdminUnlocked();
   const rows = assocRows();
   if(!assocAllowed(me)){
-    const mrow = assocMatch(me);
-    const headCard = `
-    <div class="card" style="text-align:center; border:1.5px solid var(--gold); background:linear-gradient(160deg, rgba(217,180,91,.16), rgba(217,180,91,.03)); padding:22px 16px">
+    const claimRow = _assocClaimId ? rows.find(r => r.id === _assocClaimId) : null;
+    $app.innerHTML = headHTML() + backBtn() + `
+    <div class="card" style="text-align:center; border:1.5px solid var(--gold); background:linear-gradient(160deg, rgba(217,180,91,.16), rgba(217,180,91,.03)); padding:18px 14px">
       <div>${assocLogoHTML(84)}</div>
       <div style="font-size:20px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("assoc"))}</div>
-      <div class="mut" style="margin-top:3px">قسم خاص بأعضاء رابطة الرياض — بدخول مخصص</div>
-    </div>`;
-    if(mrow && !mrow.pin_hash){
-      $app.innerHTML = headHTML() + backBtn() + headCard + `
-      <div class="card">
-        <b>🔑 تفعيل دخولك لقسم الرابطة</b>
-        <div class="mut" style="line-height:1.9; margin:6px 0">أهلاً بيك <b style="color:var(--gold)">${esc(mrow.full_name)}</b> — اسمك موجود في كشف الرابطة ✓<br>اعمل ليك رقم سري خاص بقسم الرابطة (غير رقم التطبيق)، وبعدو تدخل بيهو طوالي.</div>
-        <label class="f">رقم جوالك (إجباري — زي ما هو مسجل في الكشف)</label><input class="inp" id="asc_phone" inputmode="tel" autocomplete="tel">
-        <label class="f">الرقم السري الجديد (4 أرقام على الأقل)</label><input class="inp" id="asc_pin1" type="password" inputmode="numeric" autocomplete="new-password">
-        <label class="f">أكّد الرقم السري</label><input class="inp" id="asc_pin2" type="password" inputmode="numeric" autocomplete="new-password">
-        ${msgHTML("assoc_msg")}
-        <button class="btn primary block" onclick="assocActivate()">تفعيل الدخول</button>
-      </div>`;
-      return;
-    }
-    if(mrow && mrow.pin_hash){
-      $app.innerHTML = headHTML() + backBtn() + headCard + `
-      <div class="card">
-        <b>🔐 تسجيل دخول أعضاء الرابطة</b>
-        <div class="mut" style="line-height:1.9; margin:6px 0">أهلاً بيك <b style="color:var(--gold)">${esc(mrow.full_name)}</b> — دخّل رقمك السري الخاص بقسم الرابطة.</div>
-        <label class="f">الرقم السري لقسم الرابطة</label><input class="inp" id="asc_pin" type="password" inputmode="numeric" autocomplete="current-password">
-        ${msgHTML("assoc_msg")}
-        <button class="btn primary block" onclick="assocLogin()">دخول</button>
-        <div class="mut" style="margin-top:8px; font-size:12.5px">نسيت رقمك السري؟ راجع إدارة الرابطة عشان تصفّرو ليك وتفعّل من جديد.</div>
-      </div>`;
-      return;
-    }
-    $app.innerHTML = headHTML() + backBtn() + headCard + `
-    <div class="card" style="text-align:center">
-      <div style="font-size:30px">🔒</div>
-      <b>قسم خاص بأعضاء الرابطة</b>
-      <div class="mut" style="line-height:1.9; margin-top:5px">الدخول للقسم دا مسموح فقط للأعضاء المسجلين في كشف رابطة أبناء أبو فاطمة بالرياض.<br>لو إنت عضو في الرابطة ولسه ما اتسجلت في الكشف، راجع إدارة الرابطة عشان تضيف اسمك ورقم جوالك.</div>
+      <div class="mut" style="margin-top:3px">تسجيل ودخول خاص بأعضاء الرابطة</div>
+    </div>
+    <div class="card">
+      <b>🔐 تسجيل دخول أعضاء الرابطة</b>
+      <div class="mut" style="line-height:1.9; margin:6px 0">لو سجلت واتوافق عليك من الإدارة، دخّل رقم جوالك ورقمك السري الخاص بالرابطة.</div>
+      <label class="f">رقم الجوال</label><input class="inp" id="al_phone" inputmode="tel" autocomplete="tel">
+      <label class="f">الرقم السري للرابطة</label><input class="inp" id="al_pin" type="password" inputmode="numeric" autocomplete="current-password">
+      ${msgHTML("assoc_login_msg")}
+      <button class="btn primary block" onclick="assocLogin2()">دخول</button>
+    </div>
+    <div class="card">
+      <b>📝 أول مرة؟ سجّل اسمك</b>
+      <div class="mut" style="line-height:1.9; margin:6px 0">ابحث عن اسمك في الكشف تحت واضغط عليهو — حتفتح ليك خانات التسجيل (رقم الجوال والرقم السري)، وبعدها بتنتظر موافقة الإدارة خلال 48 ساعة.</div>
+      <input class="inp" id="assoc_q" placeholder="🔍 ابحث عن اسمك في الكشف…" oninput="filterAssoc()">
+      <div id="assocNoRes" class="card" style="display:none; margin-top:8px"><div class="empty">اسمك ما ظهر في الكشف — راجع إدارة الرابطة</div></div>
+      ${claimRow ? assocClaimHTML(claimRow) : ""}
+      <div style="margin-top:8px">${rows.map((r, i) => assocPublicRowHTML(r, i + 1)).join("") || `<div class="empty">الكشف لسه ما نزل</div>`}</div>
     </div>`;
     return;
   }
@@ -1937,7 +1941,7 @@ function vAssoc(){
   ${admin ? `<div class="card">
     <b>${editRow ? "✏️ تعديل عضو" : "➕ إضافة عضو للكشف"}</b>
     <label class="f">الاسم الكامل</label><input class="inp" id="as_name" value="${editRow ? esc(editRow.full_name) : ""}">
-    <label class="f">رقم الجوال (إجباري)</label><input class="inp" id="as_phone" value="${editRow ? esc(editRow.phone || "") : ""}" inputmode="tel">
+    <label class="f">رقم الجوال (اختياري — العضو بيضيفو بنفسو عند تسجيلو)</label><input class="inp" id="as_phone" value="${editRow ? esc(editRow.phone || "") : ""}" inputmode="tel">
     <label class="f">حالة العضو</label><select class="inp" id="as_status">${ASSOC_STATUSES.map(s => `<option value="${s.v}" ${editRow && (editRow.status || "غير مسدد") === s.v ? "selected" : ""}>${s.ic} ${s.v}</option>`).join("")}</select>
     <label class="f">ملاحظة (اختياري — للإدارة فقط)</label><input class="inp" id="as_note" value="${editRow ? esc(editRow.note || "") : ""}">
     ${msgHTML("assoc_msg")}
@@ -1945,6 +1949,14 @@ function vAssoc(){
     ${editRow ? `<button class="btn block" style="margin-top:6px" onclick="_assocEditId = null; render()">إلغاء التعديل</button>` : ""}
     ${rows.length ? `<button class="btn block" style="margin-top:6px" onclick="copyAssocRoster()">📋 نسخ الكشف (أسماء مرقمة)</button>` : ""}
   </div>` : ""}
+  ${admin ? (() => { const pend = rows.filter(r => r.reg_status === "pending"); return pend.length ? `<div class="card" style="border:1.5px solid #e8b34b">
+    <b>📥 طلبات تسجيل الرابطة (${pend.length})</b>
+    ${pend.map(r => { const hrs = r.reg_requested_at ? (Date.now() - new Date(r.reg_requested_at).getTime()) / 3600000 : 0; return `<div class="rowflex" style="padding:6px 0; border-bottom:1px solid var(--line)">
+      <div style="flex:1; min-width:0"><b>${esc(r.full_name)}</b><div class="mut" style="font-size:12.5px">${esc(r.phone || "")}${r.reg_requested_at ? " · من " + relTimeAr(r.reg_requested_at) : ""}${hrs >= 48 ? ` <span style="color:#e06c5b; font-weight:700">⚠️ تجاوز 48 ساعة</span>` : ""}</div></div>
+      <button class="btn small primary" style="flex:none" onclick="assocApprove('${r.id}')">✅ موافقة</button>
+      <button class="btn small danger" style="flex:none" onclick="assocReject('${r.id}')">رفض</button>
+    </div>`; }).join("")}
+  </div>` : ""; })() : ""}
   ${admin && _assocWarnId ? (() => { const wr = rows.find(r => r.id === _assocWarnId); return wr ? `<div class="card" style="border:1.5px solid #e8b34b">
     <b>⚠️ إصدار إنذار — ${esc(wr.full_name)}</b>
     <label class="f">نوع الإنذار</label><select class="inp" id="aw_level"><option value="إنذار أول">إنذار أول</option><option value="إنذار أخير">إنذار أخير</option></select>
@@ -1964,6 +1976,28 @@ function vAssoc(){
   ${(() => { const shownRows = _assocFilter === "all" ? rows : _assocFilter === "warned" ? rows.filter(r => assocWarnsOf(r.id).length) : rows.filter(r => (r.status || "غير مسدد") === _assocFilter);
     return shownRows.map(r => assocRowHTML(r, rows.indexOf(r) + 1, admin)).join("") || `<div class="card"><div class="empty">${rows.length ? "لا يوجد أعضاء في القسم دا" : "الكشف فاضي هسي — الإدارة حتضيف الأسماء قريباً بإذن الله"}</div></div>`; })()}`;
 }
+function assocPublicRowHTML(r, n){
+  return `<div class="card assocrow" data-search="${esc(normKey(r.full_name))}" style="padding:10px 12px; cursor:pointer" onclick="_assocClaimId = '${r.id}'; render(); window.scrollTo(0, 0)">
+    <div class="rowflex">
+      <span style="flex:none; width:34px; height:34px; border-radius:50%; background:rgba(217,180,91,.14); border:1.5px solid var(--gold); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-weight:800">${n}</span>
+      <div style="flex:1; min-width:0"><b style="font-size:15.5px">${esc(r.full_name)}</b></div>
+      <span class="mut" style="flex:none; font-size:12.5px">${r.reg_status === "approved" ? "✅ مسجل" : r.reg_status === "pending" ? "⏳ بانتظار الموافقة" : "اضغط للتسجيل ‹"}</span>
+    </div></div>`;
+}
+function assocClaimHTML(r){
+  if(r.reg_status === "approved") return `<div class="card" style="border:1.5px solid #7dd87d; margin-top:8px"><b>${esc(r.full_name)}</b><div class="mut" style="line-height:1.9; margin-top:4px">إنت مسجل ومعتمد ✅ — سجّل دخولك من خانة الدخول فوق برقم جوالك ورقمك السري.</div><button class="btn block" style="margin-top:6px" onclick="_assocClaimId = null; render()">إغلاق</button></div>`;
+  if(r.reg_status === "pending") return `<div class="card" style="border:1.5px solid #e8b34b; margin-top:8px"><b>${esc(r.full_name)}</b><div class="mut" style="line-height:1.9; margin-top:4px">⏳ طلب تسجيلك مرسل ولسه في انتظار موافقة الإدارة — الموافقة بتتم خلال 48 ساعة بإذن الله.</div><button class="btn block" style="margin-top:6px" onclick="_assocClaimId = null; render()">إغلاق</button></div>`;
+  return `<div class="card" style="border:1.5px solid var(--gold); margin-top:8px">
+    <b>📝 تسجيل — ${esc(r.full_name)}</b>
+    <label class="f">رقم جوالك (إجباري)</label><input class="inp" id="cl_phone" inputmode="tel" autocomplete="tel" value="${esc(r.phone || "")}">
+    <label class="f">اعمل رقم سري خاص بالرابطة (4 أرقام على الأقل)</label><input class="inp" id="cl_pin1" type="password" inputmode="numeric" autocomplete="new-password">
+    <label class="f">أكّد الرقم السري</label><input class="inp" id="cl_pin2" type="password" inputmode="numeric" autocomplete="new-password">
+    ${msgHTML("assoc_claim_msg")}
+    <button class="btn primary block" onclick="assocClaim('${r.id}')">إرسال طلب التسجيل</button>
+    <button class="btn block" style="margin-top:6px" onclick="_assocClaimId = null; render()">إلغاء</button>
+    <div class="mut" style="margin-top:6px; font-size:12.5px">بعد الإرسال بتنتظر موافقة الإدارة (خلال 48 ساعة)، وبعدها تدخل برقم جوالك ورقمك السري.</div>
+  </div>`;
+}
 function assocRowHTML(r, n, admin){
   return `<div class="card assocrow" data-search="${esc(normKey(r.full_name))} ${esc(r.phone || "")}" style="padding:10px 12px">
     <div class="rowflex">
@@ -1972,7 +2006,7 @@ function assocRowHTML(r, n, admin){
       ${r.phone ? `<div class="mut" style="font-size:12.5px">${esc(r.phone)}</div>` : ""}
       <div style="margin-top:3px"><span style="display:inline-block; font-size:12px; font-weight:700; color:${assocStatusMeta(r.status).c}; border:1px solid ${assocStatusMeta(r.status).c}; border-radius:999px; padding:0 9px">${assocStatusMeta(r.status).ic} ${esc(r.status || "غير مسدد")}</span>${(() => { const ws = assocWarnsOf(r.id); return ws.length ? ` <span style="display:inline-block; font-size:12px; font-weight:700; color:#e8b34b; border:1px solid #e8b34b; border-radius:999px; padding:0 9px">⚠️ ${esc(ws[ws.length - 1].level)} (${ws.length})</span>` : ""; })()}</div>
       ${admin && r.note ? `<div class="mut" style="font-size:12.5px">${esc(r.note)}</div>` : ""}
-      ${admin ? `<div style="font-size:12px; margin-top:2px">${r.pin_hash ? `<span style="color:#7dd87d">✅ مفعّل الدخول</span> <button class="btn small" onclick="assocResetPin('${r.id}')">تصفير الرقم السري</button>` : `<span class="mut">⏳ لسه ما فعّل دخولو</span>`}</div>` : ""}
+      ${admin ? `<div style="font-size:12px; margin-top:2px">${r.reg_status === "approved" ? `<span style="color:#7dd87d">✅ مسجل ومعتمد</span> <button class="btn small" onclick="assocResetPin('${r.id}')">تصفير الرقم السري</button>` : r.reg_status === "pending" ? `<span style="color:#e8b34b">⏳ طلب تسجيل بانتظار الموافقة</span>` : r.reg_status === "rejected" ? `<span style="color:#e06c5b">🚫 طلبو مرفوض</span>` : `<span class="mut">⏳ لسه ما سجل</span>`}</div>` : ""}
       </div>
       ${r.phone ? `<a class="btn small gold" style="flex:none" href="tel:${esc(r.phone)}">📞</a>` : ""}
       ${admin ? `<button class="btn small" style="flex:none" onclick="_assocWarnId = '${r.id}'; render(); window.scrollTo(0, 0)">⚠️ إنذار</button><button class="btn small" style="flex:none" onclick="_assocEditId = '${r.id}'; render(); window.scrollTo(0, 0)">✏️</button><button class="btn small danger" style="flex:none" onclick="delAssocMember('${r.id}')">🗑️</button>` : ""}
@@ -1995,13 +2029,12 @@ async function saveAssocMember(){
     const phone = document.getElementById("as_phone").value.trim();
     const note = document.getElementById("as_note").value.trim();
     if(!name) return showMsg("assoc_msg", "اكتب اسم العضو");
-    if(!phone) return showMsg("assoc_msg", "رقم الجوال إجباري — ما بينفع تسجيل عضو بدون رقمو");
     const status = document.getElementById("as_status").value;
     if(_assocEditId){
-      await q(sb.from("assoc_members").update({full_name: name, phone: phone, note: note || null, status: status}).eq("id", _assocEditId));
+      await q(sb.from("assoc_members").update({full_name: name, phone: phone || null, note: note || null, status: status}).eq("id", _assocEditId));
     } else {
       const mx = assocRows().reduce((a, r) => Math.max(a, r.sort_order || 0), 0);
-      await q(sb.from("assoc_members").insert({full_name: name, phone: phone, note: note || null, status: status, sort_order: mx + 1}));
+      await q(sb.from("assoc_members").insert({full_name: name, phone: phone || null, note: note || null, status: status, sort_order: mx + 1}));
     }
     _assocEditId = null;
     await loadAll(); render();
