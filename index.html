@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-90";
+const APP_VERSION = "2026-12-31-91";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -636,9 +636,9 @@ function updateChrome(){
     const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
     bar.innerHTML =
       item("🏠", "الرئيسية", "tabGo('home')", view === "home", 0) +
-      item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage","magazine"].includes(view), 0) +
-      item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) +
-      item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) +
+      (setting("tabbar_show_sections", "1") !== "0" ? item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage","magazine"].includes(view), 0) : "") +
+      (setting("tabbar_show_notifs", "1") !== "0" ? item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) : "") +
+      (setting("tabbar_show_messages", "1") !== "0" ? item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) : "") +
       (setting("tabbar_fifth", "magazine") === "mypage"
         ? item("👤", "صفحتي", "tabGo('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0)
         : item("📖", "المجلة", "tabGo('magazine')", view === "magazine", 0));
@@ -5447,14 +5447,29 @@ function adminSetupHTML(){
   </div>
   <div class="card">
     <b>📱 الشريط السفلي</b>
-    <p class="mut" style="line-height:1.9">التبويب الخامس في الشريط التحت — اختر يودي وين:</p>
-    <label class="f">التبويب الخامس</label>
+    <p class="mut" style="line-height:1.9">تحكم في تبويبات الشريط التحت كلها — «الرئيسية» ثابتة دايماً عشان الأعضاء ما يضيعوا:</p>
+    <label class="f">🗂️ الأقسام</label>
+    <select class="inp" id="tabbar_sections">
+      <option value="1" ${setting("tabbar_show_sections", "1") !== "0" ? "selected" : ""}>إظهار</option>
+      <option value="0" ${setting("tabbar_show_sections", "1") === "0" ? "selected" : ""}>إخفاء</option>
+    </select>
+    <label class="f">🔔 الإشعارات</label>
+    <select class="inp" id="tabbar_notifs">
+      <option value="1" ${setting("tabbar_show_notifs", "1") !== "0" ? "selected" : ""}>إظهار</option>
+      <option value="0" ${setting("tabbar_show_notifs", "1") === "0" ? "selected" : ""}>إخفاء</option>
+    </select>
+    <label class="f">✉️ الرسائل</label>
+    <select class="inp" id="tabbar_messages">
+      <option value="1" ${setting("tabbar_show_messages", "1") !== "0" ? "selected" : ""}>إظهار</option>
+      <option value="0" ${setting("tabbar_show_messages", "1") === "0" ? "selected" : ""}>إخفاء</option>
+    </select>
+    <label class="f">التبويب الأخير</label>
     <select class="inp" id="tabbar_fifth">
       <option value="magazine" ${setting("tabbar_fifth", "magazine") === "magazine" ? "selected" : ""}>📖 المجلة</option>
       <option value="mypage" ${setting("tabbar_fifth", "magazine") === "mypage" ? "selected" : ""}>👤 صفحتي</option>
     </select>
     ${msgHTML("tabbar_msg")}
-    <button class="btn primary block" onclick="saveTabbarFifth()">حفظ</button>
+    <button class="btn primary block" onclick="saveTabbar()">حفظ</button>
   </div>
   <div class="card">
     <b>📝 اسم التطبيق وسطر التعريف</b>
@@ -5520,10 +5535,14 @@ function gateModeChange(){
   const v = document.getElementById("gate_mode").value;
   document.getElementById("gate_members").style.display = v === "selected" ? "block" : "none";
 }
-async function saveTabbarFifth(){
-  const v = document.getElementById("tabbar_fifth").value;
-  try{ await saveSetting("tabbar_fifth", v); await loadAll(); render(); showMsg("tabbar_msg", "تم الحفظ ✅ — الشريط اتحدّث"); }
-  catch(e){ showMsg("tabbar_msg", "حدث خطأ: " + e.message); }
+async function saveTabbar(){
+  try{
+    await saveSetting("tabbar_show_sections", document.getElementById("tabbar_sections").value);
+    await saveSetting("tabbar_show_notifs", document.getElementById("tabbar_notifs").value);
+    await saveSetting("tabbar_show_messages", document.getElementById("tabbar_messages").value);
+    await saveSetting("tabbar_fifth", document.getElementById("tabbar_fifth").value);
+    await loadAll(); render(); showMsg("tabbar_msg", "تم الحفظ ✅ — الشريط اتحدّث");
+  }catch(e){ showMsg("tabbar_msg", "حدث خطأ: " + e.message); }
 }
 async function saveAdminGate(){
   try{
