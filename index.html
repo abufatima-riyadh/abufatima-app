@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-91";
+const APP_VERSION = "2026-12-31-92";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -571,6 +571,32 @@ function brandHTML(){
 }
 function headHTML(){
   return offlineBannerHTML();
+}
+function relTimeAr(t){
+  const s = Math.max(1, Math.floor((Date.now() - t) / 1000));
+  if(s < 60) return "قبل لحظات";
+  const m = Math.floor(s / 60); if(m < 60) return "منذ " + m + " دقيقة";
+  const h = Math.floor(m / 60); if(h < 24) return "منذ " + h + " ساعة";
+  const d = Math.floor(h / 24); if(d < 30) return "منذ " + d + " يوم";
+  return fmtDate(new Date(t).toISOString());
+}
+function presenceHTML(m){
+  if(!m || !m.last_seen_at) return "";
+  const t = new Date(m.last_seen_at).getTime();
+  if(isNaN(t)) return "";
+  if(Date.now() - t < 120000) return `<span style="color:#7dd87d; font-weight:700">🟢 متصل الآن</span>`;
+  return `<span class="mut">آخر ظهور ${relTimeAr(t)}</span>`;
+}
+let _presenceAt = 0;
+async function touchPresence(){
+  try{
+    const me = currentMember(); if(!me) return;
+    if(Date.now() - _presenceAt < 45000) return;
+    _presenceAt = Date.now();
+    await q(sb.from("members").update({last_seen_at: new Date().toISOString()}).eq("id", me.id));
+    const mine = (DB.members || []).find(x => x.id === me.id);
+    if(mine) mine.last_seen_at = new Date().toISOString();
+  }catch(e){}
 }
 function render(){
   if(!sb){ $app.innerHTML = `<div class="apphead">${emblemHTML("")}<h1>أشكانية</h1></div><div class="card"><div class="empty">التطبيق غير متصل بقاعدة البيانات حالياً — حاول بعد قليل.</div></div>`; return; }
@@ -1746,6 +1772,7 @@ function dirRowHTML(m){
     <div class="rowflex">${avatarHTML(m)}
       <div style="flex:1"><b>${esc(m.name)}</b>
       ${m.bio ? `<div class="mut" style="white-space:pre-wrap">${esc(m.bio.slice(0, 90))}${m.bio.length > 90 ? "…" : ""}</div>` : `<div class="mut">عضو في أشكانية</div>`}
+      ${presenceHTML(m) ? `<div style="font-size:12px; margin-top:2px">${presenceHTML(m)}</div>` : ""}
       </div><span style="color:var(--muted)">‹</span>
     </div></div>`;
 }
@@ -1805,6 +1832,7 @@ function renderMemberPage(id){
       <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
       ${bioHTML(m)}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
+      ${!mine && presenceHTML(m) ? `<div style="font-size:12.5px; margin-top:3px">${presenceHTML(m)}</div>` : ""}
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">
         ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}" onclick="logCall('${m.id}')">📞 مكالمة</a>` : ""}
         ${!mine && me ? `<button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button>` : ""}
@@ -3116,7 +3144,7 @@ function vChat(){
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
       <button class="backlink" style="padding:6px 13px; flex:none" onclick="backTo('messages')">→ رجوع</button>
-      <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${esc(partner.name)}</b></div>
+      <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<span style="min-width:0"><b style="color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${esc(partner.name)}</b>${presenceHTML(partner) ? `<div style="font-size:11.5px; line-height:1.35">${presenceHTML(partner)}</div>` : ""}</span></div>
       ${partner.phone ? `<a class="btn small gold" style="padding:6px 10px; flex:none" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')" aria-label="مكالمة">📞</a>` : ""}
       ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff; padding:6px 10px; flex:none" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener" aria-label="واتساب">💬</a>` : ""}
       <button class="btn small" onclick="toggleChatMenu()">☰</button>
@@ -5675,6 +5703,8 @@ async function changeAdminPin(){
 /* ================= الإقلاع ================= */
 async function boot(){
   render();
+  touchPresence();
+  setInterval(() => { touchPresence(); }, 60000);
   let onlineOk = true;
   try{ await loadAll(); if(!(DB.members || []).length) onlineOk = false; }catch(e){ onlineOk = false; }
   if(!onlineOk){
