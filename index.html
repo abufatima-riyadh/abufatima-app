@@ -192,7 +192,8 @@ const LS = {
   session: "af_session",        // جلسة الدخول على هذا الجهاز (نفس مفتاح النسخة السابقة لاستمرارية الجلسات)
   lock:    "af_lock",           // محاولات الدخول الخاطئة (قفل 15 دقيقة)
   pending: "ash_pending",       // طلب التسجيل المرسل من هذا الجهاز
-  notifSeen: "notifSeenAt"
+  notifSeen: "notifSeenAt",
+  statusSeen: "af_status_seen"
 };
 const ADMIN_NAME = "إدارة أشكانية";
 
@@ -278,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-109";
+const APP_VERSION = "2026-12-31-110";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2647,21 +2648,37 @@ function activeStatuses(){
 function statusFaceHTML(m, size){
   return m.photo_url ? `<img src="${esc(m.photo_url)}" alt="" style="width:${size}px; height:${size}px; object-fit:cover; border-radius:50%; display:block">` : `<div style="width:${size}px; height:${size}px; border-radius:50%; background:#2a6f4e; color:#fff; display:flex; align-items:center; justify-content:center; font-size:${Math.round(size * 0.42)}px; font-weight:800">${esc((m.name || "ع").trim().charAt(0))}</div>`;
 }
+function statusSeenMap(){ try{ return JSON.parse(localStorage.getItem(LS.statusSeen) || "{}"); }catch(_){ return {}; } }
+function markStatusSeen(memberId){
+  const map = statusSeenMap();
+  activeStatuses().filter(x => x.member_id === memberId).forEach(x => { map[x.id] = Date.now(); });
+  const cut = Date.now() - 48 * 3600 * 1000;
+  Object.keys(map).forEach(k => { if(map[k] < cut) delete map[k]; });
+  try{ localStorage.setItem(LS.statusSeen, JSON.stringify(map)); }catch(_){ }
+}
+function statusUnseen(memberId){
+  const map = statusSeenMap();
+  return activeStatuses().some(x => x.member_id === memberId && !map[x.id]);
+}
 function statusRowHTML(me){
   const act = activeStatuses();
   const ids = [];
   act.forEach(x => { if(!ids.includes(x.member_id)) ids.push(x.member_id); });
-  const ordered = [me.id, ...ids.filter(id => id !== me.id)];
+  const others = ids.filter(id => id !== me.id);
+  others.sort((a, b) => (statusUnseen(b) ? 1 : 0) - (statusUnseen(a) ? 1 : 0));
+  const ordered = [me.id, ...others];
   const circles = ordered.map(id => {
     const m = memberById(id); if(!m) return "";
     const mine = id === me.id;
     const has = ids.includes(id);
+    const unseen = !mine && has && statusUnseen(id);
     return `<div style="text-align:center; width:72px; flex:0 0 auto; cursor:pointer" onclick="${has ? `go('status', '${id}')` : "go('statusAdd')" }">
-      <div style="width:62px; height:62px; margin:0 auto; border-radius:50%; padding:3px; border:2.5px solid ${has ? "var(--gold)" : "var(--line)"}; position:relative; box-sizing:border-box">
+      <div style="width:62px; height:62px; margin:0 auto; border-radius:50%; padding:3px; border:${unseen ? "3px solid var(--gold)" : "2.5px solid " + (has && !mine ? "rgba(255,255,255,.30)" : has ? "var(--gold)" : "var(--line)")}; ${unseen ? "box-shadow:0 0 10px rgba(212,175,55,.5);" : ""} position:relative; box-sizing:border-box">
         ${statusFaceHTML(m, 51)}
         ${mine ? `<span style="position:absolute; bottom:-2px; inset-inline-end:-2px; width:20px; height:20px; border-radius:50%; background:var(--gold); color:#221a04; font-size:15px; font-weight:900; line-height:20px; border:2px solid var(--bg)">+</span>` : ""}
+        ${unseen ? `<span style="position:absolute; top:-4px; inset-inline-start:-6px; background:var(--gold); color:#221a04; font-size:9.5px; font-weight:800; border-radius:999px; padding:1px 6px; border:2px solid var(--bg)">جديد</span>` : ""}
       </div>
-      <div style="font-size:11.5px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${mine ? "حالتك" : esc((m.name || "").split(" ")[0])}</div>
+      <div style="font-size:11.5px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${!mine && has && !unseen ? "color:var(--mut)" : ""} ${unseen ? "font-weight:800" : ""}">${mine ? "حالتك" : esc((m.name || "").split(" ")[0])}</div>
     </div>`;
   }).join("");
   return `<h2 class="sec">⭕ الحالات</h2>
@@ -2673,6 +2690,7 @@ function vStatus(){
   const m = memberById(viewArg);
   if(!m){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">العضو غير موجود</div></div>`; return; }
   const mine = m.id === me.id;
+  if(!mine) markStatusSeen(m.id);
   const list = activeStatuses().filter(x => x.member_id === m.id);
   $app.innerHTML = headHTML() + backBtn() + `
   <div class="card"><div class="rowflex"><div style="display:flex; gap:10px; align-items:center; cursor:pointer" onclick="go('${mine ? "mypage" : "memberPage"}', '${m.id}')">${avatarHTML(m)}<div><b style="font-size:16.5px">${esc(m.name)}</b><div class="mut" style="font-size:12px">${list.length} حالة نشطة</div></div></div>
