@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-113";
+const APP_VERSION = "2026-12-31-114";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2356,8 +2356,9 @@ function notifAct(n){
 }
 function notifRowsFor(me){
   const rows = [];
+  const seeAll = isAdminUnlocked() && me && me.id === ADMIN_OWNER_ID;
   (DB.notifs || []).forEach(n => {
-    if(n.member_id == null || (me && n.member_id === me.id)) rows.push({t: n.title, b: n.body, at: n.created_at, act: notifAct(n)});
+    if(n.member_id == null || (me && n.member_id === me.id) || seeAll) rows.push({t: n.title, b: n.body, at: n.created_at, act: notifAct(n)});
   });
   const hasNotif = (b, at) => (DB.notifs || []).some(n => n.body === b && Math.abs(new Date(n.created_at) - new Date(at)) < 600000);
   (DB.announcements || []).filter(a => !a.deleted_at).forEach(a => { if(!hasNotif(a.title, a.created_at)) rows.push({t: "📢 " + (a.title || "خبر جديد"), b: a.body || "", at: a.created_at, act: "go('announcements')"}); });
@@ -4327,7 +4328,9 @@ async function submitComplaint(){
   try{
     await q(sb.from("complaints").insert({member_id: me.id, member_name: me.name, body}));
     try{
-      const targets = [ADMIN_OWNER_ID].filter(id => id && id !== me.id);
+      let gateIds = [];
+      try{ gateIds = JSON.parse(setting("admin_gate_members", "[]") || "[]"); }catch(_){ }
+      const targets = [...new Set([ADMIN_OWNER_ID, ...gateIds])].filter(id => id && id !== me.id);
       const phones = [];
       targets.forEach(tid => {
         recordNotif("💬 شكوى/ملاحظة جديدة", me.name + ": " + body.slice(0, 60), "complaint", tid, "admin:complaints");
