@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-81";
+const APP_VERSION = "2026-12-31-82";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -450,7 +450,7 @@ document.addEventListener("touchend", e => {
   if(i < 0) return;
   const j = dx < 0 ? i + 1 : i - 1;
   if(j < 0 || j >= TAB_ORDER.length) return;
-  go(TAB_ORDER[j]);
+  tabGo(TAB_ORDER[j]);
 }, {passive: true});
 }
 function stampDelivered(){
@@ -538,14 +538,20 @@ function go(v, arg, isBack){
     _lockTarget = {v, arg};
     v = "chatLock"; arg = undefined;
   }
-  if(!isBack && view !== v) navStack.push({view, viewArg});
+  if(!isBack && view !== v && !TRANSIENT_VIEWS.includes(view)){
+    const _top = navStack[navStack.length - 1];
+    if(!_top || _top.view !== view || _top.viewArg !== viewArg) navStack.push({view, viewArg});
+  }
   view = v; if(arg !== undefined) viewArg = arg;
   render();
   window.scrollTo(0, 0);
 }
+const TRANSIENT_VIEWS = ["login", "register", "chatLock"];
+function tabGo(v){ navStack.length = 0; go(v, undefined, true); }
 function goBack(){
-  const prev = navStack.pop();
-  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); }
+  let prev = navStack.pop();
+  while(prev && TRANSIENT_VIEWS.includes(prev.view)) prev = navStack.pop();
+  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); window.scrollTo(0, 0); }
   else go("home");
 }
 function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" ? `<div style="margin:0 0 8px"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
@@ -624,11 +630,11 @@ function updateChrome(){
     const nM = me && !chatPriv().hideBadges ? unreadMsgCount() : 0;
     const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
     bar.innerHTML =
-      item("🏠", "الرئيسية", "go('home')", view === "home", 0) +
-      item("🗂️", "الأقسام", "go('sections')", !["home","notifs","messages","chat","mypage"].includes(view), 0) +
-      item("🔔", "الإشعارات", "go('notifs')", view === "notifs", nN) +
-      item("✉️", "الرسائل", "go('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) +
-      item("👤", "صفحتي", "go('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0);
+      item("🏠", "الرئيسية", "tabGo('home')", view === "home", 0) +
+      item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage"].includes(view), 0) +
+      item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) +
+      item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) +
+      item("👤", "صفحتي", "tabGo('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0);
     bar.style.display = "flex";
     document.body.classList.add("hasbar");
   } else {
@@ -928,6 +934,7 @@ async function doLogin(){
     setPendingReg(null);
     setSession({memberId: m.id});
     await loadAll();
+    navStack.length = 0;
     go("home");
     autoPushSetup();
   }catch(e){ showMsg("l_msg", "حدث خطأ: " + e.message); }
