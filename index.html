@@ -274,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-72";
+const APP_VERSION = "2026-12-31-73";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -977,7 +977,8 @@ async function toggleReact(kind, id, emoji){
       const owner = itemOwnerId(kind, id);
       if(owner && owner !== me.id) notifyInteract(owner, "❤️ تفاعل جديد", me.name + " تفاعل مع منشورك بـ " + emoji);
     }
-    await loadAll(); render();
+    try{ await loadAll(); }catch(_){ }
+    render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function itemOwnerId(kind, id){
@@ -1013,7 +1014,8 @@ async function toggleCReact(kind, commentId, emoji){
     for(const r of mine) await q(sb.from("comment_reactions").delete().eq("id", r.id));
     if(!mine.some(r => r.emoji === emoji))
       await q(sb.from("comment_reactions").insert({kind, comment_id: commentId, member_id: me.id, emoji}));
-    await loadAll(); render();
+    try{ await loadAll(); }catch(_){ }
+    render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function oneCommentHTML(kind, item, c, isReply){
