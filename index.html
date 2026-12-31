@@ -276,7 +276,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-87";
+const APP_VERSION = "2026-12-31-88";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1860,7 +1860,6 @@ function notifRowsFor(me){
   const hasNotif = (b, at) => (DB.notifs || []).some(n => n.body === b && Math.abs(new Date(n.created_at) - new Date(at)) < 600000);
   (DB.announcements || []).filter(a => !a.deleted_at).forEach(a => { if(!hasNotif(a.title, a.created_at)) rows.push({t: "📢 " + (a.title || "خبر جديد"), b: a.body || "", at: a.created_at, act: "go('announcements')"}); });
   (DB.condol || []).filter(c => !c.deleted_at).forEach(c => { const b = "تعزية جديدة: " + (c.deceased_name || ""); if(!hasNotif(b, c.created_at)) rows.push({t: "🕊️ تعزية", b: "تعزية: " + (c.deceased_name || "") + (c.body ? "\n" + c.body : ""), at: c.created_at, act: "go('condolences')"}); });
-  (DB.magazine || []).filter(p => !p.deleted_at).forEach(mp => { const b = (mp.author_name ? mp.author_name + ": " : "") + (mp.title || "مقال جديد"); if(!hasNotif(b, mp.created_at)) rows.push({t: "📚 مقال جديد في مجلة أشكانية", b, at: mp.created_at, act: "go('magazine')"}); });
   (DB.pers || []).filter(p => !p.deleted_at).forEach(pp => { if(!hasNotif(pp.name, pp.created_at)) rows.push({t: "🌟 رموز وشخصيات — شخصية جديدة", b: pp.name || "", at: pp.created_at, act: "go('personalities')"}); });
   (DB.media || []).filter(x => !x.deleted_at).forEach(mi => { const b = mi.title || "تمت إضافة صورة / فيديو جديد"; if(!hasNotif(b, mi.created_at)) rows.push({t: "📸 جديد في المعرض", b, at: mi.created_at, act: "go('village')"}); });
   rows.sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -1882,6 +1881,7 @@ function vNotifs(){
   <h2 class="sec">🔔 ${esc(secTitle("notifs"))}</h2>
   ${rows.length ? rows.slice(0, 100).map(n => `<div class="card" ${n.act ? `onclick="${n.act}" style="cursor:pointer"` : ""}><b>${esc(n.t)}</b>${n.act ? `<span class="mut" style="float:left; font-size:12px">افتح ‹</span>` : ""}${n.b ? `<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc(n.b)}</div>` : ""}<div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(n.at)}</div></div>`).join("")
   : `<div class="card"><div class="empty">ما في إشعارات لسه — أي جديد بيصلك هنا وبيتحفظ تقدر ترجع ليهو أي وقت.</div></div>`}`;
+  try{ updateChrome(); syncAppBadge(); }catch(e){}
 }
 
 /* ================= الرسائل ================= */
