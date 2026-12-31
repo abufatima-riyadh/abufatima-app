@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-101";
+const APP_VERSION = "2026-12-31-102";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -340,7 +340,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings, assocPosts] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -368,12 +368,13 @@ async function loadAll(){
     ord("game_scores", "created_at"),
     ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at"), ord("statuses", "created_at"),
     ord("assoc_members", "sort_order", true),
-    ord("assoc_warnings", "created_at")
+    ord("assoc_warnings", "created_at"),
+    ord("assoc_posts", "created_at")
   ]);
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings};
+        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, assocMembers, assocWarnings, assocPosts};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   maybeAutoAppPost();
@@ -1766,9 +1767,9 @@ async function delMediaItem(id){
 
 /* ================= دليل الأعضاء ================= */
 /* ===== رابطة أبناء أبو فاطمة بالرياض — كشف الأعضاء (بدون أي أرصدة) ===== */
-const ASSOC_LOGO = "https://coavdbfqxbfhdzmezrkm.supabase.co/storage/v1/object/public/media/covers/assoc-logo.png";
+const ASSOC_LOGO = "https://coavdbfqxbfhdzmezrkm.supabase.co/storage/v1/object/public/media/covers/assoc-logo-round.png";
 function assocLogoHTML(size){
-  return `<span style="position:relative; display:inline-block; width:${size}px; height:${size}px; border-radius:50%; border:2px solid var(--gold); background:#fff; overflow:hidden; vertical-align:middle"><span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:34px">🏛️</span><img src="${ASSOC_LOGO}" alt="شعار الرابطة" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.26)" onerror="this.remove()"></span>`;
+  return `<span style="position:relative; display:inline-block; width:${size}px; height:${size}px; border-radius:50%; border:2px solid var(--gold); background:transparent; overflow:hidden; vertical-align:middle"><span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:34px">🏛️</span><img src="${ASSOC_LOGO}" alt="شعار الرابطة" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover" onerror="this.remove()"></span>`;
 }
 function assocCoverHTML(sub){
   const cover = setting("cover_image", "");
@@ -1876,6 +1877,52 @@ const ASSOC_STATUSES = [
 function assocStatusMeta(v){ return ASSOC_STATUSES.find(s => s.v === v) || ASSOC_STATUSES[1]; }
 let _assocFilter = "all";
 let _assocWarnId = null;
+const ASSOC_COMMITTEE_DEFAULT = [
+  ["الرئيس", "عبدالرسول"], ["نائب الرئيس", "محمد عبدالعزيز"], ["السكرتير", "سمؤل"],
+  ["أمين المال", "أبو السعود"], ["نائب أمين المال", "عزمي عباس حسن"], ["المحاسب", "معتز"],
+  ["نائب المحاسب", "عزيز"], ["وزير الإعلام", "هشام"], ["العلاقات الخارجية", "عبدالإله"],
+  ["عضو اللجنة", "عبدالرحيم فرح"], ["عضو اللجنة", "عبدالرحيم محمد عبدالرحيم"],
+  ["عضو اللجنة", "محمد عثمان"], ["عضو اللجنة", "زكريا يحيى"], ["عضو اللجنة", "معاذ"]
+];
+function assocCommittee(){
+  try{ const v = JSON.parse(setting("assoc_committee", "")); if(Array.isArray(v) && v.length) return v; }catch(e){}
+  return ASSOC_COMMITTEE_DEFAULT.map(([role, name]) => ({role, name}));
+}
+async function saveAssocCommittee(){
+  const raw = (document.getElementById("ac_text").value || "").trim();
+  const list = raw.split("\n").map(l => { const p = l.split("|"); return p.length >= 2 ? {role: p[0].trim(), name: p.slice(1).join("|").trim()} : null; }).filter(x => x && x.role && x.name);
+  if(!list.length) return showMsg("assoc_msg", "اكتب سطراً واحداً على الأقل بصيغة: المنصب | الاسم");
+  try{ await saveSetting("assoc_committee", JSON.stringify(list)); await loadAll(); render(); }
+  catch(e){ showMsg("assoc_msg", "حدث خطأ: " + e.message); }
+}
+function assocPostBodyHTML(x){
+  const b = x.body || "";
+  if(b.length <= 420) return `<div style="white-space:pre-wrap; line-height:1.95; margin-top:5px">${esc(b)}</div>`;
+  const cid = "apb_" + x.id;
+  return `<div style="white-space:pre-wrap; line-height:1.95; margin-top:5px">${esc(b.slice(0, 420))}<span id="${cid}" style="display:none">${esc(b.slice(420))}</span></div><button class="btn small" style="margin-top:6px" onclick="const s = document.getElementById('${cid}'); const open = s.style.display !== 'none'; s.style.display = open ? 'none' : ''; this.textContent = open ? '… قراءة المزيد' : 'إخفاء';">… قراءة المزيد</button>`;
+}
+const ASSOC_POST_KINDS = {"خطاب": "📜", "إشعار": "📢", "توجيه": "🧭"};
+async function saveAssocPost(){
+  const kind = document.getElementById("ap_kind").value;
+  const title = document.getElementById("ap_title").value.trim();
+  const body = document.getElementById("ap_body").value.trim();
+  if(!title || !body) return showMsg("assoc_msg", "اكتب عنوان الخطاب ونصو أولاً");
+  try{
+    const {error} = await sb.from("assoc_posts").insert({title, body, kind});
+    if(error) throw error;
+    const me = currentMember();
+    (DB.assocMembers || []).filter(r => r.reg_status === "approved" && r.phone).forEach(r => {
+      const am = (DB.members || []).find(m => !m.is_admin_account && last9(m.phone) === last9(r.phone));
+      if(am && (!me || am.id !== me.id)) recordNotif((ASSOC_POST_KINDS[kind] || "📜") + " " + kind + " جديد من رابطة أبناء أبو فاطمة بالرياض", title, "assoc", am.id, "sec:assoc");
+    });
+    await loadAll(); render();
+  }catch(e){ showMsg("assoc_msg", "حدث خطأ: " + e.message); }
+}
+async function delAssocPost(id){
+  if(!confirm("حذف المنشور دا من لوحة اللجنة؟")) return;
+  try{ await q(sb.from("assoc_posts").delete().eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
 function assocWarnsOf(id){ return (DB.assocWarnings || []).filter(w => w.member_id === id); }
 async function saveAssocWarning(){
   const row = assocRows().find(r => r.id === _assocWarnId);
@@ -1968,6 +2015,21 @@ function vAssoc(){
       <button class="btn small danger" style="flex:none" onclick="assocReject('${r.id}')">رفض</button>
     </div>`; }).join("")}
   </div>` : ""; })() : ""}
+  <div class="card">
+    <b>🏛️ لجنة الرابطة — الأعضاء والمناصب</b>
+    <div style="margin-top:6px">${assocCommittee().map(c => `<div class="rowflex" style="padding:7px 0; border-bottom:1px dashed var(--line)"><span style="flex:none; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:2px 12px; font-weight:800; font-size:13px">${esc(c.role)}</span><span style="font-weight:700">${esc(c.name)}</span></div>`).join("")}</div>
+    ${admin ? `<label class="f">تعديل اللجنة (سطر لكل واحد: المنصب | الاسم)</label><textarea class="inp" id="ac_text" rows="7">${esc(assocCommittee().map(c => c.role + " | " + c.name).join("\n"))}</textarea><button class="btn gold block" onclick="saveAssocCommittee()">💾 حفظ اللجنة</button>` : ""}
+  </div>
+  <div class="card">
+    <b>📜 خطابات وإشعارات وتوجيهات اللجنة</b>
+    ${admin ? `<label class="f">النوع</label><select class="inp" id="ap_kind"><option>خطاب</option><option>إشعار</option><option>توجيه</option></select><label class="f">العنوان</label><input class="inp" id="ap_title" placeholder="عنوان الخطاب أو الإشعار"><label class="f">النص</label><textarea class="inp" id="ap_body" rows="5" placeholder="اكتب نص الخطاب أو الإشعار أو التوجيه هنا…"></textarea><button class="btn primary block" onclick="saveAssocPost()">نشر باسم الرابطة</button>` : ""}
+    ${(DB.assocPosts || []).length ? (DB.assocPosts || []).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(x => `<div style="border:1px solid var(--line); border-radius:12px; padding:11px 12px; margin-top:10px">
+      <div class="rowflex"><span style="flex:none; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:1px 11px; font-weight:800; font-size:12.5px">${ASSOC_POST_KINDS[x.kind] || "📜"} ${esc(x.kind || "إشعار")}</span><b style="flex:1">${esc(x.title)}</b><span class="mut" style="flex:none; font-size:12px">${fmtDate(x.created_at)}</span></div>
+      ${assocPostBodyHTML(x)}
+      <div class="mut" style="font-size:12px; margin-top:6px">✍️ رابطة أبناء أبو فاطمة بالرياض</div>
+      ${admin ? `<div style="margin-top:7px"><button class="btn small danger" onclick="delAssocPost('${x.id}')">🗑 حذف</button></div>` : ""}
+    </div>`).join("") : `<div class="empty" style="margin-top:8px">لسه ما في خطابات أو إشعارات من اللجنة</div>`}
+  </div>
   ${admin && _assocWarnId ? (() => { const wr = rows.find(r => r.id === _assocWarnId); return wr ? `<div class="card" style="border:1.5px solid #e8b34b">
     <b>⚠️ إصدار إنذار — ${esc(wr.full_name)}</b>
     <label class="f">نوع الإنذار</label><select class="inp" id="aw_level"><option value="إنذار أول">إنذار أول</option><option value="إنذار أخير">إنذار أخير</option></select>
