@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-55";
+const APP_VERSION = "2026-12-31-56";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1082,6 +1082,21 @@ async function uploadFile(f, folder){
   return {url: sb.storage.from("media").getPublicUrl(path).data.publicUrl, path};
 }
 
+function postBodyHTML(p){
+  const b = p.body || "";
+  if(!b) return "";
+  if(b.length <= 300) return `<div style="white-space:pre-wrap; margin-top:8px; line-height:1.9">${esc(b)}</div>`;
+  let cut = b.lastIndexOf("\n", 300); if(cut < 150) cut = b.lastIndexOf(" ", 300); if(cut < 150) cut = 300;
+  const short = b.slice(0, cut), rest = b.slice(cut);
+  return `<div style="white-space:pre-wrap; margin-top:8px; line-height:1.9"><span id="pb-s-${p.id}">${esc(short)}<a href="javascript:void(0)" onclick="togglePostBody('${p.id}'); return false" style="color:#d4af37; font-weight:700"> …قراءة المزيد</a></span><span id="pb-f-${p.id}" style="display:none">${esc(short)}${esc(rest)} <a href="javascript:void(0)" onclick="togglePostBody('${p.id}'); return false" style="color:#d4af37; font-weight:700">عرض أقل</a></span></div>`;
+}
+function togglePostBody(id){
+  const sh = document.getElementById("pb-s-" + id), fu = document.getElementById("pb-f-" + id);
+  if(!sh || !fu) return;
+  const open = fu.style.display !== "none";
+  fu.style.display = open ? "none" : "";
+  sh.style.display = open ? "" : "none";
+}
 const MAG_POST_CAT = "📖 مجلة أشكانية";
 function appPostHeaderHTML(p){
   if(p.category === MAG_POST_CAT) return `<div class="rowflex" style="cursor:pointer" onclick="go('magazine')">
@@ -1108,7 +1123,7 @@ function postCardHTML(p, ctx){
       ${p.pinned_at ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت</span>` : ""}
       ${setting("home_pin", "") === p.id ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت في الرئيسية</span>` : ""}
     </div>
-    ${p.body ? `<div style="white-space:pre-wrap; margin-top:8px; line-height:1.9">${esc(p.body)}</div>` : ""}
+    ${postBodyHTML(p)}
     ${p.photo_url ? `<img class="postimg" src="${esc(p.photo_url)}" alt="">` : ""}
     ${p.is_app && p.link_url ? `<div style="margin-top:8px"><a class="btn small" href="${esc(p.link_url)}" target="_blank" rel="noopener">🔗 التفاصيل من المصدر</a></div>` : ""}
     ${canReact ? reactBarHTML("mp", p, p.member_id) : ""}
