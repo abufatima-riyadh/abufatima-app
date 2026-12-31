@@ -263,7 +263,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-69";
+const APP_VERSION = "2026-12-31-70";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -874,7 +874,7 @@ function vLogin(){
   const s = pendingState();
   $app.innerHTML = brandHTML() + backBtn() + `
   <h2 class="sec">🔐 تسجيل الدخول</h2>
-  ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px; line-height:1.9">الزائر يقدر يشوف شكل التطبيق من برا بس — المحتوى والأقسام للأعضاء بعد تسجيل الدخول. لو عندك حساب سجّل دخولك تحت، ولو جديد اطلب التسجيل ووافق عليك الإدارة أولاً.</div></div>` : ""}
+  ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px; line-height:1.9">أشكانية للأعضاء المسجلين بس — ما في تصفح للزوار. لو عندك حساب سجّل دخولك تحت، ولو جديد اطلب التسجيل ووافق عليك الإدارة أولاً.</div></div>` : ""}
   ${s && s.state === "approved" ? `<div class="card" style="text-align:center"><div style="font-size:30px">🎉</div><b>تمت الموافقة على طلبك يا ${esc(s.name)}</b><div class="mut" style="margin-top:4px">سجّل دخولك باسمك ورقمك السري</div></div>` : ""}
   ${s && s.state === "pending" ? `<div class="card" style="text-align:center"><b>⏳ طلبك لسه عند الإدارة</b><div class="mut" style="margin-top:4px">يا ${esc(s.name)}، أول ما يتوافق على طلبك بتقدر تسجل دخولك. <a href="#" onclick="refreshPending(); return false;">فحص الحالة</a></div></div>` : ""}
   <div class="card">
@@ -1210,25 +1210,7 @@ setInterval(() => { const el = document.getElementById("clockNow"); if(el) el.te
 function vHome(){
   const me = currentMember();
   const s = pendingState();
-  if(!me && !isAdminUnlocked()){
-    _homeHead = "";
-    $app.innerHTML = brandHTML() + `
-    ${s && s.state === "pending" ? `<div class="card" style="text-align:center"><b>⏳ طلبك عند الإدارة يا ${esc(s.name)}</b><div class="mut" style="margin-top:4px; line-height:1.9">طلبك وصل وبانتظار الموافقة — أول ما يتوافق عليهو بيوصلك إشعار وبتقدر تسجل دخولك.</div><button class="btn block" onclick="go('register')">عرض حالة الطلب</button></div>` : ""}
-    ${s && s.state === "approved" ? `<div class="card" style="text-align:center"><b>🎉 تمت الموافقة على طلبك يا ${esc(s.name)}</b><button class="btn primary block" onclick="go('login')">تسجيل الدخول</button></div>` : ""}
-    <div class="card" style="text-align:center">
-      <p class="mut" style="margin-top:0; line-height:1.9">أهلاً بيك في أشكانية — بيت أهل قرية أشكان الرقمي: أخبار القرية ومناسباتها ومجلتها وذكرياتها. المحتوى للأعضاء المسجلين بعد موافقة الإدارة.</p>
-      <button class="btn primary block" onclick="loginNotice = true; go('login')">تسجيل الدخول</button>
-      <button class="btn gold block" onclick="go('register')">طلب تسجيل جديد</button>
-    </div>
-    <div class="card">
-      <b>📲 تثبيت التطبيق</b>
-      <p class="mut" style="line-height:1.9">من المتصفح: مشاركة ← «إضافة إلى الشاشة الرئيسية» عشان يصلك الإشعارات ويفتح زي التطبيقات.</p>
-      <button class="btn small" onclick="shareApp()">مشاركة رابط التطبيق</button>
-      <button class="btn small" onclick="copyAppLink()">نسخ الرابط</button>
-      ${msgHTML("appLinkMsg")}
-    </div>`;
-    return;
-  }
+  if(!me && !isAdminUnlocked()){ go("login"); return; }
   const cover = setting("cover_image", "");
   const coverOn = setting("cover_visible", "1") !== "0" && cover;
   const unreadN = me ? notifUnreadCount() : 0;
