@@ -41,7 +41,7 @@ input,select,textarea{font-family:inherit; font-size:16px}
   border-radius:12px; padding:10px 16px; font-size:15px; text-decoration:none; text-align:center;
 }
 .btn:active{transform:scale(.98)}
-.btn.primary{background:var(--accent2); border-color:var(--accent2); color:#fff; font-weight:700}
+.btn.primary{background:var(--gold); border-color:var(--gold); color:#231a05; font-weight:700}
 .btn.gold{background:var(--gold); border-color:var(--gold); color:#231a05; font-weight:700}
 .btn.danger{background:transparent; border-color:var(--danger); color:var(--danger)}
 .btn.small{padding:5px 10px; font-size:12.5px; border-radius:9px}
@@ -63,9 +63,9 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 .backlink{display:inline-block; background:var(--gold); border:1px solid #a8842c; box-shadow:0 2px 10px rgba(0,0,0,.4); border-radius:999px; color:#221a04; font-size:14px; font-weight:800; padding:7px 16px}
 .backlink.oncover{position:absolute; top:10px; inset-inline-start:10px; z-index:4; box-shadow:0 3px 12px rgba(0,0,0,.55)}
 .grid{display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:6px}
-.tile{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 8px 14px; text-align:center; cursor:pointer; position:relative}
+.tile{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px 8px 12px; text-align:center; cursor:pointer; position:relative}
 .tile:active{transform:scale(.98)}
-.tile .ic{font-size:28px; display:block; margin-bottom:6px}
+.tile .ic{font-size:30px; display:block; line-height:1.15; margin-bottom:4px}
 .tile .tx{font-size:15px; font-weight:700}
 .tile .bdg{position:absolute; top:8px; inset-inline-start:8px; background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:18px; height:18px; line-height:18px; border-radius:9px; padding:0 5px}
 .steps{display:flex; align-items:flex-start; margin:16px 2px 2px}
@@ -274,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-75";
+const APP_VERSION = "2026-12-31-76";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -963,7 +963,7 @@ function reactBarHTML(kind, item, ownerId){
   const btns = REACTS.map(e => {
     if(myEmoji && e !== myEmoji) return counts[e] ? `<span class="cnt">${e} ${counts[e]}</span>` : "";
     if(!me) return counts[e] ? `<span class="cnt">${e} ${counts[e]}</span>` : "";
-    return `<button class="btn ${myEmoji === e ? "gold" : ""}" onclick="toggleReact('${kind}', '${item.id}', '${e}')">${e} ${counts[e] || 0}</button>`;
+    return `<button class="btn ${myEmoji === e ? "gold" : ""}" onclick="toggleReact('${kind}', '${item.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`;
   }).join("");
   const canSeeWho = me && (ownerId === me.id || isAdminUnlocked());
   return `<div class="reactbar">${btns}</div>
@@ -1044,13 +1044,17 @@ function oneCommentHTML(kind, item, c, isReply){
     ${replies.map(r => oneCommentHTML(kind, item, r, true)).join("")}
   </div>`;
 }
+let _openC = {};
+function toggleComments(kind, id){ const k = kind + "_" + id; _openC[k] = !_openC[k]; render(); }
 function commentsHTML(kind, item, canComment){
   const all = commentsOf(kind, item.id);
   const tops = all.filter(c => !c.parent_id);
   const me = currentMember();
   const replying = _replyTo && _replyTo.kind === kind && _replyTo.itemId === item.id;
+  const open = !!_openC[kind + "_" + item.id];
   return `<div style="margin-top:6px">
-    <div style="font-weight:800; font-size:14px">💬 التعليقات (${all.length})</div>
+    <div style="font-weight:800; font-size:14px; cursor:pointer" onclick="toggleComments('${kind}', '${item.id}')">💬 التعليقات (${all.length}) <span class="mut" style="font-size:12px; font-weight:400">${open ? "▾ إخفاء" : "◂ اضغط للعرض والتعليق"}</span></div>
+    ${open ? `
     ${tops.map(c => oneCommentHTML(kind, item, c, false)).join("")}
     ${canComment && me ? `
       ${replying ? `<div class="mut" style="margin-top:8px">بترد على <b>${esc(_replyTo.authorName)}</b> — <a href="#" onclick="cancelReply(); return false;">إلغاء الرد</a></div>` : ""}
@@ -1058,6 +1062,7 @@ function commentsHTML(kind, item, canComment){
       ${msgHTML("cmtmsg_" + kind + "_" + item.id)}
       <button class="btn small primary" onclick="addComment('${kind}', '${item.id}')">نشر التعليق</button>`
     : (me ? "" : `<div class="mut" style="margin-top:6px">سجّل دخولك عشان تعلّق</div>`)}
+    ` : ""}
   </div>`;
 }
 async function addComment(kind, itemId){
@@ -1203,7 +1208,7 @@ function addPostBoxHTML(){
   return `<div class="card">
     <b>✍️ منشور جديد</b>
     <textarea class="inp" id="hf_body" rows="3" placeholder="اكتب منشورك…"></textarea>
-    <label class="f">صورة (اختياري)</label><input class="inp" id="hf_photo" type="file" accept="image/*">
+    <label class="f">صورة (اختياري)</label><label class="btn gold block" style="margin:5px 0 2px" for="hf_photo">📷 اختر صورة</label><input id="hf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     ${msgHTML("hf_msg")}
     <button class="btn primary block" id="hf_btn" onclick="saveHomePost()">نشر</button>
     <button class="btn block" onclick="toggleHomeForm()">إغلاق</button>
@@ -1235,7 +1240,7 @@ function vHome(){
   const coverOn = setting("cover_visible", "1") !== "0" && cover;
   const unreadN = me ? notifUnreadCount() : 0;
   _homeHead = `
-    <div style="position:relative; height:${coverOn ? "118px" : "88px"}; overflow:hidden; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
+    <div style="position:relative; height:${coverOn ? "130px" : "118px"}; overflow:hidden; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
       ${coverOn ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover">
       <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,18,10,.42), rgba(4,18,10,.16) 45%, rgba(4,18,10,.52))"></div>` : ""}
       ${me ? `<button class="covbtn" style="position:absolute; top:8px; inset-inline-start:10px; z-index:3" onclick="toggleHomeMenu()">☰</button>
@@ -1243,8 +1248,8 @@ function vHome(){
       <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; padding:0 58px">
         <div style="font-size:37px; font-weight:800; color:var(--gold); text-shadow:0 2px 10px rgba(0,0,0,.65); line-height:1.2">${esc(setting("app_name", "أشكانية"))}</div>
         ${setting("app_tagline", "") ? `<div style="color:#eee7d2; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(setting("app_tagline", ""))}</div>` : ""}
+        <div style="margin-top:5px; background:rgba(0,0,0,.45); color:#fff; border-radius:10px; padding:2px 10px; font-size:12px" id="clockNow">${clockText()}</div>
       </div>
-      <div style="position:absolute; bottom:8px; inset-inline-start:12px; background:rgba(0,0,0,.45); color:#fff; border-radius:10px; padding:4px 10px; font-size:12.5px" id="clockNow">${clockText()}</div>
     </div>
     ${_menuOpen && me ? `<div style="background:linear-gradient(180deg,var(--bg2),var(--bg)); padding:8px 14px; border-bottom:1px solid var(--line)"><div class="menuBox" style="margin:0">
         <button onclick="go('mypage')">👤 صفحتي الشخصية</button>
@@ -1267,12 +1272,11 @@ function vHome(){
   const feed = (DB.memberPosts || []).filter(p => !p.deleted_at && p.id !== pinId)
     .filter(p => { const a = memberById(p.member_id); return a && a.page_visible !== false && !a.page_locked; });
   const pushCard = me && me.phone && ("Notification" in window) && Notification.permission !== "granted" ? `
-    <div class="card" style="border-color:var(--gold)">
-      <b>🔔 فعّل الإشعارات</b>
-      <p class="mut" style="line-height:1.9">عشان يوصلك أي جديد (موافقات، رسائل، منشورات) برا التطبيق على جوالك.</p>
-      <button class="btn gold block" onclick="enablePush('${esc(me.phone)}', 'homepush_msg')">تفعيل الإشعارات</button>
-      ${msgHTML("homepush_msg")}
-    </div>` : "";
+    <div class="card" style="border-color:var(--gold); display:flex; align-items:center; gap:10px; padding:10px 12px">
+      <div style="flex:1; font-size:13.5px; line-height:1.7"><b>🔔 فعّل الإشعارات</b> <span class="mut">عشان يوصلك أي جديد برا التطبيق على جوالك</span></div>
+      <button class="btn gold small" style="flex:none" onclick="enablePush('${esc(me.phone)}', 'homepush_msg')">تفعيل</button>
+    </div>
+    ${msgHTML("homepush_msg")}` : "";
   $app.innerHTML = `
   ${setting("welcome_visible", "1") !== "0" && welcome ? `<div class="card" style="border-color:var(--gold)"><b>👋 رسالة ترحيب</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(welcome)}</div></div>` : ""}
   ${setting("notice_visible", "1") !== "0" && notice ? `<div class="card"><b>📢 تنبيه</b><div style="white-space:pre-wrap; line-height:1.9; margin-top:4px">${esc(notice)}</div></div>` : ""}
@@ -1441,7 +1445,7 @@ function vMagazine(){
     <b>✍️ مقال جديد</b>
     <label class="f">العنوان (اختياري)</label><input class="inp" id="mg_title">
     <label class="f">نص المقال</label><textarea class="inp" id="mg_body" rows="5"></textarea>
-    <label class="f">صور (اختياري — ممكن أكثر من صورة)</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
+    <label class="f">صور (اختياري — ممكن أكثر من صورة)</label><label class="btn gold block" style="margin:5px 0 2px" for="mg_photo">🖼️ اختر صور</label><input id="mg_photo" type="file" accept="image/*" multiple style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     ${msgHTML("mg_msg")}
     <button class="btn primary block" id="mg_btn" onclick="saveMagazine(null)">نشر المقال</button>
     <button class="btn block" onclick="_magFormOpen = false; render()">إغلاق</button>
@@ -1457,7 +1461,7 @@ function vMagazine(){
       <b style="font-size:16.5px; display:block">${esc(p.title || "مقال")}</b>
       <div class="mut" style="font-size:12.5px; margin-top:3px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)} · ⏱ ${readMinsOf(p.body)} د قراءة</div>
       <div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc((p.body || "").slice(0, 160))}${(p.body || "").length > 160 ? "…" : ""}</div>
-      <div class="mut" style="margin-top:8px">❤️ ${reacts} · 💬 ${commentsOf("mag", p.id).length} تعليق · <span style="color:var(--gold); font-weight:700">قراءة المقال ←</span></div>
+      <div class="mut" style="margin-top:8px">${reacts ? `❤️ ${reacts} · ` : ""}${commentsOf("mag", p.id).length ? `💬 ${commentsOf("mag", p.id).length} تعليق · ` : ""}<span style="color:var(--gold); font-weight:700">قراءة المقال ←</span></div>
       </div>
     </div>`;
   }).join("") : `<div class="card"><div class="empty">ما في مقالات لسه — كن أول من ينشر في المجلة</div></div>`}`;
@@ -1475,7 +1479,7 @@ function vMagazineDetail(){
     ${editing ? `
       <label class="f">العنوان</label><input class="inp" id="mg_title" value="${esc(p.title || "")}">
       <label class="f">نص المقال</label><textarea class="inp" id="mg_body" rows="7">${esc(p.body || "")}</textarea>
-      <label class="f">إضافة صور</label><input class="inp" id="mg_photo" type="file" accept="image/*" multiple>
+      <label class="f">إضافة صور</label><label class="btn gold block" style="margin:5px 0 2px" for="mg_photo">🖼️ اختر صور</label><input id="mg_photo" type="file" accept="image/*" multiple style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
       ${msgHTML("mg_msg")}
       <button class="btn primary block" id="mg_btn" onclick="saveMagazine('${p.id}')">حفظ التعديل</button>
       <button class="btn block" onclick="_editMag = null; render()">إلغاء</button>`
@@ -1604,7 +1608,7 @@ function persFormHTML(p){
     <b>${p ? "✏️ تعديل الشخصية" : "➕ شخصية جديدة"}</b>
     <label class="f">الاسم</label><input class="inp" id="ps_name" value="${p ? esc(p.name) : ""}">
     <label class="f">المقال / النبذة</label><textarea class="inp" id="ps_article" rows="6">${p ? esc(p.article || "") : ""}</textarea>
-    <label class="f">صورة ${p ? "(اتركها فارغة للإبقاء على الحالية)" : ""}</label><input class="inp" id="ps_photo" type="file" accept="image/*">
+    <label class="f">صورة ${p ? "(اتركها فارغة للإبقاء على الحالية)" : ""}</label><label class="btn gold block" style="margin:5px 0 2px" for="ps_photo">📷 اختر صورة</label><input id="ps_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     ${msgHTML("ps_msg")}
     <button class="btn primary block" id="ps_btn" onclick="savePersonality(${p ? "'" + p.id + "'" : "null"})">حفظ</button>
     <button class="btn block" onclick="_editPers = null; render()">إلغاء</button>
@@ -1671,7 +1675,7 @@ function renderMediaSection(key, title){
     <b>➕ إضافة صورة / فيديو</b>
     <label class="f">العنوان (اختياري)</label><input class="inp" id="md_title">
     <label class="f">وصف (اختياري)</label><textarea class="inp" id="md_desc" rows="2"></textarea>
-    <label class="f">الملف</label><input class="inp" id="md_file" type="file" accept="image/*,video/*">
+    <label class="f">الملف</label><label class="btn gold block" style="margin:5px 0 2px" for="md_file">📁 اختر صورة أو فيديو</label><input id="md_file" type="file" accept="image/*,video/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     ${msgHTML("md_msg")}
     <button class="btn primary block" id="md_btn" onclick="saveMediaItem('${key}')">نشر</button>
     <button class="btn block" onclick="_mediaFormOpen = false; render()">إغلاق</button>
@@ -2169,7 +2173,7 @@ function vStatusAdd(){
     <b>⭕ حالة جديدة</b>
     <p class="mut" style="line-height:1.9">اكتب كلام أو ارفع صورة (أو الاتنين) — الحالة حتظهر لكل الأعضاء 24 ساعة وتختفي براها.</p>
     <label class="f">نص الحالة</label><textarea class="inp" id="stt_body" rows="3" placeholder="اكتب حالتك هنا…"></textarea>
-    <label class="f">صورة (اختياري)</label><input class="inp" id="stt_photo" type="file" accept="image/*">
+    <label class="f">صورة (اختياري)</label><label class="btn gold block" style="margin:5px 0 2px" for="stt_photo">📷 اختر صورة</label><input id="stt_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     ${msgHTML("stt_msg")}
     <button class="btn primary block" id="stt_btn" onclick="saveStatus()">نشر الحالة</button>
   </div>`;
@@ -2753,8 +2757,8 @@ function vGroupChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
-      <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('groupInfo', '${g.id}')"><span style="width:40px; height:40px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">👥</span><span><b style="color:#fff">${esc(g.name)}</b><div class="mut" style="font-size:11.5px">${mems.length} عضو — اضغط للتفاصيل</div></span></div>
+      <button class="backlink" style="padding:6px 13px; flex:none" onclick="go('messages')">→ رجوع</button>
+      <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('groupInfo', '${g.id}')"><span style="width:40px; height:40px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">👥</span><span><b style="color:#fff">${esc(g.name)}</b><div class="mut" style="font-size:11.5px">${mems.length} عضو — اضغط للتفاصيل</div></span></div>
       <button class="btn small" onclick="toggleGrpMenu()">☰</button>
     </div>
     ${_grpMenu ? `<div class="chatMenu">
@@ -3095,10 +3099,10 @@ function vChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
-      <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff">${esc(partner.name)}</b></div>
-      ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')">📞 مكالمة</a>` : ""}
-      ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener">💬 واتساب</a>` : ""}
+      <button class="backlink" style="padding:6px 13px; flex:none" onclick="go('messages')">→ رجوع</button>
+      <div class="rowflex" style="flex:1; min-width:0; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${esc(partner.name)}</b></div>
+      ${partner.phone ? `<a class="btn small gold" style="padding:6px 10px; flex:none" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')" aria-label="مكالمة">📞</a>` : ""}
+      ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff; padding:6px 10px; flex:none" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener" aria-label="واتساب">💬</a>` : ""}
       <button class="btn small" onclick="toggleChatMenu()">☰</button>
     </div>
     ${_chatMenu ? `<div class="chatMenu">
@@ -3288,12 +3292,12 @@ function vSettings(){
     <div class="rowflex" style="margin-top:10px">${avatarHTML(me)}<div><b>${esc(me.name)}</b><div class="mut">${esc(me.phone || "")}</div></div></div>
     <p class="mut" style="line-height:1.9; margin:2px 0 6px">🔒 اسمك ثابت باسمك الحقيقي وما بيتغيّر — دي قاعدة أشكانية الأساسية.</p>
     <label class="f">صورتي الشخصية</label>
-    <input class="inp" id="pf_photo" type="file" accept="image/*">
+    <label class="btn gold block" style="margin:5px 0 2px" for="pf_photo">📷 اختر صورتك</label><input id="pf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     <button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
     ${me.photo_url ? `<button class="btn small danger" onclick="delMyPhoto()">حذف الصورة</button>` : ""}
     <label class="f">🖼️ غلاف صفحتي (يظهر أعلى صفحتك الشخصية)</label>
     ${me.page_cover_url ? `<img src="${esc(me.page_cover_url)}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-bottom:6px">` : `<div class="empty" style="margin-bottom:6px">ما عندك غلاف لسه — ارفع صورة من جوالك وحتظهر أعلى صفحتك</div>`}
-    <input class="inp" id="pf_cover" type="file" accept="image/*">
+    <label class="btn gold block" style="margin:5px 0 2px" for="pf_cover">🖼️ اختر صورة الغلاف</label><input id="pf_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     <button class="btn small" id="pf_coverbtn" onclick="saveMyCover()">حفظ الغلاف</button>
     ${me.page_cover_url ? `<button class="btn small danger" onclick="delMyCover()">حذف الغلاف</button>` : ""}
     <label class="f">نبذة عني (تظهر في صفحتي)</label>
@@ -3474,10 +3478,10 @@ function vAdmin(){
     return;
   }
   const pending = (DB.requests || []).filter(r => r.status === "pending").length + (DB.nameReqs || []).filter(r => r.status === "pending").length;
-  const tab = (k, label, badge) => `<button class="btn small ${_adminTab === k ? "gold" : ""}" onclick="_adminTab = '${k}'; render()">${label}${badge ? ` (${badge})` : ""}</button>`;
+  const tab = (k, label, badge) => `<button class="btn small ${_adminTab === k ? "gold" : ""}" style="width:100%" onclick="_adminTab = '${k}'; render()">${label}${badge ? ` (${badge})` : ""}</button>`;
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🔐 لوحة إدارة أشكانية</h2>
-  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px">
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:12px">
     ${tab("requests", "📝 طلبات التسجيل", pending)}
     ${tab("members", "👥 الأعضاء")}
     ${tab("archive", "🗑️ المحذوفات")}
@@ -3485,7 +3489,7 @@ function vAdmin(){
     ${tab("appPosts", "📰 منشورات الإدارة")}
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
-    <button class="btn small danger" onclick="lockAdmin()">🔒 قفل الإدارة</button>
+    <button class="btn small danger" style="grid-column:1/-1" onclick="lockAdmin()">🔒 قفل الإدارة</button>
   </div>
   ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : adminPinHTML()}`;
 }
@@ -5385,7 +5389,7 @@ function adminSetupHTML(){
   <div class="card">
     <b>🖼️ غلاف الصفحة الرئيسية</b>
     ${setting("cover_image", "") ? `<img src="${esc(setting("cover_image", ""))}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<div class="empty">ما في غلاف مرفوع</div>`}
-    <label class="f">رفع غلاف جديد</label><input class="inp" id="st_cover" type="file" accept="image/*">
+    <label class="f">رفع غلاف جديد</label><label class="btn gold block" style="margin:5px 0 2px" for="st_cover">🖼️ اختر غلاف التطبيق</label><input id="st_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     <button class="btn block" id="st_coverbtn" onclick="saveAdminCover()">رفع وحفظ الغلاف</button>
     <div class="switchRow"><span>إظهار الغلاف في الرئيسية</span><button class="btn small ${setting("cover_visible", "1") !== "0" ? "gold" : ""}" onclick="toggleCoverVisible()">${setting("cover_visible", "1") !== "0" ? "ظاهر ✓" : "مخفي"}</button></div>
     ${msgHTML("stc_msg")}
@@ -5393,7 +5397,7 @@ function adminSetupHTML(){
   <div class="card">
     <b>🖼️ غلاف مجلة أشكانية</b>
     ${setting("magazine_cover", "") ? `<img src="${esc(setting("magazine_cover", ""))}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<div class="empty">ما في غلاف مرفوع للمجلة — بيظهر غلاف افتراضي أخضر</div>`}
-    <label class="f">رفع غلاف جديد للمجلة</label><input class="inp" id="st_magcover" type="file" accept="image/*">
+    <label class="f">رفع غلاف جديد للمجلة</label><label class="btn gold block" style="margin:5px 0 2px" for="st_magcover">🖼️ اختر غلاف المجلة</label><input id="st_magcover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
     <button class="btn block" id="st_magcoverbtn" onclick="saveMagazineCover()">رفع وحفظ غلاف المجلة</button>
     ${setting("magazine_cover", "") ? `<button class="btn block danger" onclick="delMagazineCover()">حذف غلاف المجلة</button>` : ""}
     ${msgHTML("stmc_msg")}
