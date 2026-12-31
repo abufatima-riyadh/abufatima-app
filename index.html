@@ -278,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-102";
+const APP_VERSION = "2026-12-31-103";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1884,15 +1884,22 @@ const ASSOC_COMMITTEE_DEFAULT = [
   ["عضو اللجنة", "عبدالرحيم فرح"], ["عضو اللجنة", "عبدالرحيم محمد عبدالرحيم"],
   ["عضو اللجنة", "محمد عثمان"], ["عضو اللجنة", "زكريا يحيى"], ["عضو اللجنة", "معاذ"]
 ];
+function assocCommitteeTitle(){ return setting("assoc_committee_title", "") || "لجنة الرابطة — الأعضاء والمناصب"; }
 function assocCommittee(){
-  try{ const v = JSON.parse(setting("assoc_committee", "")); if(Array.isArray(v) && v.length) return v; }catch(e){}
+  const raw = setting("assoc_committee", "");
+  if(raw){ try{ const v = JSON.parse(raw); if(Array.isArray(v)) return v; }catch(e){} }
   return ASSOC_COMMITTEE_DEFAULT.map(([role, name]) => ({role, name}));
 }
 async function saveAssocCommittee(){
+  const title = (document.getElementById("ac_title").value || "").trim();
   const raw = (document.getElementById("ac_text").value || "").trim();
-  const list = raw.split("\n").map(l => { const p = l.split("|"); return p.length >= 2 ? {role: p[0].trim(), name: p.slice(1).join("|").trim()} : null; }).filter(x => x && x.role && x.name);
-  if(!list.length) return showMsg("assoc_msg", "اكتب سطراً واحداً على الأقل بصيغة: المنصب | الاسم");
-  try{ await saveSetting("assoc_committee", JSON.stringify(list)); await loadAll(); render(); }
+  const list = raw ? raw.split("\n").map(l => { const p = l.split("|"); return p.length >= 2 ? {role: p[0].trim(), name: p.slice(1).join("|").trim()} : null; }).filter(x => x && x.role && x.name) : [];
+  if(!title && !list.length) return showMsg("assoc_msg", "اكتب عنوان اللوحة أو سطراً واحداً على الأقل بصيغة: المنصب | الاسم");
+  try{
+    if(title) await saveSetting("assoc_committee_title", title);
+    await saveSetting("assoc_committee", JSON.stringify(list));
+    await loadAll(); render();
+  }
   catch(e){ showMsg("assoc_msg", "حدث خطأ: " + e.message); }
 }
 function assocPostBodyHTML(x){
@@ -2016,9 +2023,9 @@ function vAssoc(){
     </div>`; }).join("")}
   </div>` : ""; })() : ""}
   <div class="card">
-    <b>🏛️ لجنة الرابطة — الأعضاء والمناصب</b>
-    <div style="margin-top:6px">${assocCommittee().map(c => `<div class="rowflex" style="padding:7px 0; border-bottom:1px dashed var(--line)"><span style="flex:none; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:2px 12px; font-weight:800; font-size:13px">${esc(c.role)}</span><span style="font-weight:700">${esc(c.name)}</span></div>`).join("")}</div>
-    ${admin ? `<label class="f">تعديل اللجنة (سطر لكل واحد: المنصب | الاسم)</label><textarea class="inp" id="ac_text" rows="7">${esc(assocCommittee().map(c => c.role + " | " + c.name).join("\n"))}</textarea><button class="btn gold block" onclick="saveAssocCommittee()">💾 حفظ اللجنة</button>` : ""}
+    <b>🏛️ ${esc(assocCommitteeTitle())}</b>
+    <div style="margin-top:6px">${assocCommittee().length ? assocCommittee().map(c => `<div class="rowflex" style="padding:7px 0; border-bottom:1px dashed var(--line)"><span style="flex:none; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:2px 12px; font-weight:800; font-size:13px">${esc(c.role)}</span><span style="font-weight:700">${esc(c.name)}</span></div>`).join("") : `<div class="empty">لسه ما اتضافت أسماء اللجنة</div>`}</div>
+    ${admin ? `<label class="f">عنوان اللوحة</label><input class="inp" id="ac_title" value="${esc(assocCommitteeTitle())}"><label class="f">تعديل اللجنة (سطر لكل واحد: المنصب | الاسم)</label><textarea class="inp" id="ac_text" rows="7">${esc(assocCommittee().map(c => c.role + " | " + c.name).join("\n"))}</textarea><button class="btn gold block" onclick="saveAssocCommittee()">💾 حفظ اللجنة</button>` : ""}
   </div>
   <div class="card">
     <b>📜 خطابات وإشعارات وتوجيهات اللجنة</b>
