@@ -262,7 +262,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-58";
+const APP_VERSION = "2026-12-31-59";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1396,12 +1396,32 @@ function magPhotos(p){
   return [];
 }
 let _magFormOpen = false;
+function magTopicOf(p){
+  const t = (p.title || "").trim();
+  const i = t.indexOf(":");
+  return i > 0 && i <= 14 ? t.slice(0, i).trim() : "";
+}
+function readMinsOf(body){
+  const w = ((body || "").trim().match(/\S+/g) || []).length;
+  return Math.max(1, Math.round(w / 180));
+}
+function magCoverHTML(){
+  const cov = setting("magazine_cover", "");
+  const showBack = (currentMember() || isAdminUnlocked());
+  return `<div style="position:relative; border-radius:14px; overflow:hidden; margin-bottom:10px">
+    ${cov ? `<img src="${esc(cov)}" alt="" style="width:100%; height:120px; object-fit:cover; display:block">` : `<div style="height:104px; background:linear-gradient(135deg,#2a6f4e,#173d29); display:flex; align-items:center; justify-content:center; font-size:40px">📖</div>`}
+    ${showBack ? `<button class="backlink oncover" onclick="goBack()">→ رجوع</button>` : ""}
+  </div>
+  <div style="text-align:center; margin-bottom:12px">
+    <div style="font-size:24px; font-weight:800; color:var(--gold)">📖 ${esc(secTitle("magazine"))}</div>
+    <div class="mut" style="font-size:13px">مقالات وأفكار وحِكم — من الإدارة والأعضاء</div>
+  </div>`;
+}
 function vMagazine(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   const items = (DB.magazine || []).filter(p => !p.deleted_at);
-  $app.innerHTML = headHTML() + backBtn() + `
-  <h2 class="sec">📰 ${esc(secTitle("magazine"))}</h2>
+  $app.innerHTML = headHTML() + magCoverHTML() + `
   ${me ? (_magFormOpen ? `<div class="card">
     <b>✍️ مقال جديد</b>
     <label class="f">العنوان (اختياري)</label><input class="inp" id="mg_title">
@@ -1413,12 +1433,17 @@ function vMagazine(){
   </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_magFormOpen = true; render()">➕ أضف مقالاً</button>`) : ""}
   ${items.length ? items.map(p => {
     const ph = magPhotos(p);
-    return `<div class="card" style="cursor:pointer" onclick="go('magazinePost', '${p.id}')">
-      <b style="font-size:16px">${esc(p.title || "مقال")}</b>
-      <div class="mut" style="font-size:12.5px; margin-top:2px">${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
-      <div style="white-space:pre-wrap; line-height:1.9; margin-top:5px">${esc((p.body || "").slice(0, 160))}${(p.body || "").length > 160 ? "…" : ""}</div>
-      ${ph.length ? `<img class="postimg" src="${esc(ph[0].url)}" alt="">` : ""}
-      <div class="mut" style="margin-top:6px">💬 ${commentsOf("mag", p.id).length} تعليق — اضغط لفتح المقال</div>
+    const topic = magTopicOf(p);
+    const reacts = (DB.magReacts || []).filter(r => r.post_id === p.id).length;
+    return `<div class="card" style="cursor:pointer; padding:0; overflow:hidden" onclick="go('magazinePost', '${p.id}')">
+      ${ph.length ? `<img src="${esc(ph[0].url)}" alt="" style="width:100%; height:140px; object-fit:cover; display:block">` : ""}
+      <div style="padding:13px 15px 14px">
+      ${topic ? `<span class="pill" style="display:inline-block; margin-bottom:6px">🏷️ ${esc(topic)}</span>` : ""}
+      <b style="font-size:16.5px; display:block">${esc(p.title || "مقال")}</b>
+      <div class="mut" style="font-size:12.5px; margin-top:3px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)} · ⏱ ${readMinsOf(p.body)} د قراءة</div>
+      <div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc((p.body || "").slice(0, 160))}${(p.body || "").length > 160 ? "…" : ""}</div>
+      <div class="mut" style="margin-top:8px">❤️ ${reacts} · 💬 ${commentsOf("mag", p.id).length} تعليق · <span style="color:var(--gold); font-weight:700">قراءة المقال ←</span></div>
+      </div>
     </div>`;
   }).join("") : `<div class="card"><div class="empty">ما في مقالات لسه — كن أول من ينشر في المجلة</div></div>`}`;
 }
@@ -1440,9 +1465,11 @@ function vMagazineDetail(){
       <button class="btn primary block" id="mg_btn" onclick="saveMagazine('${p.id}')">حفظ التعديل</button>
       <button class="btn block" onclick="_editMag = null; render()">إلغاء</button>`
     : `
-      <b style="font-size:18px">${esc(p.title || "مقال")}</b>
-      <div class="mut" style="font-size:12.5px; margin-top:2px">${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)}</div>
-      <div style="white-space:pre-wrap; line-height:2; margin-top:8px">${esc(p.body || "")}</div>
+      ${magTopicOf(p) ? `<span class="pill" style="display:inline-block; margin-bottom:7px">🏷️ ${esc(magTopicOf(p))}</span>` : ""}
+      <b style="font-size:20px; display:block; line-height:1.5">${esc(p.title || "مقال")}</b>
+      <div class="mut" style="font-size:12.5px; margin-top:4px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)} · ⏱ ${readMinsOf(p.body)} د قراءة</div>
+      <div style="height:2px; background:linear-gradient(90deg, var(--gold), transparent); margin:10px 0 4px; border-radius:2px"></div>
+      <div style="white-space:pre-wrap; line-height:2.05; margin-top:8px; font-size:16.5px">${esc(p.body || "")}</div>
       ${ph.map(x => `<img class="postimg" src="${esc(x.url)}" alt="">`).join("")}
       ${reactBarHTML("mag", p, p.member_id)}
       <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
@@ -2367,7 +2394,7 @@ function vGroupChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="btn small" onclick="go('messages')">→</button>
+      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
       <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('groupInfo', '${g.id}')"><span style="width:40px; height:40px; border-radius:50%; background:var(--card2); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">👥</span><span><b style="color:#fff">${esc(g.name)}</b><div class="mut" style="font-size:11.5px">${mems.length} عضو — اضغط للتفاصيل</div></span></div>
       <button class="btn small" onclick="toggleGrpMenu()">☰</button>
     </div>
@@ -2709,7 +2736,7 @@ function vChat(){
   <div class="chatWrap">
     ${(typeof _grpMenu !== "undefined" && _grpMenu) || _chatMenu || _chatBgPick || _msgAct || _attach ? `<div class="sheetBg" onclick="closeSheets()"></div>` : ""}
     <div class="chatHead">
-      <button class="btn small" onclick="go('messages')">→</button>
+      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
       <div class="rowflex" style="flex:1; cursor:pointer" onclick="go('memberPage', '${partner.id}')">${avatarHTML(partner, "sm")}<b style="color:#fff">${esc(partner.name)}</b></div>
       ${partner.phone ? `<a class="btn small gold" href="tel:${esc(partner.phone)}" onclick="logCall('${partner.id}')">📞 مكالمة</a>` : ""}
       ${partner.phone ? `<a class="btn small" style="background:#25D366; color:#fff" href="https://wa.me/${waNum(partner.phone)}" target="_blank" rel="noopener">💬 واتساب</a>` : ""}
@@ -4932,6 +4959,14 @@ function adminSetupHTML(){
     ${msgHTML("stc_msg")}
   </div>
   <div class="card">
+    <b>🖼️ غلاف مجلة أشكانية</b>
+    ${setting("magazine_cover", "") ? `<img src="${esc(setting("magazine_cover", ""))}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<div class="empty">ما في غلاف مرفوع للمجلة — بيظهر غلاف افتراضي أخضر</div>`}
+    <label class="f">رفع غلاف جديد للمجلة</label><input class="inp" id="st_magcover" type="file" accept="image/*">
+    <button class="btn block" id="st_magcoverbtn" onclick="saveMagazineCover()">رفع وحفظ غلاف المجلة</button>
+    ${setting("magazine_cover", "") ? `<button class="btn block danger" onclick="delMagazineCover()">حذف غلاف المجلة</button>` : ""}
+    ${msgHTML("stmc_msg")}
+  </div>
+  <div class="card">
     <b>🎨 لون التطبيق (الثيم)</b>
     <label class="f">اختر الثيم</label>
     <select class="inp" id="st_theme">${Object.keys(THEMES).map(k => `<option value="${k}" ${setting("theme", "green") === k ? "selected" : ""}>${THEME_NAMES[k] || k}</option>`).join("")}</select>
@@ -4999,6 +5034,21 @@ async function saveAdminCover(){
     await saveSetting("cover_image", up.url);
     await loadAll(); render();
   }catch(e){ showMsg("stc_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "رفع وحفظ الغلاف"; } }
+}
+async function saveMagazineCover(){
+  const btn = document.getElementById("st_magcoverbtn");
+  try{
+    const f = document.getElementById("st_magcover").files[0];
+    if(!f) return showMsg("stmc_msg", "اختر صورة أولاً");
+    if(btn){ btn.disabled = true; btn.textContent = "جارٍ الرفع…"; }
+    const up = await uploadFile(f, "covers");
+    await saveSetting("magazine_cover", up.url);
+    await loadAll(); render();
+  }catch(e){ showMsg("stmc_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "رفع وحفظ غلاف المجلة"; } }
+}
+async function delMagazineCover(){
+  try{ await saveSetting("magazine_cover", ""); await loadAll(); render(); }
+  catch(e){ showMsg("stmc_msg", "حدث خطأ: " + e.message); }
 }
 async function toggleCoverVisible(){
   try{
