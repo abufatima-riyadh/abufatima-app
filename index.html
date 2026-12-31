@@ -274,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-76";
+const APP_VERSION = "2026-12-31-77";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -910,6 +910,7 @@ async function doLogin(){
     const pin = document.getElementById("l_pin").value.trim();
     const m = findMemberByName(name);
     if(!m) return showMsg("l_msg", "الاسم غير موجود — لو ما سجلت لسه اطلب التسجيل أولاً وانتظر موافقة الإدارة");
+    if(m.is_admin_account) return showMsg("l_msg", "الحساب دا حساب نظام خاص بالإدارة — ما بيتم الدخول بيهو");
     if(!m.pin_hash) return showMsg("l_msg", "الحساب دا ما عندو رقم سري — راجع الإدارة");
     const key = "login_" + m.id;
     const lk = lockInfo(key);
@@ -1720,7 +1721,7 @@ async function delMediaItem(id){
 function vMembersDir(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
-  const list = (DB.members || []).filter(m => isAdminUnlocked() || m.page_visible !== false);
+  const list = (DB.members || []).filter(m => !m.is_admin_account && (isAdminUnlocked() || m.page_visible !== false));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">👥 ${esc(secTitle("members"))}</h2>
   <input class="inp" id="dir_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterDir()">
@@ -1874,7 +1875,9 @@ function vNotifs(){
 /* ================= الرسائل ================= */
 function unreadMsgCount(){
   const me = currentMember(); if(!me) return 0;
-  return (DB.messages || []).filter(x => isUnreadForMe(x)).length;
+  let n = (DB.messages || []).filter(x => isUnreadForMe(x)).length;
+  if(isChannelAdmin()) n += (DB.messages || []).filter(x => x.is_admin && isChannelUnread(x)).length;
+  return n;
 }
 function callsListHTML(){
   const me = currentMember(); if(!me) return "";
@@ -2222,14 +2225,14 @@ function vMessages(){
     if(isUnreadForMe(x)) byPartner[other].unread++;
   });
   const adminThreads = [];
-  if(me.id === ADMIN_ID){
+  if(isChannelAdmin()){
     const seenA = {};
     (DB.messages || []).filter(x => x.is_admin && !msgHide.includes(x.id)).forEach(x => {
       const other = x.sender_id === ADMIN_ID ? x.recipient_id : x.sender_id;
       if(!other || other === ADMIN_ID) return;
       if(!seenA[other]) seenA[other] = {last: x, unread: 0};
       if(new Date(x.created_at) > new Date(seenA[other].last.created_at)) seenA[other].last = x;
-      if(x.recipient_id === ADMIN_ID && isUnreadForMe(x)) seenA[other].unread++;
+      if(isChannelUnread(x)) seenA[other].unread++;
     });
     Object.keys(seenA).forEach(id => { const mm = memberById(id); if(mm) adminThreads.push({m: mm, ...seenA[id]}); });
     adminThreads.sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
@@ -2244,7 +2247,7 @@ function vMessages(){
   const adminHTML = (_msgTab === "all" || _msgTab === "unread") ? adminForTab.map(t => `<div class="card convRow" data-name="ادارة اشكانية" style="cursor:pointer; border:1.5px solid var(--gold)" onclick="go('adminChat', '${t.m ? t.m.id : ADMIN_ID}')">
     <div class="rowflex"><span style="width:42px; height:42px; border-radius:50%; background:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:20px; flex:none">🏛️</span>
       <div style="flex:1"><b>إدارة أشكانية</b> <span class="pill">📌 إرشادات</span>${t.m ? ` <span class="mut">· ${esc(t.m.name)}</span>` : ""}${t.unread && !priv.hideBadges ? ` <span class="pill red">${t.unread} جديد</span>` : ""}
-      <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${t.last.deleted_at ? "🚫 حُذفت رسالة" : (priv.hidePreview ? "🔒 رسالة" : (t.last.sender_id === me.id ? "إنت: " : "") + esc(msgPreviewText(t.last)))}</div></div>
+      <div class="mut" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px">${t.last.deleted_at ? "🚫 حُذفت رسالة" : (priv.hidePreview ? "🔒 رسالة" : ((t.last.sender_id === me.id || (isChannelAdmin() && t.last.sender_id === ADMIN_ID)) ? "إنت: " : "") + esc(msgPreviewText(t.last)))}</div></div>
       <span class="mut" style="font-size:11.5px">${fmtDateTime(t.last.created_at)}</span>
     </div></div>`).join("") : "";
   const convs = Object.keys(byPartner).map(id => ({m: memberById(id), ...byPartner[id]})).filter(c => c.m)
@@ -2295,7 +2298,7 @@ function renderMsgPicker(){
   const qv = normKey(document.getElementById("msg_q").value || "");
   const box = document.getElementById("msg_picker");
   if(!qv){ box.innerHTML = ""; return; }
-  const hits = (DB.members || []).filter(m => m.id !== me.id && normKey(m.name).includes(qv)).slice(0, 8);
+  const hits = (DB.members || []).filter(m => m.id !== me.id && !m.is_admin_account && normKey(m.name).includes(qv)).slice(0, 8);
   box.innerHTML = hits.length ? hits.map(m => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line); cursor:pointer" onclick="go('chat', '${m.id}')">${avatarHTML(m, "sm")}<b>${esc(m.name)}</b></div>`).join("")
     : `<div class="mut" style="padding-top:6px">ما في عضو بالاسم دا</div>`;
 }
@@ -2376,7 +2379,7 @@ function vMsgSettings(){
 function vGroupNew(){
   const me = currentMember();
   if(!me){ loginNotice = true; go("login"); return; }
-  const others = (DB.members || []).filter(m => m.id !== me.id).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const others = (DB.members || []).filter(m => m.id !== me.id && !m.is_admin_account).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">👥 إنشاء قروب جديد</h2>
   <div class="card">
@@ -2462,7 +2465,7 @@ function vForwardPick(){
   const me = currentMember(); if(!me) return go("login");
   const m = (DB.messages || []).find(x => x.id === _fwdMsg);
   if(!m) return go("messages");
-  const others = (DB.members || []).filter(x => x.id !== me.id && x.status === "active").slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const others = (DB.members || []).filter(x => x.id !== me.id && !x.is_admin_account && x.status === "active").slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
   const groups = myGroups();
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">↪️ تحويل الرسالة</h2>
@@ -2631,7 +2634,7 @@ function pickContact(kind, id){ _mediaTarget = {kind, id}; _attach = false; go("
 function vContactPick(){
   const me = currentMember(); if(!me) return go("login");
   const t = _mediaTarget || {kind: "m", id: ""};
-  const others = (DB.members || []).filter(x => x.id !== me.id && x.status === "active" && x.phone).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  const others = (DB.members || []).filter(x => x.id !== me.id && !x.is_admin_account && x.status === "active" && x.phone).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">👤 مشاركة رقم عضو</h2>
   <div class="card"><input class="inp" id="fwd_q" placeholder="🔍 ابحث باسم العضو…" oninput="filterFwd()"></div>
@@ -2821,7 +2824,7 @@ function vGroupInfo(){
   const mems = g ? groupMembers(g.id) : [];
   if(!g || !mems.some(m => m.id === me.id)){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">القروب غير موجود أو إنت ما عضو فيهو</div></div>`; return; }
   const isCreator = g.creator_id === me.id;
-  const nonMems = (DB.members || []).filter(m => !mems.some(x => x.id === m.id));
+  const nonMems = (DB.members || []).filter(m => !m.is_admin_account && !mems.some(x => x.id === m.id));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">👥 ${esc(g.name)}</h2>
   ${isCreator ? `<div class="card"><b>✏️ اسم القروب</b><input class="inp" id="gi_name" value="${esc(g.name)}" style="margin-top:8px">${msgHTML("gi_msg")}<button class="btn primary block" onclick="renameGroup('${g.id}')">حفظ الاسم</button></div>` : ""}
@@ -2870,6 +2873,11 @@ function setChatPriv(patch){
 function showReadOn(){ return chatPriv().showRead !== false; }
 function myDmReadMap(){ const me = currentMember(); const all = chatLocal("af_dread_v1", {}); return me ? (all[me.id] || {}) : {}; }
 function markDmLocalRead(pid){ const me = currentMember(); if(!me) return; const all = chatLocal("af_dread_v1", {}); all[me.id] = all[me.id] || {}; all[me.id][pid] = new Date().toISOString(); chatLocalSet("af_dread_v1", all); }
+function isChannelUnread(x){
+  if(x.recipient_id !== ADMIN_ID || x.read_at) return false;
+  const ts = myDmReadMap()[x.sender_id];
+  return !(ts && new Date(x.created_at) <= new Date(ts));
+}
 function isUnreadForMe(x){
   const me = currentMember(); if(!me || x.recipient_id !== me.id || x.read_at) return false;
   const ts = myDmReadMap()[x.sender_id];
@@ -3180,13 +3188,14 @@ async function sendChat(partnerId){
 
 
 /* ================= قناة إدارة أشكانية (رسائل إرشادية) ================= */
-const ADMIN_ID = "0d27c038-ea77-4e51-986f-ca0f143b9e52";
+const ADMIN_ID = "1019e272-22da-4d11-b765-7d8fd5eee834"; // حساب نظام «إدارة أشكانية» — هوية قناة الإرشاد فقط، ما هو حساب Azmi الشخصي
 function adminReplyOpen(){ return setting("admin_reply_open", "0") === "1"; }
+function isChannelAdmin(){ const me = currentMember(); return !!me && (me.id === ADMIN_OWNER_ID || isAdminUnlocked()); }
 let _adminMarkedFor = "";
 function vAdminChat(){
   const me = currentMember();
   if(!me){ loginNotice = true; go("login"); return; }
-  const iAmAdmin = me.id === ADMIN_ID;
+  const iAmAdmin = isChannelAdmin();
   const member = iAmAdmin ? memberById(viewArg) : me;
   if(iAmAdmin && !member){ $app.innerHTML = headHTML() + backBtn() + `<div class="card"><div class="empty">العضو غير موجود</div></div>`; return; }
   const msgHide = myMsgHideList();
@@ -3204,8 +3213,8 @@ function vAdminChat(){
     </div>
     <div class="chatThread" id="chatThread" style="${chatBgStyle("admin")}">
     ${thread.length ? thread.map(x => x.deleted_at
-      ? `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
-      : `<div class="${x.sender_id === me.id ? "chatMe" : "chatOther"}">${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("")
+      ? `<div class="${(iAmAdmin ? x.sender_id === ADMIN_ID : x.sender_id === me.id) ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
+      : `<div class="${(iAmAdmin ? x.sender_id === ADMIN_ID : x.sender_id === me.id) ? "chatMe" : "chatOther"}">${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("")
     : `<div class="empty">${iAmAdmin ? "ما في رسائل إرشادية للعضو دا لسه — اكتب أول رسالة تحت" : "ما في رسائل إرشادية لسه — أول ما الإدارة تبعت حاجة بتظهر هنا"}</div>`}
     </div>
     <div style="background:var(--card)">${msgHTML("achat_msg")}</div>
@@ -3221,14 +3230,16 @@ function vAdminChat(){
     _adminMarkedFor = key;
     markDmLocalRead(key);
     if(showReadOn()){
-      sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", me.id).eq("sender_id", key).eq("is_admin", true).is("read_at", null)
-        .then(() => loadAll().then(() => updateChrome()).catch(() => {}), () => {});
+      const upd = iAmAdmin
+        ? sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", ADMIN_ID).eq("sender_id", member.id).eq("is_admin", true).is("read_at", null)
+        : sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", me.id).eq("sender_id", ADMIN_ID).eq("is_admin", true).is("read_at", null);
+      upd.then(() => loadAll().then(() => updateChrome()).catch(() => {}), () => {});
     }
   }
 }
 async function sendAdminChat(memberId){
   const me = currentMember(); if(!me) return;
-  const iAmAdmin = me.id === ADMIN_ID;
+  const iAmAdmin = isChannelAdmin();
   if(!iAmAdmin && !adminReplyOpen()) return showMsg("achat_msg", "الرد على رسائل الإدارة مقفول حالياً");
   const el = document.getElementById("achat_body");
   const body = (el.value || "").trim();
@@ -3236,14 +3247,14 @@ async function sendAdminChat(memberId){
   if(badWordHit(body)) return showMsg("achat_msg", CLEAN_MSG);
   const recipient = iAmAdmin ? memberId : ADMIN_ID;
   try{
-    await q(sb.from("messages").insert({sender_id: me.id, recipient_id: recipient, body, is_admin: true}));
+    await q(sb.from("messages").insert({sender_id: iAmAdmin ? ADMIN_ID : me.id, recipient_id: recipient, body, is_admin: true}));
     if(iAmAdmin){
       recordNotif("📌 رسالة إرشادية من إدارة أشكانية", body.slice(0, 60), "message", recipient, "adminchat");
       const m = memberById(recipient);
       if(m && m.phone) sendPushTo([m.phone], "📌 رسالة إرشادية — أشكانية", body.slice(0, 60));
     } else {
-      recordNotif("↩️ رد على رسائل الإدارة", me.name + ": " + body.slice(0, 60), "message", ADMIN_ID, "adminchat:" + me.id);
-      const adm = memberById(ADMIN_ID);
+      recordNotif("↩️ رد على رسائل الإدارة", me.name + ": " + body.slice(0, 60), "message", ADMIN_OWNER_ID, "adminchat:" + me.id);
+      const adm = memberById(ADMIN_OWNER_ID);
       if(adm && adm.phone) sendPushTo([adm.phone], "↩️ رد على رسائل الإدارة — أشكانية", me.name + ": " + body.slice(0, 60));
     }
     _adminMarkedFor = "";
@@ -3268,7 +3279,7 @@ function filterConvs(){
   const box = document.getElementById("member_hits");
   if(!box) return;
   if(!qv){ box.innerHTML = ""; return; }
-  const hits = (DB.members || []).filter(m => m.id !== me.id && normKey(m.name).includes(qv)).slice(0, 8);
+  const hits = (DB.members || []).filter(m => m.id !== me.id && !m.is_admin_account && normKey(m.name).includes(qv)).slice(0, 8);
   box.innerHTML = hits.length ? `<div class="mut" style="padding-top:8px">👤 أعضاء — اضغط على الاسم وابدأ المراسلة:</div>` + hits.map(m => `<div class="rowflex" style="padding:8px 0; border-top:1px solid var(--line); cursor:pointer" onclick="go('chat', '${m.id}')">${avatarHTML(m, "sm")}<b>${esc(m.name)}</b><span style="margin-inline-start:auto">✉️</span></div>`).join("")
     : "";
 }
@@ -4698,7 +4709,7 @@ function vLudoInvite(){
   const room = ludoRoomById(viewArg);
   if(!room){ go("ludoLobby"); return; }
   const inIds = (room.players || []).map(p => p.id);
-  const others = (DB.members || []).filter(m => m.id !== me.id && !inIds.includes(m.id));
+  const others = (DB.members || []).filter(m => m.id !== me.id && !m.is_admin_account && !inIds.includes(m.id));
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📩 دعوة الأعضاء — غرفة ${esc(room.code)}</h2>
   <div class="card">
@@ -5276,7 +5287,7 @@ async function rejectRequest(id){
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function adminMembersHTML(){
-  const list = DB.members || [];
+  const list = (DB.members || []).filter(m => !m.is_admin_account);
   return list.map(m => `<div class="card">
     <div class="rowflex">${avatarHTML(m, "sm")}
       <div style="flex:1"><b class="nameLink" onclick="go('memberPage', '${m.id}')">${esc(m.name)}</b>
