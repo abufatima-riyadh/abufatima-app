@@ -45,6 +45,8 @@ input,select,textarea{font-family:inherit; font-size:16px}
 .btn.gold{background:var(--gold); border-color:var(--gold); color:#231a05; font-weight:700}
 .btn.danger{background:transparent; border-color:var(--danger); color:var(--danger)}
 .btn.small{padding:5px 10px; font-size:12.5px; border-radius:9px}
+body.assocView .btn{padding:14px 20px; font-size:16.5px; border-radius:13px}
+body.assocView .btn.small{padding:11px 16px; font-size:15px; border-radius:11px}
 .btn.block{display:block; width:100%; margin-top:10px; padding:13px}
 .btn:disabled{opacity:.5; cursor:default}
 .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:15px; margin-bottom:12px}
@@ -276,7 +278,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-100";
+const APP_VERSION = "2026-12-31-101";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -608,6 +610,7 @@ function render(){
   if(_locked && !window._wasLocked) window._lockScrollY = window.scrollY || 0;
   document.body.classList.toggle("chatLock", _locked);
   document.body.classList.toggle("gameFull", view === "ludoRoom");
+  document.body.classList.toggle("assocView", view === "assoc");
   if(view !== "ludoRoom" && typeof ludoStopAnim === "function") ludoStopAnim();
   if(!_locked && window._wasLocked) window.scrollTo(0, window._lockScrollY || 0);
   window._wasLocked = _locked;
@@ -1351,7 +1354,7 @@ function vSections(){
     if(s.k === "notifs") badge = me ? notifUnreadCount() : 0;
     if(s.k === "messages") badge = me ? unreadMsgCount() : 0;
     const target = s.custom ? `go('mediaSection', '${s.id}')` : (s.k === "village" ? `go('village')` : s.k === "mypage" ? `go('mypage')` : `go('${s.k}')`);
-    return `<div class="tile" onclick="${target}"><span class="ic">${s.ic}</span><span class="tx">${esc(secTitle(s.k))}</span>${badge ? `<span class="bdg">${badge}</span>` : ""}</div>`;
+    return `<div class="tile" onclick="${target}"><span class="ic">${s.k === "assoc" ? assocLogoHTML(42) : s.ic}</span><span class="tx">${esc(secTitle(s.k))}</span>${badge ? `<span class="bdg">${badge}</span>` : ""}</div>`;
   }).join("");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🗂️ الأقسام</h2>
@@ -1765,7 +1768,18 @@ async function delMediaItem(id){
 /* ===== رابطة أبناء أبو فاطمة بالرياض — كشف الأعضاء (بدون أي أرصدة) ===== */
 const ASSOC_LOGO = "https://coavdbfqxbfhdzmezrkm.supabase.co/storage/v1/object/public/media/covers/assoc-logo.png";
 function assocLogoHTML(size){
-  return `<span style="position:relative; display:inline-block; width:${size}px; height:${size}px; border-radius:50%; border:2px solid var(--gold); background:#fff; overflow:hidden; vertical-align:middle"><span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:34px">🏛️</span><img src="${ASSOC_LOGO}" alt="شعار الرابطة" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover" onerror="this.remove()"></span>`;
+  return `<span style="position:relative; display:inline-block; width:${size}px; height:${size}px; border-radius:50%; border:2px solid var(--gold); background:#fff; overflow:hidden; vertical-align:middle"><span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:34px">🏛️</span><img src="${ASSOC_LOGO}" alt="شعار الرابطة" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.26)" onerror="this.remove()"></span>`;
+}
+function assocCoverHTML(sub){
+  const cover = setting("cover_image", "");
+  return `<div style="position:relative; height:182px; overflow:hidden; border-radius:14px; margin-bottom:10px; background:linear-gradient(160deg,#1d4a2c,#0c2317)">
+    ${cover ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover"><div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,18,10,.45), rgba(4,18,10,.22) 45%, rgba(4,18,10,.62))"></div>` : ""}
+    <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 14px">
+      ${assocLogoHTML(94)}
+      <div style="font-size:22px; font-weight:800; color:var(--gold); text-shadow:0 2px 10px rgba(0,0,0,.7); line-height:1.35; margin-top:6px">رابطة أبناء أبو فاطمة بالرياض</div>
+      <div style="color:#eee7d2; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.75)">${esc(sub)}</div>
+    </div>
+  </div>`;
 }
 function last9(p){ const d = String(p || "").replace(/\D/g, ""); return d.slice(-9); }
 let _assocClaimId = null;
@@ -1899,11 +1913,7 @@ function vAssoc(){
   if(!assocAllowed(me)){
     const claimRow = _assocClaimId ? rows.find(r => r.id === _assocClaimId) : null;
     $app.innerHTML = headHTML() + backBtn() + `
-    <div class="card" style="text-align:center; border:1.5px solid var(--gold); background:linear-gradient(160deg, rgba(217,180,91,.16), rgba(217,180,91,.03)); padding:18px 14px">
-      <div>${assocLogoHTML(84)}</div>
-      <div style="font-size:20px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("assoc"))}</div>
-      <div class="mut" style="margin-top:3px">قسم خاص بأعضاء رابطة الرياض</div>
-    </div>
+    ${assocCoverHTML("قسم خاص بأعضاء رابطة الرياض")}
     <div class="card">
       <b>📝 طريقة التسجيل في القسم</b>
       <div style="line-height:2; margin-top:6px">
@@ -1930,13 +1940,8 @@ function vAssoc(){
   }
   const editRow = _assocEditId ? rows.find(r => r.id === _assocEditId) : null;
   $app.innerHTML = headHTML() + backBtn() + `
-  <div class="card" style="text-align:center; border:1.5px solid var(--gold); background:linear-gradient(160deg, rgba(217,180,91,.16), rgba(217,180,91,.03)); padding:18px 14px">
-    <div>${assocLogoHTML(84)}</div>
-    <div style="font-size:20px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("assoc"))}</div>
-    <div class="mut" style="margin-top:3px">كشف الأعضاء المحدّث</div>
-    <div style="margin-top:9px"><span style="display:inline-block; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:2px 14px; font-weight:800">إجمالي الأعضاء: ${rows.length}</span></div>
-    ${assocSessionRow() && !admin ? `<button class="btn small" style="margin-top:10px" onclick="assocLogout()">🔒 قفل قسم الرابطة</button>` : ""}
-  </div>
+  ${assocCoverHTML("كشف الأعضاء المحدّث")}
+  <div class="rowflex" style="margin-bottom:10px"><span style="display:inline-block; background:rgba(217,180,91,.15); border:1px solid var(--gold); color:var(--gold); border-radius:999px; padding:4px 14px; font-weight:800">إجمالي الأعضاء: ${rows.length}</span><span style="flex:1"></span>${assocSessionRow() && !admin ? `<button class="btn small" onclick="assocLogout()">🔒 قفل قسم الرابطة</button>` : ""}</div>
   <input class="inp" id="assoc_q" placeholder="🔍 ابحث بالاسم أو رقم الجوال…" oninput="filterAssoc()">
   ${(() => { const counts = {}; rows.forEach(r => { const s = r.status || "غير مسدد"; counts[s] = (counts[s] || 0) + 1; });
     return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin:2px 0 8px">
