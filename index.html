@@ -259,7 +259,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-30-52";
+const APP_VERSION = "2026-12-31-53";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -561,8 +561,8 @@ function render(){
     notifs: vNotifs, messages: vMessages, chat: vChat, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
-    ludoLobby: vLudoLobby, ludoRoom: vLudoRoom, ludoInvite: vLudoInvite,
-    game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic
+    game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
+    game_domino: vGameDomino, game_snake: vGameSnake, game_word: vGameWord, game_sudoku: vGameSudoku, game_2048: vGame2048
   };
   (V[view] || vHome)();
   updateChrome();
@@ -812,7 +812,7 @@ function vRegister(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">📝 طلب تسجيل جديد</h2>
   <div class="card">
-    <p class="mut" style="margin-top:0; line-height:1.9">ثلاث خانات بس: اسمك ورقم جوالك ورقم سري بتختارو إنت. طلبك بيصل الإدارة، وبعد الموافقة بيجيك إشعار وبتدخل بنفس الاسم والرقم السري. سجّل باسمك الحقيقي — تغيير الاسم بعدين بيكون بطلب من إعدادات صفحتك وموافقة الإدارة.</p>
+    <p class="mut" style="margin-top:0; line-height:1.9">ثلاث خانات بس: اسمك ورقم جوالك ورقم سري بتختارو إنت. طلبك بيصل الإدارة، وبعد الموافقة بيجيك إشعار وبتدخل بنفس الاسم والرقم السري. سجّل باسمك الحقيقي — الاسم ثابت وما بيتغيّر بعد التسجيل أبداً.</p>
     <label class="f">الاسم الحقيقي الكامل (بيظهر للأعضاء زي ما هو)</label><input class="inp" id="r_name" autocomplete="name">
     <p style="margin:2px 0 0; line-height:1.9; color:#e8a13a">⚠️ أي اسم مستعار أو لقب بيترفض من الإدارة قبل فتح الحساب — ادخل باسمك الحقيقي.</p>
     <label class="f">رقم الجوال — اختر مفتاح الدولة ثم اكتب رقمك</label>
@@ -2793,12 +2793,7 @@ function vSettings(){
   <div class="card">
     <b>👤 بياناتي وصفحتي</b>
     <div class="rowflex" style="margin-top:10px">${avatarHTML(me)}<div><b>${esc(me.name)}</b><div class="mut">${esc(me.phone || "")}</div></div></div>
-    <label class="f">✏️ تغيير اسمي (بموافقة الإدارة)</label>
-    <p class="mut" style="line-height:1.9; margin:2px 0 6px">الاسم الجديد لازم يكون اسمك الحقيقي — الأسماء المستعارة والألقاب بتترفض من الإدارة.</p>
-    ${(() => { const pr = (DB.nameReqs || []).find(r => r.member_id === me.id && r.status === "pending"); return pr
-      ? `<p class="mut" style="line-height:1.9">⏳ عندك طلب قيد الانتظار: تغيير الاسم إلى «${esc(pr.new_name)}» — أول ما الإدارة توافق بيظهر اسمك الجديد.</p>`
-      : `<input class="inp" id="pf_newname" placeholder="اكتب اسمك الحقيقي الجديد">
-    <button class="btn small" onclick="requestNameChange()">إرسال طلب تغيير الاسم للإدارة</button>`; })()}
+    <p class="mut" style="line-height:1.9; margin:2px 0 6px">🔒 اسمك ثابت باسمك الحقيقي وما بيتغيّر — دي قاعدة اشكانية الأساسية.</p>
     <label class="f">صورتي الشخصية</label>
     <input class="inp" id="pf_photo" type="file" accept="image/*">
     <button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
@@ -2862,20 +2857,7 @@ async function toggleMyPageSetting(field){
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
-async function requestNameChange(){
-  const me = currentMember(); if(!me) return;
-  const el = document.getElementById("pf_newname");
-  const nn = (el ? el.value : "").trim();
-  if(nn.length < 3) return showMsg("pf_msg", "اكتب الاسم الجديد كامل — ٣ أحرف على الأقل");
-  if(nn === me.name) return showMsg("pf_msg", "دا اسمك الحالي نفسه");
-  if(badWordHit(nn)) return showMsg("pf_msg", CLEAN_MSG);
-  if((DB.nameReqs || []).some(r => r.member_id === me.id && r.status === "pending")) return showMsg("pf_msg", "عندك طلب قيد الانتظار لسه");
-  try{
-    await q(sb.from("name_change_requests").insert({member_id: me.id, new_name: nn, status: "pending"}));
-    await loadAll(); render();
-    showMsg("pf_msg", "وصل طلبك للإدارة ✅ — اسمك بيتغير أول ما توافق", true);
-  }catch(e){ showMsg("pf_msg", "حدث خطأ: " + e.message); }
-}
+
 async function saveMyBio(){
   try{
     const me = currentMember(); if(!me) return;
@@ -3231,9 +3213,13 @@ async function delComplaint(id){
 const GAME_DEFS = [
   {k: "quiz", t: "مسابقة أشكانية", ic: "🧠", d: "١٠ أسئلة دينية وثقافية وعن السودان — كل صح بـ١٠ نقاط، والأسئلة بتتجدد وما بتتكرر إلا بعد ما تخلص كلها"},
   {k: "memory", t: "لعبة الذاكرة", ic: "🃏", d: "طابِق ٨ أزواج بأقل حركات وأسرع وقت"},
-  {k: "ludo", t: "الليدو", ic: "🎲", d: "مع الأعضاء ببحث تلقائي (٢ أو ٣ أو ٤ لاعبين) أو ضد الكمبيوتر براك", v: "ludoLobby"},
   {k: "puzzle", t: "ترتيب الصور", ic: "🧩", d: "رتّب قطع الصورة المبعثرة — وكل ما تخلص صورة بتجيك البعدها", v: "game_puzzle"},
-  {k: "guesspic", t: "خمّن الصورة", ic: "🖼️", d: "صورة مغطية بتتكشف حتة حتة — خمّنها بدري عشان تحافظ على نقاطك", v: "game_guesspic"}
+  {k: "guesspic", t: "خمّن الصورة", ic: "🖼️", d: "صورة مغطية بتتكشف حتة حتة — خمّنها بدري عشان تحافظ على نقاطك", v: "game_guesspic"},
+  {k: "domino", t: "الدومينو", ic: "🁢", d: "لعبة القهاوي المشهورة ضد الكمبيوتر — ركّب قطعك وخلّص يدك قبلو", v: "game_domino"},
+  {k: "snake", t: "لعبة الثعبان", ic: "🐍", d: "كبّر ثعبانك بالأكل وما تخبط في الحيط ولا في نفسك", v: "game_snake"},
+  {k: "word", t: "خمّن الكلمة", ic: "🔤", d: "كلمة سودانية مخفية — خمّن حروفها قبل ما تخلص محاولاتك", v: "game_word"},
+  {k: "sudoku", t: "سودوكو", ic: "🔢", d: "املأ الشبكة بالأرقام ١–٩ بدون تكرار في الصف والعمود والمربع", v: "game_sudoku"},
+  {k: "g2048", t: "2048", ic: "🟨", d: "زحّف البلاطات وادمج الأرقام المتشابهة لحد ما توصل 2048", v: "game_2048"}
 ];
 async function saveGameScore(game, score){
   const me = currentMember(); if(!me || score <= 0) return;
@@ -3252,7 +3238,7 @@ function boardHTML(game){
 }
 function championsHTML(){
   const totals = {};
-  ["quiz", "memory", "ludo", "puzzle", "guesspic"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
+  ["quiz", "memory", "puzzle", "guesspic", "domino", "snake", "word", "sudoku", "g2048"].forEach(g => bestScores(g).forEach(s => { totals[s.member_id] = totals[s.member_id] || {name: s.member_name, total: 0}; totals[s.member_id].total += s.score; }));
   const rows = Object.values(totals).sort((a, b) => b.total - a.total).slice(0, 5);
   if(!rows.length) return "";
   return `<div class="card"><b>👑 أبطال اشكانية (مجموع أفضل النتائج)</b>${rows.map((r, i) => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span style="width:34px; text-align:center">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "."}</span><b style="flex:1">${esc(r.name || "عضو")}</b><span class="pill">${r.total} نقطة</span></div>`).join("")}</div>`;
@@ -3438,6 +3424,360 @@ function playXO(i){
     else { x.msg = "🤝 تعادل! +١٠ نقاط"; if(!x.saved){ x.saved = true; saveGameScore("xo", 10).then(() => loadAll()); } }
   } else x.msg = "دورك — إنت ❌";
   render();
+}
+
+/* ================= ألعاب جديدة (31 ديسمبر 2026) ================= */
+let _tsX = 0, _tsY = 0;
+function gmTouchStart(e){ const t = e.changedTouches[0]; _tsX = t.clientX; _tsY = t.clientY; }
+function gmTouchEnd(e, game){ const t = e.changedTouches[0]; const dx = t.clientX - _tsX, dy = t.clientY - _tsY; if(Math.abs(dx) < 24 && Math.abs(dy) < 24) return; const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : (dy > 0 ? "D" : "U"); if(game === "snake") snkSetDir(dir); else if(game === "2048") g48Move(dir); }
+
+/* ---- الدومينو ضد الكمبيوتر ---- */
+let _dom = null;
+function domTilesAll(){ const t = []; for(let a = 0; a <= 6; a++) for(let b = a; b <= 6; b++) t.push([a, b]); return t; }
+function domPips(hand){ return hand.reduce((s, t) => s + t[0] + t[1], 0); }
+function startDomino(){
+  const all = domTilesAll().sort(() => Math.random() - 0.5);
+  _dom = {me: all.slice(0, 7), cpu: all.slice(7, 14), bone: all.slice(14), chain: [], ends: null, turn: null, msg: "", over: false, saved: false, passes: 0, sel: -1, winner: null, winPts: 0};
+  const bestIx = hand => { let bi = 0, bv = -1; hand.forEach((t, i) => { const v = (t[0] === t[1] ? 100 : 0) + t[0] + t[1]; if(v > bv){ bv = v; bi = i; } }); return bi; };
+  const mi = bestIx(_dom.me), ci = bestIx(_dom.cpu);
+  const mv = (_dom.me[mi][0] === _dom.me[mi][1] ? 100 : 0) + _dom.me[mi][0] + _dom.me[mi][1];
+  const cv = (_dom.cpu[ci][0] === _dom.cpu[ci][1] ? 100 : 0) + _dom.cpu[ci][0] + _dom.cpu[ci][1];
+  if(mv >= cv) domPlaceStart("me", mi); else domPlaceStart("cpu", ci);
+  go("game_domino");
+  if(_dom.turn === "cpu") domCpuSoon();
+}
+function domPlaceStart(owner, idx){
+  const hand = owner === "me" ? _dom.me : _dom.cpu;
+  const t = hand.splice(idx, 1)[0];
+  _dom.chain = [t]; _dom.ends = [t[0], t[1]];
+  _dom.turn = owner === "me" ? "cpu" : "me";
+  _dom.msg = (owner === "me" ? "إنت بديت" : "الكمبيوتر بدأ") + " بالقطعة [" + t[0] + "|" + t[1] + "]";
+}
+function domFits(t){ if(!_dom.ends) return true; const l = _dom.ends[0], r = _dom.ends[1]; return t[0] === l || t[1] === l || t[0] === r || t[1] === r; }
+function domPlace(owner, tile, side){
+  const hand = owner === "me" ? _dom.me : _dom.cpu;
+  hand.splice(hand.indexOf(tile), 1);
+  if(side === "L"){ const end = _dom.ends[0]; const placed = tile[0] === end ? [tile[1], tile[0]] : [tile[0], tile[1]]; _dom.chain.unshift(placed); _dom.ends[0] = placed[0]; }
+  else { const end = _dom.ends[1]; const placed = tile[0] === end ? [tile[0], tile[1]] : [tile[1], tile[0]]; _dom.chain.push(placed); _dom.ends[1] = placed[1]; }
+  _dom.passes = 0; _dom.sel = -1;
+  domAfterMove(owner);
+}
+function domAfterMove(owner){
+  if(domCheckEnd()){ render(); return; }
+  _dom.turn = owner === "me" ? "cpu" : "me";
+  render();
+  if(_dom.turn === "cpu") domCpuSoon();
+}
+function domCheckEnd(){
+  if(_dom.me.length && _dom.cpu.length) return false;
+  const iWon = _dom.me.length === 0;
+  _dom.over = true; _dom.winner = iWon ? "me" : "cpu"; _dom.winPts = domPips(iWon ? _dom.cpu : _dom.me);
+  if(iWon && !_dom.saved){ _dom.saved = true; saveGameScore("domino", Math.max(_dom.winPts, 5)).then(() => loadAll()); }
+  return true;
+}
+function domCheckBlocked(){
+  if(_dom.passes < 2) return false;
+  const mp = domPips(_dom.me), cp = domPips(_dom.cpu);
+  _dom.over = true;
+  if(mp < cp){ _dom.winner = "me"; _dom.winPts = cp - mp; if(!_dom.saved){ _dom.saved = true; saveGameScore("domino", Math.max(cp - mp, 5)).then(() => loadAll()); } }
+  else if(cp < mp){ _dom.winner = "cpu"; _dom.winPts = mp - cp; }
+  else { _dom.winner = "draw"; _dom.winPts = 0; }
+  return true;
+}
+function domCpuSoon(){ setTimeout(() => { if(view !== "game_domino" || !_dom || _dom.over || _dom.turn !== "cpu") return; domCpuMove(); }, 750); }
+function domCpuMove(){
+  const hand = _dom.cpu;
+  let cand = hand.filter(domFits);
+  while(!cand.length && _dom.bone.length){ _dom.cpu.push(_dom.bone.pop()); cand = hand.filter(domFits); }
+  if(!cand.length){
+    _dom.passes++; _dom.msg = "الكمبيوتر ما عندو لعب — عدّى الدور";
+    if(domCheckBlocked()){ render(); return; }
+    _dom.turn = "me"; render(); return;
+  }
+  cand.sort((a, b) => (b[0] + b[1]) - (a[0] + a[1]));
+  const t = cand[0], l = _dom.ends[0], r = _dom.ends[1];
+  const fitL = t[0] === l || t[1] === l, fitR = t[0] === r || t[1] === r;
+  _dom.msg = "الكمبيوتر لعب [" + t[0] + "|" + t[1] + "]";
+  domPlace("cpu", t, fitL && fitR ? (Math.random() < 0.5 ? "L" : "R") : fitL ? "L" : "R");
+}
+function domTapTile(i){
+  if(!_dom || _dom.over || _dom.turn !== "me") return;
+  const t = _dom.me[i];
+  if(!domFits(t)){ _dom.msg = "القطعة دي ما بتركب على أي طرف — اسحب من الكوم"; render(); return; }
+  const l = _dom.ends[0], r = _dom.ends[1];
+  const fitL = t[0] === l || t[1] === l, fitR = t[0] === r || t[1] === r;
+  if(fitL && fitR && l !== r){ _dom.sel = i; render(); return; }
+  _dom.msg = "لعبت [" + t[0] + "|" + t[1] + "]";
+  domPlace("me", t, fitL ? "L" : "R");
+}
+function domPickSide(side){ if(_dom && _dom.sel >= 0){ const t = _dom.me[_dom.sel]; _dom.msg = "لعبت [" + t[0] + "|" + t[1] + "]"; domPlace("me", t, side); } }
+function domDraw(){
+  if(!_dom || _dom.over || _dom.turn !== "me") return;
+  if(_dom.me.some(domFits)){ _dom.msg = "عندك لعب جاهز — العب قطعة الأول"; render(); return; }
+  if(_dom.bone.length){ _dom.me.push(_dom.bone.pop()); _dom.msg = "سحبت قطعة من الكوم"; render(); return; }
+  _dom.passes++; _dom.msg = "الكوم خلص — عدّيت الدور";
+  if(domCheckBlocked()){ render(); return; }
+  _dom.turn = "cpu"; render(); domCpuSoon();
+}
+function domTileHTML(t, extra){ return `<span style="display:inline-block; background:#f5f0e6; color:#1c2b23; border:1.5px solid #b8a888; border-radius:7px; padding:3px 7px; font-weight:bold; font-size:14px; letter-spacing:1px; ${extra || ""}">${t[0]}<span style="color:#b3541e">|</span>${t[1]}</span>`; }
+function vGameDomino(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_dom){ startDomino(); return; }
+  const d = _dom;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🁢 الدومينو — ضد الكمبيوتر</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">🤖 الكمبيوتر: <b>${d.cpu.length}</b> قطعة ${"🁢".repeat(Math.min(d.cpu.length, 7))}</span><span class="mut" style="margin-inline-start:auto">الكوم: <b>${d.bone.length}</b></span></div>
+    <div style="margin:12px 0; padding:10px; background:rgba(0,0,0,.25); border-radius:12px; min-height:52px; display:flex; flex-wrap:wrap; gap:5px; align-items:center">
+      ${d.chain.length ? d.chain.map(t => domTileHTML(t)).join("") : `<span class="mut">لسه ما بدينا</span>`}
+    </div>
+    <div class="rowflex"><span class="mut">الطرف الشمال: <b>${d.ends ? d.ends[0] : "—"}</b></span><span class="mut" style="margin-inline-start:auto">الطرف اليمين: <b>${d.ends ? d.ends[1] : "—"}</b></span></div>
+    <p style="line-height:1.9; margin:10px 0 0">${d.over ? (d.winner === "me" ? `🎉 <b>مبروك! فزت</b> — نتيجتك <b>${Math.max(d.winPts, 5)}</b> نقطة` : d.winner === "cpu" ? `🤖 الكمبيوتر فاز المرة دي — نقاطو ${d.winPts}. جرّب تاني!` : `🤝 تعادل!`) : esc(d.msg || "")}</p>
+    ${d.over ? `<button class="btn gold block" style="margin-top:10px" onclick="startDomino()">🔄 لعبة جديدة</button>` : `
+    <div style="margin-top:10px"><b>قطعك — اضغط القطعة البتركب:</b></div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px">
+      ${d.me.map((t, i) => `<span onclick="domTapTile(${i})" style="cursor:pointer">${domTileHTML(t, (d.turn === "me" && domFits(t) ? "border-color:#d4af37; box-shadow:0 0 0 2px #d4af37; " : "") + (d.sel === i ? "background:#ffe9a8; " : ""))}</span>`).join("")}
+    </div>
+    ${d.sel >= 0 ? `<div class="rowflex" style="margin-top:10px; gap:8px"><button class="btn primary" style="flex:1" onclick="domPickSide('L')">◀ ركّبها شمال (على ${d.ends[0]})</button><button class="btn primary" style="flex:1" onclick="domPickSide('R')">ركّبها يمين (على ${d.ends[1]}) ▶</button></div>` : ""}
+    <div class="rowflex" style="margin-top:10px; gap:8px"><button class="btn" style="flex:1" onclick="domDraw()">🎴 اسحب من الكوم / عدّي</button><span class="pill">${d.turn === "me" ? "دورك إنت" : "دور الكمبيوتر…"}</span></div>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف الدومينو</b>${boardHTML("domino")}</div>`;
+}
+
+/* ---- لعبة الثعبان ---- */
+let _snk = null;
+function startSnake(){
+  if(_snk && _snk.timer) clearInterval(_snk.timer);
+  _snk = {cells: 14, snake: [[7, 9], [7, 10], [7, 11]], dir: "U", nextDir: "U", food: null, score: 0, over: false, saved: false, timer: null};
+  snkFood();
+  go("game_snake");
+  _snk.timer = setInterval(snkTick, 170);
+}
+function snkFood(){ while(true){ const f = [Math.floor(Math.random() * _snk.cells), Math.floor(Math.random() * _snk.cells)]; if(!_snk.snake.some(c => c[0] === f[0] && c[1] === f[1])){ _snk.food = f; return; } } }
+function snkSetDir(d){ if(!_snk || _snk.over) return; const op = {U: "D", D: "U", L: "R", R: "L"}; if(op[d] !== _snk.dir) _snk.nextDir = d; }
+function snkTick(){
+  if(view !== "game_snake" || !_snk){ if(_snk && _snk.timer){ clearInterval(_snk.timer); _snk.timer = null; } return; }
+  if(_snk.over) return;
+  _snk.dir = _snk.nextDir;
+  const head = _snk.snake[0];
+  const h = [head[0] + (_snk.dir === "L" ? -1 : _snk.dir === "R" ? 1 : 0), head[1] + (_snk.dir === "U" ? -1 : _snk.dir === "D" ? 1 : 0)];
+  const N = _snk.cells;
+  if(h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || _snk.snake.some(c => c[0] === h[0] && c[1] === h[1])){
+    _snk.over = true; if(_snk.timer){ clearInterval(_snk.timer); _snk.timer = null; }
+    if(!_snk.saved && _snk.score > 0){ _snk.saved = true; saveGameScore("snake", _snk.score).then(() => loadAll()); }
+    render(); return;
+  }
+  _snk.snake.unshift(h);
+  if(h[0] === _snk.food[0] && h[1] === _snk.food[1]){ _snk.score += 10; snkFood(); } else _snk.snake.pop();
+  snkDraw();
+}
+function snkGridHTML(){
+  const s = _snk, body = new Set(s.snake.map(c => c[0] + "," + c[1]));
+  let out = "";
+  for(let y = 0; y < s.cells; y++) for(let x = 0; x < s.cells; x++){
+    const isFood = s.food && s.food[0] === x && s.food[1] === y;
+    const isHead = s.snake[0][0] === x && s.snake[0][1] === y;
+    const isBody = body.has(x + "," + y);
+    out += `<div style="aspect-ratio:1; border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:11px; background:${isHead ? "#15803d" : isBody ? "#22c55e" : "rgba(255,255,255,.05)"}">${isFood ? "🍎" : ""}</div>`;
+  }
+  return out;
+}
+function snkDraw(){ const el = document.getElementById("snkGrid"); if(el) el.innerHTML = snkGridHTML(); const sc = document.getElementById("snkScore"); if(sc) sc.textContent = _snk.score; }
+function vGameSnake(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_snk){ startSnake(); return; }
+  const s = _snk;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🐍 لعبة الثعبان</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">نتيجتك: <b id="snkScore">${s.score}</b> نقطة</span><span class="mut" style="margin-inline-start:auto">طول الثعبان: <b>${s.snake.length}</b></span></div>
+    <div ontouchstart="gmTouchStart(event)" ontouchend="gmTouchEnd(event,'snake')" style="margin-top:10px">
+      <div id="snkGrid" style="display:grid; grid-template-columns:repeat(${s.cells},1fr); gap:2px">${snkGridHTML()}</div>
+    </div>
+    ${s.over ? `<div style="text-align:center; margin-top:12px"><div style="font-size:34px">💥</div><p>خبطت! نتيجتك النهائية <b>${s.score}</b> نقطة</p><button class="btn gold block" onclick="startSnake()">🔄 العب من جديد</button></div>` : `
+    <div style="display:grid; grid-template-columns:repeat(3,64px); gap:6px; justify-content:center; margin-top:12px">
+      <span></span><button class="btn" onclick="snkSetDir('U')">⬆️</button><span></span>
+      <button class="btn" onclick="snkSetDir('R')">➡️</button><button class="btn" onclick="snkSetDir('D')">⬇️</button><button class="btn" onclick="snkSetDir('L')">⬅️</button>
+    </div>
+    <p class="mut" style="text-align:center; margin-top:8px">أو اسحب بإصبعك على الشبكة لتغيير الاتجاه</p>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف الثعبان</b>${boardHTML("snake")}</div>`;
+}
+
+/* ---- خمّن الكلمة ---- */
+const WORD_BANK = [
+  {w: "جلابية", h: "زي سوداني تقليدي"}, {w: "كسرة", h: "أكلة سودانية من الذرة"},
+  {w: "قراصة", h: "أكلة سودانية بتتاكل بالملاح"}, {w: "دنقلا", h: "مدينة في الولاية الشمالية"},
+  {w: "سواكن", h: "مدينة سودانية على البحر الأحمر"}, {w: "خرطوم", h: "عاصمة السودان (بدون أل التعريف)"},
+  {w: "جبنة", h: "القهوة على الطريقة السودانية"}, {w: "طماطم", h: "خضار أحمر للسلطة"},
+  {w: "بطيخ", h: "فاكهة صيفية كبيرة وخضراء"}, {w: "ليمون", h: "فاكهة صفراء حامضة"},
+  {w: "برتقال", h: "فاكهة برتقالية غنية بفيتامين سي"}, {w: "مدرسة", h: "مكان التعليم"},
+  {w: "مسجد", h: "مكان الصلاة"}, {w: "نخلة", h: "شجرة التمر"},
+  {w: "مركب", h: "بيمشي في النيل"}, {w: "تمساح", h: "حيوان مفترس في النيل"},
+  {w: "فلوكة", h: "مركب صغير في النيل"}, {w: "ساقية", h: "آلة ري قديمة على النيل"}
+];
+const WORD_LETTERS = "ابتثجحخدذرزسشصضطظعغفقكلمنهوية";
+let _wrd = null;
+function startWord(){
+  const pick = WORD_BANK[Math.floor(Math.random() * WORD_BANK.length)];
+  _wrd = {w: pick.w, h: pick.h, guessed: [], wrong: 0, maxWrong: 6, over: false, won: false, saved: false, finalScore: 0};
+  go("game_word");
+}
+function wrdGuess(ch){
+  const s = _wrd; if(!s || s.over || s.guessed.includes(ch)) return;
+  s.guessed.push(ch);
+  if(!s.w.includes(ch)){ s.wrong++; if(s.wrong >= s.maxWrong) s.over = true; }
+  else if(s.w.split("").every(c => s.guessed.includes(c))){
+    s.over = true; s.won = true; s.finalScore = 50 + (s.maxWrong - s.wrong) * 10;
+    if(!s.saved){ s.saved = true; saveGameScore("word", s.finalScore).then(() => loadAll()); }
+  }
+  render();
+}
+function vGameWord(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_wrd){ startWord(); return; }
+  const s = _wrd;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔤 خمّن الكلمة</h2>
+  <div class="card">
+    <p class="mut" style="line-height:1.9; margin-top:0">💡 تلميح: ${esc(s.h)}</p>
+    <div style="display:flex; gap:6px; justify-content:center; margin:14px 0" dir="rtl">
+      ${s.w.split("").map(c => `<span style="width:38px; height:46px; border-bottom:3px solid #d4af37; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:bold">${s.guessed.includes(c) || s.over ? c : ""}</span>`).join("")}
+    </div>
+    <p style="text-align:center" class="mut">المحاولات الخاطئة الباقية: <b>${s.maxWrong - s.wrong}</b> ${"❤️".repeat(Math.max(s.maxWrong - s.wrong, 0))}</p>
+    ${s.over ? `<div style="text-align:center; margin-top:10px"><div style="font-size:34px">${s.won ? "🎉" : "😢"}</div><p>${s.won ? `كفو! خمّنت الكلمة — نتيجتك <b>${s.finalScore}</b> نقطة` : `الكلمة كانت: <b>${esc(s.w)}</b> — جرّب كلمة تانية`}</p><button class="btn gold block" onclick="startWord()">🔄 كلمة جديدة</button></div>` : `
+    <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:10px">
+      ${WORD_LETTERS.split("").map(ch => { const used = s.guessed.includes(ch); const good = used && s.w.includes(ch); return `<button class="btn small" ${used ? "disabled" : ""} style="padding:8px 0; ${used ? (good ? "background:#14532d; color:#fff; " : "background:#7f1d1d; color:#fff; opacity:.65; ") : ""}" onclick="wrdGuess('${ch}')">${ch}</button>`; }).join("")}
+    </div>`}
+    <button class="btn block" style="margin-top:10px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف خمّن الكلمة</b>${boardHTML("word")}</div>`;
+}
+
+/* ---- سودوكو ---- */
+let _sdk = null;
+function sdkValid(g, i, n){
+  const r = Math.floor(i / 9), c = i % 9;
+  for(let k = 0; k < 9; k++){ if(g[r * 9 + k] === n || g[k * 9 + c] === n) return false; }
+  const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+  for(let dr = 0; dr < 3; dr++) for(let dc = 0; dc < 3; dc++) if(g[(br + dr) * 9 + bc + dc] === n) return false;
+  return true;
+}
+function sdkFill(g){
+  const i = g.indexOf(0); if(i === -1) return true;
+  const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+  for(const n of nums){ if(sdkValid(g, i, n)){ g[i] = n; if(sdkFill(g)) return true; g[i] = 0; } }
+  return false;
+}
+function startSudoku(){
+  const sol = Array(81).fill(0); sdkFill(sol);
+  const puz = sol.slice();
+  const order = [...Array(81).keys()].sort(() => Math.random() - 0.5);
+  let removed = 0;
+  for(const i of order){ if(removed >= 40) break; puz[i] = 0; removed++; }
+  _sdk = {sol, puz, given: puz.map(v => v !== 0), sel: -1, errors: 0, startedAt: Date.now(), done: false, saved: false, secs: 0, finalScore: 0};
+  go("game_sudoku");
+}
+function sdkPick(i){ if(!_sdk || _sdk.done) return; _sdk.sel = i; render(); }
+function sdkNum(n){
+  const s = _sdk; if(!s || s.done || s.sel < 0 || s.given[s.sel]) return;
+  if(n === 0){ s.puz[s.sel] = 0; render(); return; }
+  s.puz[s.sel] = n;
+  if(n !== s.sol[s.sel]) s.errors++;
+  if(s.puz.every((v, i) => v === s.sol[i])){
+    s.done = true; s.secs = Math.round((Date.now() - s.startedAt) / 1000);
+    s.finalScore = Math.max(600 - s.secs - s.errors * 40, 50);
+    if(!s.saved){ s.saved = true; saveGameScore("sudoku", s.finalScore).then(() => loadAll()); }
+  }
+  render();
+}
+function vGameSudoku(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_sdk){ startSudoku(); return; }
+  const s = _sdk;
+  const cell = i => {
+    const r = Math.floor(i / 9), c = i % 9, v = s.puz[i];
+    const wrong = v && v !== s.sol[i];
+    const bd = `border-top:${r % 3 === 0 ? 2.5 : 1}px solid rgba(212,175,55,.55); border-left:${c % 3 === 0 ? 2.5 : 1}px solid rgba(212,175,55,.55);`;
+    return `<div onclick="sdkPick(${i})" style="aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; ${bd} background:${s.sel === i ? "rgba(212,175,55,.35)" : s.given[i] ? "rgba(0,0,0,.3)" : "rgba(255,255,255,.04)"}; color:${wrong ? "#f87171" : s.given[i] ? "#fff" : "#4ade80"}; font-weight:${s.given[i] ? "bold" : "normal"}">${v || ""}</div>`;
+  };
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔢 سودوكو</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">الأخطاء: <b>${s.errors}</b></span><span class="mut" style="margin-inline-start:auto">اضغط خانة وبعدين اختار الرقم</span></div>
+    <div style="display:grid; grid-template-columns:repeat(9,1fr); margin-top:10px; border-right:2.5px solid rgba(212,175,55,.55); border-bottom:2.5px solid rgba(212,175,55,.55)" dir="ltr">
+      ${[...Array(81).keys()].map(cell).join("")}
+    </div>
+    ${s.done ? `<div style="text-align:center; margin-top:12px"><div style="font-size:34px">🎉</div><p>كمّلتها في <b>${Math.floor(s.secs / 60)}:${String(s.secs % 60).padStart(2, "0")}</b> وبأخطاء <b>${s.errors}</b> — نتيجتك <b>${s.finalScore}</b> نقطة</p><button class="btn gold block" onclick="startSudoku()">🔄 لعبة جديدة</button></div>` : `
+    <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:12px">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="btn" onclick="sdkNum(${n})">${n}</button>`).join("")}
+      <button class="btn danger" onclick="sdkNum(0)">مسح</button>
+    </div>
+    <button class="btn block" style="margin-top:8px" onclick="startSudoku()">🔀 لعبة جديدة</button>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف سودوكو</b>${boardHTML("sudoku")}</div>`;
+}
+
+/* ---- 2048 ---- */
+let _g48 = null;
+function g48Spawn(){ const empty = []; _g48.b.forEach((v, i) => { if(!v) empty.push(i); }); if(!empty.length) return; _g48.b[empty[Math.floor(Math.random() * empty.length)]] = Math.random() < 0.9 ? 2 : 4; }
+function start2048(){ _g48 = {b: Array(16).fill(0), score: 0, over: false, saved: false}; g48Spawn(); g48Spawn(); go("game_2048"); }
+function g48Line(line){
+  const a = line.filter(v => v); let gained = 0;
+  for(let i = 0; i < a.length - 1; i++){ if(a[i] === a[i + 1]){ a[i] *= 2; gained += a[i]; a.splice(i + 1, 1); } }
+  while(a.length < 4) a.push(0);
+  return {line: a, gained};
+}
+function g48IsOver(){
+  const b = _g48.b; if(b.some(v => !v)) return false;
+  for(let r = 0; r < 4; r++) for(let c = 0; c < 4; c++){ const v = b[r * 4 + c]; if(c < 3 && b[r * 4 + c + 1] === v) return false; if(r < 3 && b[(r + 1) * 4 + c] === v) return false; }
+  return true;
+}
+function g48Move(dir){
+  if(!_g48 || _g48.over) return;
+  const b = _g48.b, idx = (r, c) => r * 4 + c;
+  let moved = false, gained = 0;
+  for(let k = 0; k < 4; k++){
+    let line = [];
+    for(let j = 0; j < 4; j++){ if(dir === "L") line.push(b[idx(k, j)]); else if(dir === "R") line.push(b[idx(k, 3 - j)]); else if(dir === "U") line.push(b[idx(j, k)]); else line.push(b[idx(3 - j, k)]); }
+    const res = g48Line(line); gained += res.gained;
+    for(let j = 0; j < 4; j++){
+      let t; if(dir === "L") t = idx(k, j); else if(dir === "R") t = idx(k, 3 - j); else if(dir === "U") t = idx(j, k); else t = idx(3 - j, k);
+      if(b[t] !== res.line[j]){ b[t] = res.line[j]; moved = true; }
+    }
+  }
+  if(!moved) return;
+  _g48.score += gained; g48Spawn();
+  if(g48IsOver()){ _g48.over = true; if(!_g48.saved && _g48.score > 0){ _g48.saved = true; saveGameScore("g2048", _g48.score).then(() => loadAll()); } }
+  render();
+}
+const G48_COLORS = {0: "rgba(255,255,255,.06)", 2: "#eee4da", 4: "#ede0c8", 8: "#f2b179", 16: "#f59563", 32: "#f67c5f", 64: "#f65e3b", 128: "#edcf72", 256: "#edcc61", 512: "#edc850", 1024: "#edc53f", 2048: "#edc22e"};
+function vGame2048(){
+  const me = currentMember(); if(!me){ loginNotice = true; go("login"); return; }
+  if(!_g48){ start2048(); return; }
+  const s = _g48;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🟨 لعبة 2048</h2>
+  <div class="card">
+    <div class="rowflex"><span class="mut">نتيجتك: <b>${s.score}</b> نقطة</span><span class="mut" style="margin-inline-start:auto">ادمج المتشابهات لحد 2048</span></div>
+    <div ontouchstart="gmTouchStart(event)" ontouchend="gmTouchEnd(event,'2048')" style="margin-top:10px">
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px" dir="ltr">
+        ${s.b.map(v => `<div style="aspect-ratio:1; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:${v >= 1024 ? 17 : 21}px; font-weight:bold; background:${G48_COLORS[v] || "#edc22e"}; color:${v <= 4 ? "#776e65" : "#f9f6f2"}">${v || ""}</div>`).join("")}
+      </div>
+    </div>
+    ${s.over ? `<div style="text-align:center; margin-top:12px"><div style="font-size:34px">🏁</div><p>خلصت اللعبة — نتيجتك <b>${s.score}</b> نقطة</p><button class="btn gold block" onclick="start2048()">🔄 لعبة جديدة</button></div>` : `
+    <div style="display:grid; grid-template-columns:repeat(3,64px); gap:6px; justify-content:center; margin-top:12px">
+      <span></span><button class="btn" onclick="g48Move('U')">⬆️</button><span></span>
+      <button class="btn" onclick="g48Move('R')">➡️</button><button class="btn" onclick="g48Move('D')">⬇️</button><button class="btn" onclick="g48Move('L')">⬅️</button>
+    </div>
+    <p class="mut" style="text-align:center; margin-top:8px">أو اسحب بإصبعك على الشبكة</p>
+    <button class="btn block" onclick="start2048()">🔀 لعبة جديدة</button>`}
+    <button class="btn block" style="margin-top:8px" onclick="go('games')">رجوع للألعاب</button>
+  </div>
+  <div class="card"><b>🏆 لوحة شرف 2048</b>${boardHTML("g2048")}</div>`;
 }
 
 /* ================= الليدو الجماعي ================= */
@@ -4072,7 +4412,7 @@ function restoreSnapshot(){
 }
 function offlineBannerHTML(){
   if(!OFFLINE_BOOT && navigator.onLine !== false) return "";
-  return `<div style="background:#8a6d1a; color:#fff; padding:9px 12px; border-radius:12px; margin-bottom:10px; text-align:center; font-size:13.5px; line-height:1.8">📴 إنت أوفلاين — دي آخر نسخة محفوظة في جوالك (للقراءة والألعاب الفردية). الإرسال والليدو بيشتغلوا أول ما النت يرجع.</div>`;
+  return `<div style="background:#8a6d1a; color:#fff; padding:9px 12px; border-radius:12px; margin-bottom:10px; text-align:center; font-size:13.5px; line-height:1.8">📴 إنت أوفلاين — دي آخر نسخة محفوظة في جوالك (للقراءة والألعاب الفردية). الإرسال والمزامنة بيشتغلوا أول ما النت يرجع.</div>`;
 }
 async function flushScoreQueue(){
   try{
@@ -4382,35 +4722,7 @@ function ludoAnimStep(){
   if(view === "ludoRoom") ludoBoardOnly();
 }
 function ludoStopAnim(){ if(_ludoAnimTimer){ clearInterval(_ludoAnimTimer); _ludoAnimTimer = null; } _ludoAnim = null; }
-function adminNameReqsHTML(){
-  const pend = (DB.nameReqs || []).filter(r => r.status === "pending");
-  const hist = (DB.nameReqs || []).filter(r => r.status !== "pending").slice(-10).reverse();
-  if(!pend.length && !hist.length) return "";
-  return `<h2 class="sec">✏️ طلبات تغيير الاسم</h2>
-  ${pend.length ? pend.map(r => { const m = memberById(r.member_id); return `<div class="card"><div class="rowflex"><div style="flex:1"><b>${esc(m ? m.name : "عضو محذوف")}</b> <span class="mut">➡️</span> <b>${esc(r.new_name)}</b><div class="mut">${fmtDateTime(r.created_at)}</div></div></div>
-  <div class="rowflex" style="margin-top:8px; gap:8px"><button class="btn primary" style="flex:1" onclick="approveNameReq('${r.id}')">✅ موافقة وتغيير الاسم</button><button class="btn danger" style="flex:1" onclick="rejectNameReq('${r.id}')">رفض</button></div></div>`; }).join("") : `<div class="card"><div class="empty">ما في طلبات تغيير اسم بانتظار الموافقة</div></div>`}
-  ${hist.length ? hist.map(r => { const m = memberById(r.member_id); return `<div class="card"><div class="rowflex"><div style="flex:1"><b>${esc(m ? m.name : "عضو")}</b> <span class="mut">➡️</span> ${esc(r.new_name)}</div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`; }).join("") : ""}`;
-}
-async function approveNameReq(id){
-  const r = (DB.nameReqs || []).find(x => x.id === id); if(!r) return;
-  const m = memberById(r.member_id); if(!m) return alert("العضو ما موجود");
-  if(!confirm("تغيير اسم «" + m.name + "» إلى «" + r.new_name + "»؟")) return;
-  try{
-    await q(sb.from("members").update({name: r.new_name}).eq("id", r.member_id));
-    await q(sb.from("name_change_requests").update({status: "approved"}).eq("id", id));
-    recordNotif("تغيير الاسم", "وافقت الإدارة على تغيير اسمك إلى «" + r.new_name + "» ✅", "name", r.member_id, "settings");
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
-}
-async function rejectNameReq(id){
-  const r = (DB.nameReqs || []).find(x => x.id === id); if(!r) return;
-  if(!confirm("رفض طلب تغيير الاسم دا؟")) return;
-  try{
-    await q(sb.from("name_change_requests").update({status: "rejected"}).eq("id", id));
-    recordNotif("تغيير الاسم", "الإدارة ما وافقت على طلب تغيير الاسم — اسمك فضل زي ما هو 🙏", "name", r.member_id, "settings");
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
-}
+
 function adminRequestsHTML(){
   const pend = (DB.requests || []).filter(r => r.status === "pending");
   const hist = (DB.requests || []).filter(r => r.status !== "pending").slice(0, 20);
@@ -4426,7 +4738,7 @@ function adminRequestsHTML(){
     </div>
   </div>`).join("") : `<div class="card"><div class="empty">ما في طلبات بانتظار الموافقة</div></div>`}
   ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}
-  ${adminNameReqsHTML()}`;
+  `;
 }
 async function approveRequest(id){
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
