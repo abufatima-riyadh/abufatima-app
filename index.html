@@ -274,7 +274,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-77";
+const APP_VERSION = "2026-12-31-78";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1875,9 +1875,7 @@ function vNotifs(){
 /* ================= الرسائل ================= */
 function unreadMsgCount(){
   const me = currentMember(); if(!me) return 0;
-  let n = (DB.messages || []).filter(x => isUnreadForMe(x)).length;
-  if(isChannelAdmin()) n += (DB.messages || []).filter(x => x.is_admin && isChannelUnread(x)).length;
-  return n;
+  return (DB.messages || []).filter(x => isUnreadForMe(x)).length;
 }
 function callsListHTML(){
   const me = currentMember(); if(!me) return "";
@@ -2225,18 +2223,7 @@ function vMessages(){
     if(isUnreadForMe(x)) byPartner[other].unread++;
   });
   const adminThreads = [];
-  if(isChannelAdmin()){
-    const seenA = {};
-    (DB.messages || []).filter(x => x.is_admin && !msgHide.includes(x.id)).forEach(x => {
-      const other = x.sender_id === ADMIN_ID ? x.recipient_id : x.sender_id;
-      if(!other || other === ADMIN_ID) return;
-      if(!seenA[other]) seenA[other] = {last: x, unread: 0};
-      if(new Date(x.created_at) > new Date(seenA[other].last.created_at)) seenA[other].last = x;
-      if(isChannelUnread(x)) seenA[other].unread++;
-    });
-    Object.keys(seenA).forEach(id => { const mm = memberById(id); if(mm) adminThreads.push({m: mm, ...seenA[id]}); });
-    adminThreads.sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
-  } else {
+  if(!isChannelAdmin()){
     const mineA = (DB.messages || []).filter(x => x.is_admin && ((x.sender_id === ADMIN_ID && x.recipient_id === me.id) || (x.sender_id === me.id && x.recipient_id === ADMIN_ID)) && !msgHide.includes(x.id));
     if(mineA.length){
       const lastA = mineA.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
@@ -3207,7 +3194,7 @@ function vAdminChat(){
   $app.innerHTML = `
   <div class="chatWrap">
     <div class="chatHead">
-      <button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>
+      ${iAmAdmin ? `<button class="backlink" style="padding:6px 13px" onclick="_adminTab = 'inbox'; go('admin')">→ رجوع</button>` : `<button class="backlink" style="padding:6px 13px" onclick="go('messages')">→ رجوع</button>`}
       <span style="width:38px; height:38px; border-radius:50%; background:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none">🏛️</span>
       <div style="flex:1"><b style="color:#fff">إدارة أشكانية</b><div style="font-size:11.5px; color:#ffe9a8">${iAmAdmin ? "رسائل إرشادية · " + esc(member.name) : "رسائل إرشادية رسمية"}</div></div>
     </div>
@@ -3499,10 +3486,34 @@ function vAdmin(){
     ${tab("setup", "⚙️ الضبط")}
     ${tab("appPosts", "📰 منشورات الإدارة")}
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
+    ${tab("inbox", "📨 صندوق رسائل الإدارة", (DB.messages || []).filter(x => x.is_admin && isChannelUnread(x)).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
     <button class="btn small danger" style="grid-column:1/-1" onclick="lockAdmin()">🔒 قفل الإدارة</button>
   </div>
-  ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : adminPinHTML()}`;
+  ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : _adminTab === "inbox" ? adminInboxHTML() : adminPinHTML()}`;
+}
+/* ================= صندوق رسائل الإدارة (داخل لوحة الإدارة) ================= */
+function adminInboxHTML(){
+  const me = currentMember();
+  const msgHide = myMsgHideList();
+  const seen = {};
+  (DB.messages || []).filter(x => x.is_admin && !msgHide.includes(x.id)).forEach(x => {
+    const other = x.sender_id === ADMIN_ID ? x.recipient_id : x.sender_id;
+    if(!other || other === ADMIN_ID) return;
+    if(!seen[other]) seen[other] = {last: x, unread: 0};
+    if(new Date(x.created_at) > new Date(seen[other].last.created_at)) seen[other].last = x;
+    if(isChannelUnread(x)) seen[other].unread++;
+  });
+  const rows = (DB.members || []).filter(m => !m.is_admin_account && m.id !== me.id)
+    .map(m => ({m, t: seen[m.id] || null}))
+    .sort((a, b) => (b.t ? new Date(b.t.last.created_at).getTime() : 0) - (a.t ? new Date(a.t.last.created_at).getTime() : 0));
+  return `<div class="card"><b>📨 صندوق رسائل الإدارة</b><div class="mut" style="margin:4px 0 6px; line-height:1.9">دا صندوق قناة «إدارة أشكانية» الإرشادية — مكانه هنا في لوحة الإدارة بس، وما بيظهر في صفحة رسائلك الشخصية. اضغط أي عضو عشان تشوف رسائله أو تبعت ليهو رسالة إرشادية.</div>
+  ${rows.map(r => `<div class="rowflex" style="padding:9px 0; border-top:1px solid var(--line); cursor:pointer" onclick="go('adminChat', '${r.m.id}')">
+    ${avatarHTML(r.m, "sm")}
+    <div style="flex:1"><b>${esc(r.m.name)}</b>${r.t && r.t.unread ? ` <span class="pill red">${r.t.unread} رد جديد</span>` : ""}
+    <div class="mut" style="font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px">${r.t ? (r.t.last.deleted_at ? "🚫 حُذفت رسالة" : (r.t.last.sender_id === ADMIN_ID ? "الإدارة: " : "") + esc(msgPreviewText(r.t.last))) : "ما في رسائل إرشادية لسه — اضغط وابعت أول رسالة"}</div></div>
+    ${r.t ? `<span class="mut" style="font-size:11.5px">${fmtDateTime(r.t.last.created_at)}</span>` : ""}
+  </div>`).join("")}</div>`;
 }
 /* ================= منشورات الإدارة التلقائية ================= */
 const APP_POST_CATS = ["📰 أخبار السودان", "⚽ رياضة عالمية", "🕌 تذكير وعبادة", "🎙️ درس ديني", "🌿 توعية ونصائح", "✍️ شعر وحكمة", "📖 مقال"];
