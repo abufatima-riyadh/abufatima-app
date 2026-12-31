@@ -263,7 +263,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-66";
+const APP_VERSION = "2026-12-31-67";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2086,9 +2086,9 @@ async function vMpage(){
       <div style="text-align:center; margin-top:10px; font-size:12px; color:#8a6d2f">— ${an(p)} —</div>
     </div>
     <div class="rowflex" style="gap:8px">
-      <button class="btn ${p >= 604 ? "" : "gold"}" style="flex:1" ${p >= 604 ? "disabled" : `onclick="go('mpage', ${p + 1})"`}>‹ التالية</button>
-      <button class="btn" onclick="go('mushaf')">الفهرس</button>
       <button class="btn ${p <= 1 ? "" : "gold"}" style="flex:1" ${p <= 1 ? "disabled" : `onclick="go('mpage', ${p - 1})"`}>السابقة ›</button>
+      <button class="btn" onclick="go('mushaf')">الفهرس</button>
+      <button class="btn ${p >= 604 ? "" : "gold"}" style="flex:1" ${p >= 604 ? "disabled" : `onclick="go('mpage', ${p + 1})"`}>‹ التالية</button>
     </div>
     <div class="mut" style="text-align:center; font-size:12px; margin-top:6px">اسحب يمين أو يسار جوه صفحة المصحف لقلب الصفحة</div>`;
     const box = document.getElementById("mpageBox");
@@ -2097,8 +2097,8 @@ async function vMpage(){
     box.addEventListener("touchend", e => {
       if(sx === null) return;
       const dx = e.changedTouches[0].clientX - sx; sx = null;
-      if(dx < -55 && p < 604) go("mpage", p + 1);
-      else if(dx > 55 && p > 1) go("mpage", p - 1);
+      if(dx > 55 && p < 604) go("mpage", p + 1);
+      else if(dx < -55 && p > 1) go("mpage", p - 1);
     }, {passive: true});
   }catch(e){
     if(view !== "mpage") return;
