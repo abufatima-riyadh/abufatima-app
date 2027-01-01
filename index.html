@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-138";
+const APP_VERSION = "2027-01-02-139";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -6081,7 +6081,7 @@ function adminRequestsHTML(){
       <div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div>
     </div>
     <div style="display:flex; gap:6px; margin-top:10px">
-      <button class="btn primary" style="flex:1" onclick="approveRequest('${r.id}')">✅ موافقة وإنشاء الحساب</button>
+      <button class="btn primary" style="flex:1" onclick="approveRequest('${r.id}', this)">✅ موافقة وإنشاء الحساب</button>
       <button class="btn danger" style="flex:1" onclick="rejectRequest('${r.id}')">رفض</button>
     </div>
   </div>`).join("") : `<div class="card"><div class="empty">ما في طلبات بانتظار الموافقة</div></div>`}
@@ -6089,10 +6089,22 @@ function adminRequestsHTML(){
   `;
 }
 let _approvingReq = false;
-async function approveRequest(id){
+async function refreshReqMembers(){
+  try{
+    const res = await Promise.all([
+      q(sb.from("members").select("*")),
+      q(sb.from("registration_requests").select("*").order("created_at", {ascending: false}))
+    ]);
+    if(res[0]) DB.members = res[0];
+    if(res[1]) DB.requests = res[1];
+    render();
+  }catch(e){}
+}
+async function approveRequest(id, btn){
   if(_approvingReq) return;
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
   _approvingReq = true;
+  if(btn){ btn.disabled = true; btn.textContent = "⏳ جارٍ الموافقة…"; }
   try{
     let member = (DB.members || []).find(m => (m.phone || "") === r.phone);
     if(!member){
@@ -6109,12 +6121,16 @@ async function approveRequest(id){
       }
     }
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
+    /* تحديث محلي فوري + إعادة رسم مباشرة — بدون انتظار الإشعارات ولا تحميل كل البيانات */
+    r.status = "approved";
+    if(member && !(DB.members || []).some(m => m.id === member.id)) (DB.members = DB.members || []).push(member);
+    render();
     if(member){
-      recordNotif("🎉 أهلاً بيك في أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.", "approval", member.id, "home");
-      await sendPushTo([r.phone], "🎉 أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري");
+      try{ recordNotif("🎉 أهلاً بيك في أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري وادخل الرئيسية مباشرة.", "approval", member.id, "home"); }catch(e){}
+      sendPushTo([r.phone], "🎉 أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري").catch(() => {});
     }
-    await loadAll(); render();
-  }catch(e){ alert("حدث خطأ: " + e.message); }
+    refreshReqMembers();
+  }catch(e){ alert("حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "✅ موافقة وإنشاء الحساب"; } }
   _approvingReq = false;
 }
 async function rejectRequest(id){
@@ -6128,7 +6144,9 @@ async function rejectRequest(id){
       if(!/reject_reason/.test(eU.message || "")) throw eU;
       await q(sb.from("registration_requests").update({status: "rejected"}).eq("id", id));
     }
-    await loadAll(); render();
+    r.status = "rejected"; r.reject_reason = (reason || "الاسم").trim();
+    render();
+    refreshReqMembers();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 function adminMembersHTML(){
