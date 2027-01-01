@@ -252,11 +252,35 @@ function emblemSVG(size){
 function emblemHTML(cls){
   return `<div class="emblem ${cls || ""}">${emblemSVG(cls === "sm" ? 20 : 54)}</div>`;
 }
+let _photoUrl = "";
 function openPhoto(url){
   if(!url) return;
   const v = document.getElementById("photoView"); if(!v) return;
+  _photoUrl = url;
   document.getElementById("photoViewImg").src = url;
   v.style.display = "flex";
+}
+async function savePhoto(){
+  if(!_photoUrl) return;
+  try{
+    const r = await fetch(_photoUrl);
+    const b = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b);
+    a.download = "ashkaniya-" + Date.now() + ".jpg";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }catch(e){ window.open(_photoUrl, "_blank"); }
+}
+async function sharePhoto(){
+  if(!_photoUrl) return;
+  try{
+    if(navigator.share){ await navigator.share({title: "أشكانية", url: _photoUrl}); return; }
+    throw new Error("noshare");
+  }catch(e){
+    try{ await navigator.clipboard.writeText(_photoUrl); alert("اتنسخ رابط الصورة ✅ الصقو في أي مكان للمشاركة"); }
+    catch(e2){ window.open(_photoUrl, "_blank"); }
+  }
 }
 function closePhoto(){
   const v = document.getElementById("photoView"); if(!v) return;
@@ -282,7 +306,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-124";
+const APP_VERSION = "2027-01-01-125";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1269,7 +1293,7 @@ function postCardHTML(p, ctx){
       ${setting("home_pin", "") === p.id ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت في الرئيسية</span>` : ""}
     </div>
     ${postBodyHTML(p)}
-    ${p.photo_url ? `<img class="postimg" src="${esc(p.photo_url)}" alt="">` : ""}
+    ${p.photo_url ? `<img class="postimg" src="${esc(p.photo_url)}" alt="" onclick="openPhoto('${esc(p.photo_url)}')" style="cursor:pointer">` : ""}
     ${p.is_app && p.link_url ? `<div style="margin-top:8px"><a class="btn small" href="${esc(p.link_url)}" target="_blank" rel="noopener">🔗 التفاصيل من المصدر</a></div>` : ""}
     ${canReact ? reactBarHTML("mp", p, p.member_id) : ""}
     ${commentsHTML("mp", p, canComment)}
@@ -1627,7 +1651,7 @@ function vMagazineDetail(){
       <div class="mut" style="font-size:12.5px; margin-top:4px">✍️ ${esc(p.author_name || "")} · ${fmtDateTime(p.created_at)} · ⏱ ${readMinsOf(p.body)} د قراءة</div>
       <div style="height:2px; background:linear-gradient(90deg, var(--gold), transparent); margin:10px 0 4px; border-radius:2px"></div>
       <div style="white-space:pre-wrap; line-height:2.05; margin-top:8px; font-size:16.5px">${esc(p.body || "")}</div>
-      ${ph.map(x => `<img class="postimg" src="${esc(x.url)}" alt="">`).join("")}
+      ${ph.map(x => `<img class="postimg" src="${esc(x.url)}" alt="" onclick="openPhoto('${esc(x.url)}')" style="cursor:pointer">`).join("")}
       ${reactBarHTML("mag", p, p.member_id)}
       <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
         ${mine ? `<button class="btn small" onclick="_editMag = '${p.id}'; render()">تعديل المقال</button>` : ""}
@@ -1819,7 +1843,7 @@ function renderMediaSection(key, title){
     <button class="btn block" onclick="_mediaFormOpen = false; render()">إغلاق</button>
   </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_mediaFormOpen = true; render()">➕ أضف صورة أو فيديو</button>`) : ""}
   ${items.length ? items.map(x => `<div class="card">
-    ${x.media_type === "video" ? `<video src="${esc(x.url)}" controls style="width:100%; border-radius:12px"></video>` : `<img class="postimg" src="${esc(x.url)}" alt="" style="margin-top:0">`}
+    ${x.media_type === "video" ? `<video src="${esc(x.url)}" controls style="width:100%; border-radius:12px"></video>` : `<img class="postimg" src="${esc(x.url)}" alt="" style="margin-top:0; cursor:pointer" onclick="openPhoto('${esc(x.url)}')">`}
     ${x.title ? `<b style="display:block; margin-top:8px">${esc(x.title)}</b>` : ""}
     ${x.description ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(x.description)}</div>` : ""}
     <div class="mut" style="font-size:12px; margin-top:4px">${fmtDateTime(x.created_at)}</div>
@@ -2775,7 +2799,7 @@ function vStatus(){
   ${mine ? `<button class="btn small gold" style="margin-inline-start:auto" onclick="go('statusAdd')">➕ حالة جديدة</button>` : ""}</div></div>
   ${list.length ? list.map(x => `
     <div class="card" style="padding:0; overflow:hidden">
-      ${x.media_url ? `<img src="${esc(x.media_url)}" alt="" style="width:100%; max-height:340px; object-fit:cover; display:block">` : ""}
+      ${x.media_url ? `<img src="${esc(x.media_url)}" alt="" onclick="openPhoto('${esc(x.media_url)}')" style="width:100%; max-height:340px; object-fit:cover; display:block; cursor:pointer">` : ""}
       ${x.body ? `<div style="white-space:pre-wrap; line-height:1.95; font-size:16px; ${x.media_url ? "padding:14px 15px" : "background:linear-gradient(135deg,#2a6f4e,#173d29); color:#fff; text-align:center; padding:34px 15px"}">${esc(x.body)}</div>` : ""}
       <div style="padding:9px 15px; display:flex; align-items:center; gap:8px"><span class="mut" style="font-size:12.5px">🕐 ${fmtDateTime(x.created_at)}</span>
       ${mine ? `<button class="btn small danger" style="margin-inline-start:auto" onclick="delStatus('${x.id}')">حذف الحالة</button>` : ""}</div>
@@ -3163,7 +3187,7 @@ function msgPreviewText(x){
 function msgMediaHTML(x){
   if(!x.media_type) return "";
   if(x.media_type === "audio" && x.media_url) return `<audio controls preload="metadata" src="${esc(x.media_url)}" class="aud" onpointerdown="event.stopPropagation()"></audio>`;
-  if(x.media_type === "image" && x.media_url) return `<a href="${esc(x.media_url)}" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()"><img class="mediaImg" src="${esc(x.media_url)}" alt="صورة"></a>`;
+  if(x.media_type === "image" && x.media_url) return `<img class="mediaImg" src="${esc(x.media_url)}" alt="صورة" onclick="openPhoto('${esc(x.media_url)}')" onpointerdown="event.stopPropagation()" style="cursor:pointer">`;
   if(x.media_type === "video" && x.media_url) return `<video controls preload="metadata" src="${esc(x.media_url)}" class="mediaVid" onpointerdown="event.stopPropagation()"></video>`;
   if((x.media_type === "image" || x.media_type === "video" || x.media_type === "audio") && !x.media_url) return `<div class="mut" style="padding:10px 12px; font-size:13px">📎 وسائط محذوفة</div>`;
   if(x.media_type === "location"){
@@ -6328,8 +6352,12 @@ async function boot(){
 boot();
 </script>
 <div id="photoView" onclick="closePhoto()" style="position:fixed; inset:0; background:rgba(0,0,0,.93); z-index:300; display:none; align-items:center; justify-content:center">
-  <span style="position:absolute; top:14px; inset-inline-end:16px; color:#fff; font-size:22px; background:rgba(255,255,255,.14); border-radius:50%; width:40px; height:40px; display:flex; align-items:center; justify-content:center">✕</span>
-  <img id="photoViewImg" alt="" style="max-width:100%; max-height:100%; object-fit:contain">
+  <img id="photoViewImg" alt="" onclick="event.stopPropagation()" style="max-width:100%; max-height:86%; object-fit:contain">
+  <div onclick="event.stopPropagation()" style="position:absolute; bottom:26px; left:0; right:0; display:flex; gap:10px; justify-content:center">
+    <button onclick="savePhoto()" style="background:#c9a227; color:#1a1405; border:none; padding:12px 22px; border-radius:999px; font-size:16px; font-weight:800; cursor:pointer">💾 حفظ</button>
+    <button onclick="sharePhoto()" style="background:rgba(255,255,255,.16); color:#fff; border:1px solid rgba(255,255,255,.35); padding:12px 22px; border-radius:999px; font-size:16px; font-weight:700; cursor:pointer">🔗 مشاركة</button>
+    <button onclick="closePhoto()" style="background:rgba(255,255,255,.16); color:#fff; border:1px solid rgba(255,255,255,.35); padding:12px 22px; border-radius:999px; font-size:16px; font-weight:700; cursor:pointer">✕ إغلاق</button>
+  </div>
 </div>
 </body>
 </html>
