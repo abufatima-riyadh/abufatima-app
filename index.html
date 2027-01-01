@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2026-12-31-117";
+const APP_VERSION = "2027-01-01-118";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -336,12 +336,14 @@ function adminGateVisible(me){
 }
 
 async function loadAll(){
+  let myId = null; try{ myId = (JSON.parse(localStorage.getItem(LS.session) || "null") || {}).memberId || null; }catch(e){}
+  const notifMineQ = myId ? q(sb.from("notifications").select("*").or("member_id.is.null,member_id.eq." + myId).order("created_at", {ascending:false}).limit(200)).catch(() => []) : Promise.resolve([]);
   const T = (t, extra) => q(sb.from(t).select("*"), undefined).catch(() => []);
   const ord = (t, col, asc) => q(sb.from(t).select("*").order(col, {ascending: !!asc})).catch(() => []);
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts, notifMine] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -370,12 +372,14 @@ async function loadAll(){
     ord("ludo_rooms", "created_at"), ord("ludo_msgs", "created_at"), ord("statuses", "created_at"), T("status_reactions"),
     ord("assoc_members", "sort_order", true),
     ord("assoc_warnings", "created_at"),
-    ord("assoc_posts", "created_at")
+    ord("assoc_posts", "created_at"),
+    notifMineQ
   ]);
+  const _nseen = new Set(); const notifsMerged = [...(notifMine || []), ...(notifs || [])].filter(n => n && n.id && !_nseen.has(n.id) && _nseen.add(n.id)).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts};
+        cReacts, notifs: notifsMerged, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   maybeAutoAppPost();
