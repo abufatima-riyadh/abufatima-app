@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-134";
+const APP_VERSION = "2027-01-02-135";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2398,7 +2398,9 @@ function renderMemberPage(id){
   </div>
   ${mine ? `<h2 class="sec">✍️ انشر في صفحتك</h2>${addPostBoxHTML()}` : ""}
   <h2 class="sec">📝 منشورات ${esc(m.name)}</h2>
-  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join(POST_SEP) : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}`;
+  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join(POST_SEP) : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}
+  ${mine && me.id === ADMIN_OWNER_ID ? myAdminSectionHTML() : ""}`;
+  if(_scrollToAdmin){ _scrollToAdmin = false; setTimeout(() => { const el = document.getElementById("myAdminSec"); if(el) el.scrollIntoView({behavior: "smooth"}); }, 350); }
 }
 async function adminTogglePageLock(id){
   const m = memberById(id); if(!m) return;
@@ -2431,7 +2433,7 @@ function openItemNotif(kind, id){
 }
 function notifAct(n){
   const _me = currentMember();
-  if(n.kind === "approval" && n.member_id && _me && n.member_id !== _me.id) return "_adminTab = 'inbox'; isAdminUnlocked() ? go('admin') : go('settings')";
+  if(n.kind === "approval" && n.member_id && _me && n.member_id !== _me.id) return "_adminTab = 'requests'; _scrollToAdmin = true; go('memberPage', '" + ADMIN_OWNER_ID + "')";
   const link = n.link || "";
   if(link){
     const p = link.split(":"), t = p[0], a = p[1] || "";
@@ -2458,7 +2460,7 @@ function notifAct(n){
   if(kind === "media") return "go('village')";
   if(kind === "name") return "go('settings')";
   if(kind === "approval") return "go('home')";
-  if(kind === "request") return "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
+  if(kind === "request") return "_adminTab = 'requests'; _scrollToAdmin = true; go('memberPage', '" + ADMIN_OWNER_ID + "')";
   if(kind === "interact") return body.includes("المجلة") ? "go('magazine')" : "go('home')";
   return "";
 }
@@ -4214,6 +4216,39 @@ function vAdmin(){
   </div></div>
   ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : _adminTab === "inbox" ? adminInboxHTML() : adminPinHTML()}`;
 }
+function welcomesList(){
+  return (DB.notifs || []).filter(n => n.kind === "approval")
+    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10);
+}
+function welcomesHTML(list){
+  return `<div class="card"><b>🎉 ترحيبات الأعضاء الجدد (${list.length})</b>${list.map(n => { const m = memberById(n.member_id); return `<div style="padding:8px 0; border-top:1px solid var(--line)"><b>${esc(m ? m.name : "عضو جديد")}</b> <span class="mut" style="font-size:11.5px">${fmtDateTime(n.created_at)}</span><div style="white-space:pre-wrap; line-height:1.9; margin-top:2px">${esc(n.body || "")}</div></div>`; }).join("")}</div>`;
+}
+/* ===== إدارة أشكانية داخل صفحة المالك نفسه (بدون رمز — بأمر Azmi 2 يناير: كل شي في صفحته إلا الرسائل) ===== */
+let _scrollToAdmin = false;
+function myAdminSectionHTML(){
+  const pending = (DB.requests || []).filter(r => r.status === "pending").length + (DB.nameReqs || []).filter(r => r.status === "pending").length;
+  const tab = (k, label, badge) => `<button class="btn small ${_adminTab === k ? "gold" : ""}" style="width:100%" onclick="_adminTab = '${k}'; render()">${label}${badge ? ` (${badge})` : ""}</button>`;
+  const t = _adminTab === "inbox" ? "requests" : _adminTab;
+  const body = t === "requests" ? adminRequestsHTML() + (welcomesList().length ? welcomesHTML(welcomesList()) : "")
+    : t === "members" ? adminMembersHTML()
+    : t === "archive" ? adminArchiveHTML()
+    : t === "setup" ? adminSetupHTML()
+    : t === "appPosts" ? adminAppPostsHTML()
+    : t === "complaints" ? adminComplaintsHTML()
+    : adminPinHTML();
+  return `<h2 class="sec" id="myAdminSec">🔐 إدارة أشكانية</h2>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px">
+    ${tab("requests", "📝 طلبات التسجيل", pending)}
+    ${tab("members", "👥 الأعضاء")}
+    ${tab("archive", "🗑️ المحذوفات")}
+    ${tab("setup", "⚙️ الضبط")}
+    ${tab("appPosts", "📰 منشورات الإدارة")}
+    ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
+    ${tab("pin", "🔑 رقم الإدارة السري")}
+    <input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">
+  </div>
+  ${body}`;
+}
 /* ================= صندوق رسائل الإدارة (داخل لوحة الإدارة) ================= */
 let _inboxMarkedAt = 0;
 function adminInboxHTML(){
@@ -4221,8 +4256,7 @@ function adminInboxHTML(){
     .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const replies = (DB.messages || []).filter(x => x.is_admin && x.recipient_id === ADMIN_ID && x.sender_id !== ADMIN_ID)
     .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const welcomes = (DB.notifs || []).filter(n => n.kind === "approval")
-    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10);
+  const welcomes = welcomesList();
   if(replies.some(x => !x.read_at) && Date.now() - _inboxMarkedAt > 20000){
     _inboxMarkedAt = Date.now();
     sb.from("messages").update({read_at: new Date().toISOString()}).eq("recipient_id", ADMIN_ID).eq("is_admin", true).is("read_at", null)
@@ -4238,7 +4272,7 @@ function adminInboxHTML(){
   <div class="card"><b>الرسائل المرسلة (${broadcasts.length})</b>
   ${broadcasts.length ? broadcasts.map(x => `<div style="padding:9px 0; border-top:1px solid var(--line)"><div style="white-space:pre-wrap; line-height:1.9">${esc(x.body)}</div><div class="rowflex" style="margin-top:4px"><span class="mut" style="font-size:11.5px">${fmtDateTime(x.created_at)}</span><button class="btn small danger" onclick="delBroadcast('${x.id}')">🗑️ حذف من عند الجميع</button></div></div>`).join("") : `<div class="empty">ما في رسائل مرسلة لسه — أول رسالة تكتبها فوق بتوصل الكل</div>`}</div>
   ${replies.length ? `<div class="card"><b>↩️ ردود الأعضاء (${replies.length})</b>${replies.map(x => { const m = memberById(x.sender_id); return `<div style="padding:8px 0; border-top:1px solid var(--line)"><b>${esc(m ? m.name : "عضو")}</b> <span class="mut" style="font-size:11.5px">${fmtDateTime(x.created_at)}</span><div style="white-space:pre-wrap; line-height:1.9; margin-top:2px">${esc(x.body)}</div></div>`; }).join("")}</div>` : ""}
-  ${welcomes.length ? `<div class="card"><b>🎉 ترحيبات الأعضاء الجدد (${welcomes.length})</b>${welcomes.map(n => { const m = memberById(n.member_id); return `<div style="padding:8px 0; border-top:1px solid var(--line)"><b>${esc(m ? m.name : "عضو جديد")}</b> <span class="mut" style="font-size:11.5px">${fmtDateTime(n.created_at)}</span><div style="white-space:pre-wrap; line-height:1.9; margin-top:2px">${esc(n.body || "")}</div></div>`; }).join("")}</div>` : ""}`;
+  ${welcomes.length ? welcomesHTML(welcomes) : ""}`;
 }
 async function sendBroadcast(){
   const el = document.getElementById("bcast_body");
