@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-118";
+const APP_VERSION = "2027-01-01-119";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1471,7 +1471,6 @@ async function saveAnnouncement(){
     if(_editAnn){ await q(sb.from("announcements").update({title, body: body || null}).eq("id", _editAnn)); _editAnn = null; }
     else{
       await q(sb.from("announcements").insert({title, body: body || null}));
-      recordNotif("📣 خبر جديد في " + secTitle("announcements"), title, "ann", null, "sec:announcements");
     }
     await loadAll(); render();
   }catch(e){ showMsg("an_msg", "حدث خطأ: " + e.message); }
@@ -1519,7 +1518,6 @@ async function saveCommitteePost(){
     if(_editCom){ await q(sb.from("committee_posts").update({title: title || null, body: body || null}).eq("id", _editCom)); _editCom = null; }
     else{
       await q(sb.from("committee_posts").insert({section: _curCom, title: title || null, body: body || null}));
-      recordNotif("📣 منشور جديد في " + secTitle(_curCom), title || body.slice(0, 50), "com", null, "sec:" + _curCom);
     }
     await loadAll(); render();
   }catch(e){ showMsg("cm_msg", "حدث خطأ: " + e.message); }
@@ -4173,8 +4171,6 @@ async function publishAppPost(item, me){
   await saveSetting("app_posts_last", new Date().toISOString());
   await q(sb.from("member_posts").insert({member_id: me.id, body: item.body, is_app: true, category: item.category || null, link_url: item.link_url || null}));
   if(item.id) await sb.from("app_posts_library").update({used_at: new Date().toISOString()}).eq("id", item.id).then(() => {}, () => {});
-  (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة أشكانية", (item.body || "").slice(0, 70), "app_post", m.id, "home"); });
-  pushToAllSubs("📢 منشور جديد من إدارة أشكانية", (item.body || "").slice(0, 70), me.phone);
 }
 async function maybeAutoAppPost(){
   try{
@@ -4243,8 +4239,6 @@ async function publishManualAppPost(){
   try{
     await saveSetting("app_posts_last", new Date().toISOString());
     await q(sb.from("member_posts").insert({member_id: me.id, body, is_app: true, category: cat, link_url: link || null}));
-    (DB.members || []).forEach(m => { if(m.id !== me.id) recordNotif("📢 منشور جديد من إدارة أشكانية", body.slice(0, 70), "app_post", m.id, "home"); });
-    pushToAllSubs("📢 منشور جديد من إدارة أشكانية", body.slice(0, 70), me.phone);
     await loadAll(); render();
   }catch(e){ showMsg("apm_msg", "حدث خطأ: " + e.message); }
 }
