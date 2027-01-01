@@ -282,7 +282,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-122";
+const APP_VERSION = "2027-01-01-123";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3151,6 +3151,7 @@ function msgMediaHTML(x){
   if(x.media_type === "audio" && x.media_url) return `<audio controls preload="metadata" src="${esc(x.media_url)}" class="aud" onpointerdown="event.stopPropagation()"></audio>`;
   if(x.media_type === "image" && x.media_url) return `<a href="${esc(x.media_url)}" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()"><img class="mediaImg" src="${esc(x.media_url)}" alt="صورة"></a>`;
   if(x.media_type === "video" && x.media_url) return `<video controls preload="metadata" src="${esc(x.media_url)}" class="mediaVid" onpointerdown="event.stopPropagation()"></video>`;
+  if((x.media_type === "image" || x.media_type === "video" || x.media_type === "audio") && !x.media_url) return `<div class="mut" style="padding:10px 12px; font-size:13px">📎 وسائط محذوفة</div>`;
   if(x.media_type === "location"){
     let d = null; try{ d = JSON.parse(x.body || ""); }catch(e){}
     if(d && d.lat != null) return `<div onpointerdown="event.stopPropagation()"><div style="font-size:26px">📍</div><a class="btn small gold" href="https://maps.google.com/?q=${d.lat},${d.lng}" target="_blank" rel="noopener">افتح الموقع في الخرائط</a><div class="mut" style="font-size:11px; margin-top:3px">${d.lat}, ${d.lng}</div></div>`;
