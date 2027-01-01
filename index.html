@@ -83,6 +83,7 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 #topbar .bdg{position:absolute; top:-4px; inset-inline-start:-6px; background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
 #homehead{position:fixed; top:0; left:0; right:0; z-index:290; max-width:560px; margin:0 auto; display:none; padding-top:env(safe-area-inset-top, 0px); background:#0c2317}
 .admHead{position:sticky; top:0; z-index:60; background:var(--bg); padding:8px 0 10px; margin:0 0 10px; box-shadow:0 12px 14px -12px rgba(0,0,0,.65)}
+.backbar{position:sticky; top:0; z-index:55; background:var(--bg); padding:8px 0 8px; margin:0 0 8px; box-shadow:0 12px 14px -12px rgba(0,0,0,.65)}
 .admHead .sec{margin-top:2px}
 .covbtn{position:relative; width:40px; height:40px; border-radius:50%; border:1px solid rgba(217,180,91,.55); background:rgba(6,24,15,.55); color:#fff; font-size:19px; line-height:1; padding:0}
 .covbdg{position:absolute; top:-3px; inset-inline-end:-3px; background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
@@ -281,7 +282,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-121";
+const APP_VERSION = "2027-01-01-122";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -573,7 +574,7 @@ function goBack(){
   if(prev){ view = prev.view; viewArg = prev.viewArg; render(); window.scrollTo(0, 0); }
   else go("home");
 }
-function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" && !["login", "register"].includes(view) ? `<div style="margin:0 0 8px"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
+function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" && !["login", "register"].includes(view) ? `<div class="backbar"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
 function msgHTML(id){ return `<div class="msg" id="${id}"></div>`; }
 function showMsg(id, text, ok){
   const el = document.getElementById(id); if(!el) return;
