@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>أشكانية</title>
 <meta name="description" content="أشكانية — تطبيق أهل قرية أشكان: أخبار القرية ومناسباتها وذكرياتها في مكان واحد">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -89,6 +89,9 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 .postsep{display:flex; align-items:center; gap:10px; margin:6px 14px}
 .postsep::before,.postsep::after{content:""; flex:1; height:3px; border-radius:2px; background:linear-gradient(90deg, transparent, rgba(212,175,55,.95), transparent)}
 .postsep span{color:var(--gold); font-size:14px}
+html{touch-action:manipulation}
+input, textarea, select{font-size:16px !important}
+#photoViewImg{touch-action:none}
 .admHead .sec{margin-top:2px}
 .covbtn{position:relative; width:40px; height:40px; border-radius:50%; border:1px solid rgba(217,180,91,.55); background:rgba(6,24,15,.55); color:#fff; font-size:19px; line-height:1; padding:0}
 .covbdg{position:absolute; top:-3px; inset-inline-end:-3px; background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
@@ -260,12 +263,43 @@ function emblemHTML(cls){
   return `<div class="emblem ${cls || ""}">${emblemSVG(cls === "sm" ? 20 : 54)}</div>`;
 }
 let _photoUrl = "";
+let _pvScale = 1, _pvX = 0, _pvY2 = 0, _pvBound = false;
+function pvApply(){
+  const img = document.getElementById("photoViewImg"); if(!img) return;
+  img.style.transform = "translate(" + _pvX + "px," + _pvY2 + "px) scale(" + _pvScale + ")";
+  window._pvScale = _pvScale;
+}
+function pvReset(){ _pvScale = 1; _pvX = 0; _pvY2 = 0; pvApply(); }
+function pvBind(){
+  if(_pvBound) return; _pvBound = true;
+  const img = document.getElementById("photoViewImg"); if(!img) return;
+  let pinchD = 0, pinchBase = 1, panSX = 0, panSY = 0, panBX = 0, panBY = 0, lastTap = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  img.addEventListener("touchstart", e => {
+    if(e.touches.length === 2){ pinchD = dist(e.touches); pinchBase = _pvScale; }
+    else if(e.touches.length === 1){
+      const now = Date.now();
+      if(now - lastTap < 300){ _pvScale = _pvScale > 1.05 ? 1 : 2.2; if(_pvScale === 1){ _pvX = 0; _pvY2 = 0; } pvApply(); lastTap = 0; }
+      else lastTap = now;
+      panSX = e.touches[0].clientX; panSY = e.touches[0].clientY; panBX = _pvX; panBY = _pvY2;
+    }
+    if(e.cancelable) e.preventDefault();
+  }, {passive: false});
+  img.addEventListener("touchmove", e => {
+    if(e.touches.length === 2 && pinchD){ _pvScale = Math.min(4, Math.max(1, pinchBase * dist(e.touches) / pinchD)); if(_pvScale === 1){ _pvX = 0; _pvY2 = 0; } pvApply(); }
+    else if(e.touches.length === 1 && _pvScale > 1.05){ _pvX = panBX + (e.touches[0].clientX - panSX); _pvY2 = panBY + (e.touches[0].clientY - panSY); pvApply(); }
+    if(e.cancelable) e.preventDefault();
+  }, {passive: false});
+  img.addEventListener("touchend", e => { if(_pvScale < 1.05){ _pvScale = 1; _pvX = 0; _pvY2 = 0; pvApply(); } });
+}
 function openPhoto(url){
   if(!url) return;
   const v = document.getElementById("photoView"); if(!v) return;
   _photoUrl = url;
+  pvReset();
   document.getElementById("photoViewImg").src = url;
   v.style.display = "flex";
+  pvBind();
 }
 function nativeShare(text){
   try{ if(window.AshNative && AshNative.shareText){ AshNative.shareText(text); return true; } }catch(e){}
@@ -299,6 +333,7 @@ function closePhoto(){
   const v = document.getElementById("photoView"); if(!v) return;
   v.style.display = "none";
   document.getElementById("photoViewImg").src = "";
+  pvReset();
 }
 function avatarHTML(m, cls){
   if(m && m.photo_url) return `<img class="avatar ${cls || ""}" src="${esc(m.photo_url)}" alt="">`;
@@ -319,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-141";
+const APP_VERSION = "2027-01-02-142";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1118,6 +1153,8 @@ function reactBarHTML(kind, item, ownerId){
   <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); const nm = esc(rm ? rm.name : (r.member_name || "عضو")); return `<div class="whorow">${r.emoji} ${rm && !rm.is_admin_account ? `<span class="nameLink" onclick="go('memberPage', '${rm.id}')">${nm}</span>` : nm}</div>`; }).join("")}</div>` : ""}`;
 }
 function toggleWho(id){ const el = document.getElementById(id); if(el) el.style.display = el.style.display === "block" ? "none" : "block"; }
+document.addEventListener("gesturestart", function(e){ if(!e.target.closest || !e.target.closest("#photoView")) e.preventDefault(); });
+document.addEventListener("gesturechange", function(e){ if(!e.target.closest || !e.target.closest("#photoView")) e.preventDefault(); });
 function renderKeepScroll(){
   const y = window.scrollY || 0;
   render();
@@ -6524,7 +6561,7 @@ async function boot(){
 }
 boot();
 </script>
-<div id="photoView" onclick="closePhoto()" ontouchstart="window._pvY=event.touches[0].clientY" ontouchend="if(window._pvY!=null && Math.abs(event.changedTouches[0].clientY-window._pvY)>70) closePhoto(); window._pvY=null" style="position:fixed; inset:0; background:rgba(0,0,0,.93); z-index:300; display:none; align-items:center; justify-content:center">
+<div id="photoView" onclick="closePhoto()" ontouchstart="window._pvY=event.touches[0].clientY" ontouchend="if(window._pvY!=null && (!window._pvScale || window._pvScale<=1.05) && Math.abs(event.changedTouches[0].clientY-window._pvY)>70) closePhoto(); window._pvY=null" style="position:fixed; inset:0; background:rgba(0,0,0,.93); z-index:300; display:none; align-items:center; justify-content:center">
   <img id="photoViewImg" alt="" onclick="event.stopPropagation()" style="max-width:100%; max-height:86%; object-fit:contain">
   <div onclick="event.stopPropagation()" style="position:absolute; bottom:26px; left:0; right:0; display:flex; gap:10px; justify-content:center">
     <button onclick="savePhoto()" style="background:#c9a227; color:#1a1405; border:none; padding:12px 22px; border-radius:999px; font-size:16px; font-weight:800; cursor:pointer">💾 حفظ</button>
