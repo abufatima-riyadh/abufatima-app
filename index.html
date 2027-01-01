@@ -279,7 +279,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-119";
+const APP_VERSION = "2027-01-01-120";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -4249,10 +4249,10 @@ function adminAppPostsHTML(){
   const lib = (DB.appLib || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const remaining = lib.filter(x => !x.used_at).length;
   const next = pickNextLibItem();
-  const published = (DB.memberPosts || []).filter(p => p.is_app && !p.deleted_at).slice(0, 10);
+  const published = (DB.memberPosts || []).filter(p => p.is_app && !p.deleted_at).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 15);
   return `<div class="card">
     <b>📰 منشورات الإدارة التلقائية</b>
-    <p class="mut" style="line-height:1.9">التطبيق بينشر براهو منشورات محترمة باسم «إدارة أشكانية»: أخبار السودان، رياضة عالمية، تذكير ودروس دينية، توعية ونصائح، شعر وحكمة — بدون أي أغاني. الأعضاء بيتفاعلوا معاها بالتعليقات والتفاعلات زي أي منشور.</p>
+    <p class="mut" style="line-height:1.9">التطبيق بينشر براهو منشورات محترمة باسم «إدارة أشكانية»: أخبار السودان، كرة قدم، تذكير ودروس دينية، توعية ونصائح، شعر وحكمة — بدون أي أغاني. الأعضاء بيتفاعلوا معاها بالتعليقات والتفاعلات زي أي منشور.</p>
     <div class="rowflex" style="padding:10px 0; border-top:1px solid var(--line)"><span style="flex:1">🔄 النشر التلقائي</span><button class="btn small ${on ? "gold" : ""}" onclick="toggleAutoPosts()">${on ? "شغّال ✅" : "موقوف ⛔"}</button></div>
     <label class="f">كل كم يوم ينزل منشور؟</label>
     <select class="inp" onchange="setAutoInterval(this.value)">
@@ -4260,6 +4260,14 @@ function adminAppPostsHTML(){
     </select>
     <p class="mut" style="margin-top:8px; line-height:1.9">آخر منشور نزل: ${last ? fmtDateTime(last) : "لسه ما نزل ولا واحد"}<br>عناصر في المكتبة: ${lib.length} (باقي منها ${remaining} في الدور)${next ? `<br>الجاي في الدور: ${esc(next.category || "")} — ${esc((next.body || "").slice(0, 50))}…` : ""}</p>
     <button class="btn gold block" onclick="publishNextAppPostNow()">⬇️ انشر المنشور التالي الآن</button>
+  </div>
+  <div class="card">
+    <b>📢 آخر منشورات الإدارة المنشورة (${published.length})</b>
+    ${published.length ? published.map(p => `<div style="padding:9px 0; border-top:1px solid var(--line)">
+      <div class="mut" style="font-size:12px">${esc(p.category || "")} · ${fmtDateTime(p.created_at)}</div>
+      <div style="white-space:pre-wrap; line-height:1.8; margin-top:3px">${esc((p.body || "").slice(0, 140))}${(p.body || "").length > 140 ? "…" : ""}</div>
+      <button class="btn small danger" style="margin-top:5px" onclick="delMpPost('${p.id}')">حذف المنشور</button>
+    </div>`).join("") : `<div class="empty">لسه ما في منشورات إدارة منشورة</div>`}
   </div>
   <div class="card">
     <b>✍️ انشر الآن باسم الإدارة (يدوي)</b>
@@ -4286,14 +4294,7 @@ function adminAppPostsHTML(){
       <button class="btn small danger" style="margin-top:5px" onclick="delLibItem('${x.id}')">حذف من المكتبة</button>
     </div>`).join("") : `<div class="empty">المكتبة فاضية</div>`}
   </div>
-  <div class="card">
-    <b>📢 آخر منشورات الإدارة المنشورة</b>
-    ${published.length ? published.map(p => `<div style="padding:9px 0; border-top:1px solid var(--line)">
-      <div class="mut" style="font-size:12px">${esc(p.category || "")} · ${fmtDateTime(p.created_at)}</div>
-      <div style="white-space:pre-wrap; line-height:1.8; margin-top:3px">${esc((p.body || "").slice(0, 140))}${(p.body || "").length > 140 ? "…" : ""}</div>
-      <button class="btn small danger" style="margin-top:5px" onclick="delMpPost('${p.id}')">حذف المنشور</button>
-    </div>`).join("") : `<div class="empty">لسه ما في منشورات إدارة منشورة</div>`}
-  </div>`;
+`;
 }
 
 /* ================= الإدارة: الدخول بالاسم + الشكاوى والملاحظات ================= */
