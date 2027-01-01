@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-139";
+const APP_VERSION = "2027-01-02-140";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -4237,7 +4237,22 @@ function myAdminSectionHTML(){
     : t === "appPosts" ? adminAppPostsHTML()
     : t === "complaints" ? adminComplaintsHTML()
     : adminPinHTML();
+  const realMembers = (DB.members || []).filter(m => m.id !== ADMIN_ID);
+  const seenCount = realMembers.filter(m => m.last_seen_at).length;
+  let pushCount = "…";
+  if(_pushSubsCache){
+    const last9 = x => (x || "").replace(/\D/g, "").slice(-9);
+    const set = new Set((_pushSubsCache || []).map(x => last9(x.phone)).filter(Boolean));
+    pushCount = realMembers.filter(m => set.has(last9(m.phone))).length;
+  } else loadPushSubs();
+  const statBox = (num, label) => `<div style="background:var(--card2, rgba(217,180,91,.07)); border:1px solid var(--line); border-radius:12px; padding:9px 4px"><div style="font-size:21px; font-weight:800; line-height:1.2">${num}</div><div class="mut" style="font-size:12px; margin-top:2px">${label}</div></div>`;
   return `<h2 class="sec" id="myAdminSec">🔐 إدارة أشكانية</h2>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:center; margin-bottom:10px">
+    ${statBox(realMembers.length, "👥 عدد الأعضاء")}
+    ${statBox(pushCount, "📲 مفعّلين الإشعارات")}
+    ${statBox(seenCount, "👀 دخلوا التطبيق")}
+    ${statBox(pending, "📝 طلبات معلّقة")}
+  </div>
   <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px">
     ${tab("requests", "📝 طلبات التسجيل", pending)}
     ${tab("members", "👥 الأعضاء")}
