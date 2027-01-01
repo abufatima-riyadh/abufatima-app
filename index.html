@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-136";
+const APP_VERSION = "2027-01-02-137";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2439,8 +2439,8 @@ function notifAct(n){
     const p = link.split(":"), t = p[0], a = p[1] || "";
     if(t === "chat" && a) return "go('chat', '" + a + "')";
     if(t === "adminchat") return isChannelAdmin() ? "_adminTab = 'inbox'; go('admin')" : "go('adminChat', '" + ADMIN_ID + "')";
-    if(t === "admin" && a === "complaints") return "_adminTab = 'complaints'; isAdminUnlocked() ? go('admin') : go('settings')";
-    if(t === "admin" && a === "requests") return "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
+    if(t === "admin" && a === "complaints") return (_me && _me.id === ADMIN_OWNER_ID) ? "_adminTab = 'complaints'; _scrollToAdmin = true; go('memberPage', '" + ADMIN_OWNER_ID + "')" : "_adminTab = 'complaints'; isAdminUnlocked() ? go('admin') : go('settings')";
+    if(t === "admin" && a === "requests") return (_me && _me.id === ADMIN_OWNER_ID) ? "_adminTab = 'requests'; _scrollToAdmin = true; go('memberPage', '" + ADMIN_OWNER_ID + "')" : "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
     if(t === "group" && a) return "go('groupChat', '" + a + "')";
     if(t === "ludo" && a) return "go('ludoRoom', '" + a + "')";
     if(t === "sec" && a) return "go('" + a + "')";
