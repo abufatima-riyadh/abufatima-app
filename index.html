@@ -312,7 +312,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-128";
+const APP_VERSION = "2027-01-01-129";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1116,12 +1116,16 @@ function renderKeepScroll(){
   render();
   window.scrollTo(0, y);
 }
+let _reactBusy = false;
 async function toggleReact(kind, id, emoji){
   const me = currentMember(); if(!me) return;
+  if(_reactBusy) return;
+  _reactBusy = true;
   const K = KINDS[kind];
   try{
-    const mine = reactsOf(kind, id).filter(r => r.member_id === me.id);
-    for(const r of mine) await q(sb.from(K.rt).delete().eq("id", r.id));
+    const fresh = await sb.from(K.rt).select("id,emoji").eq(K.fk, id).eq("member_id", me.id);
+    const mine = (fresh && fresh.data) || [];
+    await sb.from(K.rt).delete().eq(K.fk, id).eq("member_id", me.id);
     if(!mine.some(r => r.emoji === emoji)){
       const row = {[K.fk]: id, member_id: me.id, emoji};
       if(K.nameCol) row.member_name = me.name;
@@ -1132,6 +1136,7 @@ async function toggleReact(kind, id, emoji){
     try{ await loadAll(); }catch(_){ }
     renderKeepScroll();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+  _reactBusy = false;
 }
 function itemOwnerId(kind, id){
   if(kind === "mp"){ const p = (DB.memberPosts || []).find(x => x.id === id); return p ? p.member_id : null; }
@@ -1160,16 +1165,21 @@ function commentReactHTML(kind, c){
     return `<button class="mini" style="${myEmoji === e ? "color:var(--gold)" : ""}" onclick="toggleCReact('${kind}', '${c.id}', '${e}')">${e}${counts[e] ? " " + counts[e] : ""}</button>`;
   }).join("")}</span>`;
 }
+let _cReactBusy = false;
 async function toggleCReact(kind, commentId, emoji){
   const me = currentMember(); if(!me) return;
+  if(_cReactBusy) return;
+  _cReactBusy = true;
   try{
-    const mine = (DB.cReacts || []).filter(r => r.kind === kind && r.comment_id === commentId && r.member_id === me.id);
-    for(const r of mine) await q(sb.from("comment_reactions").delete().eq("id", r.id));
+    const fresh = await sb.from("comment_reactions").select("id,emoji").eq("kind", kind).eq("comment_id", commentId).eq("member_id", me.id);
+    const mine = (fresh && fresh.data) || [];
+    await sb.from("comment_reactions").delete().eq("kind", kind).eq("comment_id", commentId).eq("member_id", me.id);
     if(!mine.some(r => r.emoji === emoji))
       await q(sb.from("comment_reactions").insert({kind, comment_id: commentId, member_id: me.id, emoji}));
     try{ await loadAll(); }catch(_){ }
     render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
+  _cReactBusy = false;
 }
 function oneCommentHTML(kind, item, c, isReply){
   const me = currentMember();
