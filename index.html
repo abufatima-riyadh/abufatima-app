@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-135";
+const APP_VERSION = "2027-01-02-136";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2396,10 +2396,10 @@ function renderMemberPage(id){
       </div>
     </div>
   </div>
+  ${mine && me.id === ADMIN_OWNER_ID ? myAdminSectionHTML() : ""}
   ${mine ? `<h2 class="sec">✍️ انشر في صفحتك</h2>${addPostBoxHTML()}` : ""}
   <h2 class="sec">📝 منشورات ${esc(m.name)}</h2>
-  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join(POST_SEP) : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}
-  ${mine && me.id === ADMIN_OWNER_ID ? myAdminSectionHTML() : ""}`;
+  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join(POST_SEP) : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}`;
   if(_scrollToAdmin){ _scrollToAdmin = false; setTimeout(() => { const el = document.getElementById("myAdminSec"); if(el) el.scrollIntoView({behavior: "smooth"}); }, 350); }
 }
 async function adminTogglePageLock(id){
