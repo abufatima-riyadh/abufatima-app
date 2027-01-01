@@ -109,6 +109,8 @@ body.hasbar #app{padding-bottom:96px}
 .reactbar button{border-radius:999px; padding:6px 12px}
 .reactbar .cnt{padding:6px 10px; opacity:.55; font-size:14px}
 .wholist{margin-top:8px; font-size:13px; color:var(--muted); line-height:1.9; display:none}
+.whorow{padding:5px 0; border-top:1px dashed var(--line)}
+.whorow:first-child{border-top:none; padding-top:0}
 .cmt{border-top:1px solid var(--line); padding:9px 0 2px; margin-top:9px}
 .cmt .hd{display:flex; gap:8px; align-items:baseline}
 .cmt .bd{white-space:pre-wrap; line-height:1.8; margin-top:2px}
@@ -317,7 +319,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-140";
+const APP_VERSION = "2027-01-02-141";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1113,7 +1115,7 @@ function reactBarHTML(kind, item, ownerId){
   const canSeeWho = me && (ownerId === me.id || isAdminUnlocked());
   return `<div class="reactbar">${btns}</div>
   ${canSeeWho && rs.length ? `<button class="mini" onclick="toggleWho('who_${kind}_${item.id}')">👀 من تفاعل (${rs.length})</button>
-  <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); const nm = esc(rm ? rm.name : (r.member_name || "عضو")); return `${r.emoji} ${rm && !rm.is_admin_account ? `<span class="nameLink" onclick="go('memberPage', '${rm.id}')">${nm}</span>` : nm}`; }).join(" · ")}</div>` : ""}`;
+  <div class="wholist" id="who_${kind}_${item.id}">${rs.map(r => { const rm = memberById(r.member_id); const nm = esc(rm ? rm.name : (r.member_name || "عضو")); return `<div class="whorow">${r.emoji} ${rm && !rm.is_admin_account ? `<span class="nameLink" onclick="go('memberPage', '${rm.id}')">${nm}</span>` : nm}</div>`; }).join("")}</div>` : ""}`;
 }
 function toggleWho(id){ const el = document.getElementById(id); if(el) el.style.display = el.style.display === "block" ? "none" : "block"; }
 function renderKeepScroll(){
