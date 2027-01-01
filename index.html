@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-142";
+const APP_VERSION = "2027-01-02-144";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1475,7 +1475,8 @@ function vHome(){
       ${coverOn ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover">
       <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,18,10,.42), rgba(4,18,10,.16) 45%, rgba(4,18,10,.52))"></div>` : ""}
       ${me ? `<button class="covbtn" style="position:absolute; top:8px; inset-inline-start:10px; z-index:3" onclick="toggleHomeMenu()">☰</button>
-      <button class="covbtn" style="position:absolute; top:8px; inset-inline-end:10px; z-index:3" onclick="go('notifs')">🔔${unreadN ? `<span class="covbdg">${unreadN}</span>` : ""}</button>` : ""}
+      <button class="covbtn" style="position:absolute; top:8px; inset-inline-end:10px; z-index:3" onclick="go('notifs')">🔔${unreadN ? `<span class="covbdg">${unreadN}</span>` : ""}</button>
+      <div onclick="go('members')" title="عدد الأعضاء" style="position:absolute; top:56px; inset-inline-end:10px; z-index:3; cursor:pointer; background:rgba(0,0,0,.5); border:1.5px solid var(--gold); border-radius:10px; padding:2px 10px; color:#fff; font-size:12px"><span style="font-size:15px; font-weight:800">${(DB.members || []).filter(m => m.id !== ADMIN_ID).length}</span> 👥 عضو</div>` : ""}
       <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; padding:0 58px">
         <div style="font-size:37px; font-weight:800; color:var(--gold); text-shadow:0 2px 10px rgba(0,0,0,.65); line-height:1.2">${esc(setting("app_name", "أشكانية"))}</div>
         ${setting("app_motto", "مجتمعنا • عزوتنا • أهلنا") ? `<div style="color:var(--gold); font-size:14.5px; font-weight:700; letter-spacing:.4px; text-shadow:0 1px 6px rgba(0,0,0,.75); margin-top:1px">${esc(setting("app_motto", "مجتمعنا • عزوتنا • أهلنا"))}</div>` : ""}
