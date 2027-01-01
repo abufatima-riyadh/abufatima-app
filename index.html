@@ -95,6 +95,8 @@ body.hasbar #app{padding-bottom:96px}
 .avatar{width:46px;height:46px;border-radius:50%;background:#1d4a2c;border:2.5px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:var(--gold);flex:none;object-fit:cover}
 .avatar.sm{width:38px;height:38px;font-size:15px}
 .rowflex{display:flex; align-items:center; gap:10px}
+.setrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px}
+.setrow .sp{flex:1}
 .nameLink{cursor:pointer; font-weight:700}
 .postimg{width:100%; border-radius:12px; margin-top:8px}
 .reactbar{display:flex; gap:7px; flex-wrap:wrap; margin-top:10px}
@@ -279,7 +281,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-120";
+const APP_VERSION = "2027-01-01-121";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3895,18 +3897,14 @@ function vSettings(){
     <b>👤 بياناتي وصفحتي</b>
     <div class="rowflex" style="margin-top:10px">${avatarHTML(me)}<div><b>${esc(me.name)}</b><div class="mut">${esc(me.phone || "")}</div></div></div>
     <p class="mut" style="line-height:1.9; margin:2px 0 6px">🔒 اسمك ثابت باسمك الحقيقي وما بيتغيّر — دي قاعدة أشكانية الأساسية.</p>
-    <label class="f">صورتي الشخصية</label>
-    <label class="btn gold block" style="margin:5px 0 2px" for="pf_photo">📷 اختر صورتك</label><input id="pf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
-    <button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>
-    ${me.photo_url ? `<button class="btn small danger" onclick="delMyPhoto()">حذف الصورة</button>` : ""}
+    <label class="f">📷 صورتي الشخصية</label>
+    <div class="setrow"><label class="btn small gold" for="pf_photo">اختر صورة</label><input id="pf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ تم الاختيار'"><button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>${me.photo_url ? `<button class="btn small danger" onclick="delMyPhoto()">حذف</button>` : ""}</div>
     <label class="f">🖼️ غلاف صفحتي (يظهر أعلى صفحتك الشخصية)</label>
-    ${me.page_cover_url ? `<img src="${esc(me.page_cover_url)}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-bottom:6px">` : `<div class="empty" style="margin-bottom:6px">ما عندك غلاف لسه — ارفع صورة من جوالك وحتظهر أعلى صفحتك</div>`}
-    <label class="btn gold block" style="margin:5px 0 2px" for="pf_cover">🖼️ اختر صورة الغلاف</label><input id="pf_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
-    <button class="btn small" id="pf_coverbtn" onclick="saveMyCover()">حفظ الغلاف</button>
-    ${me.page_cover_url ? `<button class="btn small danger" onclick="delMyCover()">حذف الغلاف</button>` : ""}
+    ${me.page_cover_url ? `<img src="${esc(me.page_cover_url)}" alt="" style="width:100%; height:104px; object-fit:cover; border-radius:12px">` : `<div class="empty">ما عندك غلاف لسه — اختر صورة وحتظهر أعلى صفحتك</div>`}
+    <div class="setrow"><label class="btn small gold" for="pf_cover">اختر صورة الغلاف</label><input id="pf_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ تم الاختيار'"><button class="btn small" id="pf_coverbtn" onclick="saveMyCover()">حفظ الغلاف</button>${me.page_cover_url ? `<button class="btn small danger" onclick="delMyCover()">حذف</button>` : ""}</div>
     <label class="f">نبذة عني (تظهر في صفحتي)</label>
     <textarea class="inp" id="pf_bio" rows="4">${esc(me.bio || "")}</textarea>
-    <button class="btn primary block" onclick="saveMyBio()">حفظ النبذة</button>
+    <button class="btn gold" style="padding:9px 26px; margin-top:8px" onclick="saveMyBio()">حفظ النبذة</button>
     ${msgHTML("pf_msg")}
   </div>
   <div class="card">
@@ -3918,15 +3916,13 @@ function vSettings(){
   <div class="card">
     <b>🔑 تغيير رقمي السري</b>
     <label class="f">الرقم السري الحالي</label><input class="inp" id="pn_old" type="password" inputmode="numeric">
-    <label class="f">الرقم السري الجديد (٤–١٢ رقماً)</label><input class="inp" id="pn_new" type="password" inputmode="numeric">
-    <label class="f">تأكيد الرقم الجديد</label><input class="inp" id="pn_new2" type="password" inputmode="numeric">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px"><div><label class="f">الرقم السري الجديد (٤–١٢ رقماً)</label><input class="inp" id="pn_new" type="password" inputmode="numeric"></div><div><label class="f">تأكيد الرقم الجديد</label><input class="inp" id="pn_new2" type="password" inputmode="numeric"></div></div>
     ${msgHTML("pn_msg")}
-    <button class="btn primary block" onclick="changeMyPin()">تغيير الرقم السري</button>
+    <button class="btn gold" style="padding:9px 26px; margin-top:8px" onclick="changeMyPin()">تغيير الرقم السري</button>
   </div>
   <div class="card">
     <b>🔔 إشعارات الجوال</b>
-    <p class="mut" style="line-height:1.9">فعّل الإشعارات عشان يوصلك الجديد برا التطبيق.</p>
-    <button class="btn gold block" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button>
+    <div class="setrow"><span class="mut" style="flex:1; line-height:1.8">فعّل الإشعارات عشان يوصلك الجديد برا التطبيق.</span><button class="btn small gold" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button></div>
     ${msgHTML("setpush_msg")}
   </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
