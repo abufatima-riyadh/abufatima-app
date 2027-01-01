@@ -86,6 +86,9 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 .backbar{position:sticky; top:0; z-index:55; background:var(--bg); padding:8px 0 8px; margin:0 0 8px; box-shadow:0 12px 14px -12px rgba(0,0,0,.65)}
 .flashCard{animation:flashPulse 1.9s ease}
 @keyframes flashPulse{0%,100%{box-shadow:none}25%,60%{box-shadow:0 0 0 3px var(--gold), 0 0 26px rgba(212,175,55,.55)}}
+.postsep{display:flex; align-items:center; gap:10px; margin:4px 18px}
+.postsep::before,.postsep::after{content:""; flex:1; height:1px; background:linear-gradient(90deg, transparent, rgba(212,175,55,.65), transparent)}
+.postsep span{color:var(--gold); font-size:11px; opacity:.85}
 .admHead .sec{margin-top:2px}
 .covbtn{position:relative; width:40px; height:40px; border-radius:50%; border:1px solid rgba(217,180,91,.55); background:rgba(6,24,15,.55); color:#fff; font-size:19px; line-height:1; padding:0}
 .covbdg{position:absolute; top:-3px; inset-inline-end:-3px; background:#d8402e; color:#fff; font-size:10px; font-weight:800; min-width:17px; height:17px; line-height:17px; border-radius:9px; text-align:center; padding:0 4px}
@@ -314,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-132";
+const APP_VERSION = "2027-01-02-133";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1298,6 +1301,7 @@ function appPostHeaderHTML(p){
     </div>`;
 }
 /* ================= منشورات الأعضاء ================= */
+const POST_SEP = `<div class="postsep"><span>✦</span></div>`;
 function postCardHTML(p, ctx){
   const me = currentMember();
   const a = memberById(p.member_id);
@@ -1471,8 +1475,8 @@ function vHome(){
   ${pushCard}
   ${me ? statusRowHTML(me) : ""}
   <h2 class="sec">📣 منشورات الأعضاء</h2>
-  ${pinPost ? postCardHTML(pinPost, "home") : ""}
-  ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join("") : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
+  ${pinPost ? postCardHTML(pinPost, "home") + (feed.length ? POST_SEP : "") : ""}
+  ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join(POST_SEP) : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
 }
 async function copyAppLink(){
   try{ await navigator.clipboard.writeText(APP_LINK); }
@@ -2394,7 +2398,7 @@ function renderMemberPage(id){
   </div>
   ${mine ? `<h2 class="sec">✍️ انشر في صفحتك</h2>${addPostBoxHTML()}` : ""}
   <h2 class="sec">📝 منشورات ${esc(m.name)}</h2>
-  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join("") : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}`;
+  ${posts.length ? posts.map(p => postCardHTML(p, "page")).join(POST_SEP) : `<div class="card"><div class="empty">ما في منشورات في الصفحة دي لسه</div></div>`}`;
 }
 async function adminTogglePageLock(id){
   const m = memberById(id); if(!m) return;
