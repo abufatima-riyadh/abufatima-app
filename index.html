@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-146";
+const APP_VERSION = "2027-01-02-147";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -596,6 +596,7 @@ const SECTIONS = [
   {k:"com_agri", t:"اللجنة الزراعية", ic:"🌾"},
   {k:"com_housing", t:"لجنة الإسكان", ic:"🏠"},
   {k:"magazine", t:"مجلة أشكانية", ic:"📰"},
+  {k:"minbar", t:"منبر الدكتور", ic:"🖋️"},
   {k:"worship", t:"ركن العبادة", ic:"🕌"},
   {k:"condolences", t:"التعزية", ic:"🕊️"},
   {k:"personalities", t:"رموز وشخصيات", ic:"🌟"},
@@ -732,7 +733,7 @@ function render(){
   applyDesign();
   const V = {
     home: vHome, sections: vSections, login: vLogin, register: vRegister,
-    announcements: vAnnouncements, assoc: vAssoc, magazine: vMagazine, magazinePost: vMagazineDetail, worship: vWorship, adhkar: vAdhkar, mushaf: vMushaf, surah: vSurah, duas: vDuas, mpage: vMpage,
+    announcements: vAnnouncements, assoc: vAssoc, magazine: vMagazine, minbar: vMinbar, magazinePost: vMagazineDetail, worship: vWorship, adhkar: vAdhkar, mushaf: vMushaf, surah: vSurah, duas: vDuas, mpage: vMpage,
     com_riyadh: () => vCommittee("com_riyadh"), com_village: () => vCommittee("com_village"), com_agri: () => vCommittee("com_agri"), com_housing: () => vCommittee("com_housing"),
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
@@ -1329,7 +1330,12 @@ function togglePostBody(id){
   sh.style.display = open ? "" : "none";
 }
 const MAG_POST_CAT = "📖 مجلة أشكانية";
+const MINBAR_CAT = "🖋️ منبر الدكتور";
 function appPostHeaderHTML(p){
+  if(p.category === MINBAR_CAT) return `<div class="rowflex" style="cursor:pointer" onclick="go('minbar')">
+      ${setting("minbar_logo") ? `<img src="${esc(setting("minbar_logo"))}" alt="" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:2px solid var(--gold); flex:none">` : `<span class="avatar" style="width:40px; height:40px; font-size:19px">🖋️</span>`}
+      <div><b>${esc(secTitle("minbar"))}</b> <span class="pill">✍️ مقال</span><div class="mut" style="font-size:12px">بقلم ${esc((memberById(p.member_id) || {}).name || "")} · ${fmtDateTime(p.created_at)}</div></div>
+    </div>`;
   if(p.category === MAG_POST_CAT) return `<div class="rowflex" style="cursor:pointer" onclick="go('magazine')">
       <span class="avatar" style="width:40px; height:40px; font-size:19px">📖</span>
       <div><b>مجلة أشكانية</b> <span class="pill">📖 مقال المجلة</span><div class="mut" style="font-size:12px">✍️ إدارة أشكانية · ${fmtDateTime(p.created_at)}</div></div>
@@ -1537,7 +1543,7 @@ function vSections(){
     if(s.k === "notifs") badge = me ? notifUnreadCount() + unreadMsgCount() : 0;
     if(s.k === "messages") badge = me ? unreadMsgCount() : 0;
     const target = s.custom ? `go('mediaSection', '${s.id}')` : (s.k === "village" ? `go('village')` : s.k === "mypage" ? `go('mypage')` : `go('${s.k}')`);
-    return `<div class="tile" onclick="${target}"><span class="ic">${s.k === "assoc" ? assocLogoHTML(42) : s.ic}</span><span class="tx">${esc(secTitle(s.k))}</span>${badge ? `<span class="bdg">${badge}</span>` : ""}</div>`;
+    return `<div class="tile" onclick="${target}"><span class="ic">${s.k === "assoc" ? assocLogoHTML(42) : (s.k === "minbar" && setting("minbar_logo") ? `<img src="${esc(setting("minbar_logo"))}" alt="" style="width:42px; height:42px; border-radius:50%; object-fit:cover">` : s.ic)}</span><span class="tx">${esc(secTitle(s.k))}</span>${badge ? `<span class="bdg">${badge}</span>` : ""}</div>`;
   }).join("");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🗂️ الأقسام</h2>
@@ -1633,6 +1639,61 @@ async function saveCommitteePost(){
 async function delCommitteePost(id){
   if(!confirm("حذف المنشور؟ (بيتحفظ عند الإدارة في المحذوفات)")) return;
   try{ await softDelRow("committee_posts", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+/* ================= منبر الدكتور (قسم خاص بمقالات الدكتور — النشر بتصريح الإدارة) ================= */
+let _editMinbar = null;
+function minbarPublishers(){ try{ return JSON.parse(setting("minbar_publishers", "[]") || "[]"); }catch(e){ return []; } }
+function canPublishMinbar(){ const me = currentMember(); return isAdminUnlocked() || !!(me && minbarPublishers().includes(me.id)); }
+function vMinbar(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const items = (DB.memberPosts || []).filter(p => p.is_app && p.category === MINBAR_CAT && !p.deleted_at);
+  const logo = setting("minbar_logo", "");
+  const editing = _editMinbar ? (DB.memberPosts || []).find(p => p.id === _editMinbar) : null;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <div style="text-align:center; margin:6px 0 12px">
+    ${logo ? `<img src="${esc(logo)}" alt="" style="width:92px; height:92px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">🖋️</div>`}
+    <div style="font-size:24px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("minbar"))}</div>
+    <div class="mut" style="font-size:13px">مقالات د. محمد عبدالعزيز — قسم خاص، النشر فيه للمصرّح لهم من الإدارة بس، والمقالات بتظهر هنا وفي الرئيسية</div>
+  </div>
+  ${canPublishMinbar() ? `<div class="card">
+    <b>${editing ? "✏️ تعديل المقال" : "✍️ مقال جديد"}</b>
+    <label class="f">نص المقال (العنوان في أول سطر)</label><textarea class="inp" id="mb_body" rows="6">${editing ? esc(editing.body || "") : ""}</textarea>
+    ${msgHTML("mb_msg")}
+    <button class="btn primary block" onclick="saveMinbarPost()">${editing ? "حفظ التعديل" : "نشر المقال"}</button>
+    ${editing ? `<button class="btn block" onclick="_editMinbar = null; render()">إلغاء التعديل</button>` : ""}
+  </div>` : ""}
+  ${items.length ? items.map(p => postCardHTML(p, "section") + ((isAdminUnlocked() || (me && p.member_id === me.id)) ? `<div style="display:flex; gap:6px; margin:-4px 0 10px"><button class="btn small" onclick="_editMinbar = '${p.id}'; render(); window.scrollTo(0, 0)">✏️ تعديل</button><button class="btn small danger" onclick="delMinbarPost('${p.id}')">🗑️ حذف</button></div>` : "")).join(POST_SEP) : `<div class="card"><div class="empty">ما في مقالات لسه — أول مقال بينزل هنا وفي الرئيسية</div></div>`}`;
+}
+async function saveMinbarPost(){
+  try{
+    const me = currentMember(); if(!me || !canPublishMinbar()) return;
+    const body = document.getElementById("mb_body").value.trim();
+    if(!body) return showMsg("mb_msg", "اكتب المقال أولاً");
+    if(badWordHit(body)) return showMsg("mb_msg", CLEAN_MSG);
+    if(_editMinbar){ await q(sb.from("member_posts").update({body}).eq("id", _editMinbar)); _editMinbar = null; }
+    else{ await q(sb.from("member_posts").insert({member_id: me.id, body, is_app: true, category: MINBAR_CAT, link_url: null})); }
+    await loadAll(); render();
+  }catch(e){ showMsg("mb_msg", "حدث خطأ: " + e.message); }
+}
+async function delMinbarPost(id){
+  if(!confirm("حذف المقال؟")) return;
+  try{ await softDelRow("member_posts", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function saveMinbarPublishers(){
+  try{
+    const ids = [...document.querySelectorAll(".mbpub:checked")].map(x => x.value);
+    await saveSetting("minbar_publishers", JSON.stringify(ids));
+    await loadAll(); render();
+    showMsg("mbp_msg", "اتحفظت قائمة المصرّح لهم ✅", true);
+  }catch(e){ showMsg("mbp_msg", "حدث خطأ: " + e.message); }
+}
+function minbarPublisherChecks(){
+  const ids = minbarPublishers();
+  const ms = (DB.members || []).filter(m => m.id !== ADMIN_ID).slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
+  if(!ms.length) return `<div class="empty">ما في أعضاء</div>`;
+  return ms.map(m => `<div class="switchRow"><span>${esc(m.name)}</span><input type="checkbox" class="mbpub" value="${m.id}" ${ids.includes(m.id) ? "checked" : ""} style="width:22px; height:22px"></div>`).join("");
 }
 
 /* ================= مجلة أشكانية ================= */
@@ -6379,6 +6440,13 @@ function adminSetupHTML(){
     </div>`).join("")}
     ${msgHTML("sts_msg")}
     <button class="btn primary block" onclick="saveSecNames()">حفظ أسماء الأقسام</button>
+  </div>
+  <div class="card">
+    <b>🖋️ منبر الدكتور — من يقدر ينشر؟</b>
+    <div class="mut" style="font-size:12.5px; margin:4px 0 8px; line-height:1.8">علّم على الأعضاء المصرّح لهم بالنشر في «منبر الدكتور». الإدارة تقدر تنشر دائماً. مقالات القسم بتظهر في القسم وفي الرئيسية.</div>
+    ${minbarPublisherChecks()}
+    ${msgHTML("mbp_msg")}
+    <button class="btn primary block" onclick="saveMinbarPublishers()">حفظ المصرّح لهم</button>
   </div>
   <div class="card">
     <b>➕ قسم مصوّر جديد</b>
