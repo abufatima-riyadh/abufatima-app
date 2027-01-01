@@ -317,7 +317,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-137";
+const APP_VERSION = "2027-01-02-138";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -4231,6 +4231,7 @@ function myAdminSectionHTML(){
   const t = _adminTab === "inbox" ? "requests" : _adminTab;
   const body = t === "requests" ? adminRequestsHTML() + (welcomesList().length ? welcomesHTML(welcomesList()) : "")
     : t === "members" ? adminMembersHTML()
+    : t === "installs" ? adminInstallsHTML()
     : t === "archive" ? adminArchiveHTML()
     : t === "setup" ? adminSetupHTML()
     : t === "appPosts" ? adminAppPostsHTML()
@@ -4243,11 +4244,43 @@ function myAdminSectionHTML(){
     ${tab("archive", "🗑️ المحذوفات")}
     ${tab("setup", "⚙️ الضبط")}
     ${tab("appPosts", "📰 منشورات الإدارة")}
+    ${tab("installs", "📲 المثبّتين والنشاط")}
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
     <input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">
   </div>
   ${body}`;
+}
+let _pushSubsCache = null;
+async function loadPushSubs(){
+  if(_pushSubsCache) return;
+  try{ _pushSubsCache = await q(sb.from("push_subscriptions").select("phone, created_at")); }
+  catch(e){ _pushSubsCache = []; }
+  render();
+}
+function adminInstallsHTML(){
+  const last9 = x => (x || "").replace(/\D/g, "").slice(-9);
+  const real = (DB.members || []).filter(m => !m.deleted_at && m.id !== ADMIN_ID);
+  if(!_pushSubsCache){
+    loadPushSubs();
+    return `<div class="card"><div class="empty">جارٍ تحميل القوائم…</div></div>`;
+  }
+  const subByPhone = {};
+  (_pushSubsCache || []).forEach(x => { const k = last9(x.phone); if(k && (!subByPhone[k] || new Date(x.created_at) > new Date(subByPhone[k]))) subByPhone[k] = x.created_at; });
+  const enabled = real.filter(m => subByPhone[last9(m.phone)])
+    .sort((a, b) => new Date(subByPhone[last9(b.phone)]) - new Date(subByPhone[last9(a.phone)]));
+  const seen = real.slice().sort((a, b) => (b.last_seen_at ? new Date(b.last_seen_at) : 0) - (a.last_seen_at ? new Date(a.last_seen_at) : 0));
+  const seenCount = real.filter(m => m.last_seen_at).length;
+  const seenTxt = m => {
+    if(!m.last_seen_at) return "لسه ما دخل بعد التسجيل";
+    if(Date.now() - new Date(m.last_seen_at) < 5 * 60000) return "🟢 متصل الآن";
+    return "آخر ظهور: " + fmtDateTime(m.last_seen_at);
+  };
+  return `<div class="card"><b>📲 مفعّلين الإشعارات (${enabled.length})</b>
+  <div class="mut" style="margin:4px 0 6px; line-height:1.9">ديل أكيد مثبّتين التطبيق عندهم ومفعّلين التنبيهات — بيوصلوهم العاجل والإشعارات طوالي.</div>
+  ${enabled.length ? enabled.map(m => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span>${avatarHTML(m)} <b>${esc(m.name)}</b></span><span class="mut" style="font-size:11.5px">فعّل ${fmtDate(subByPhone[last9(m.phone)])}</span></div>`).join("") : `<div class="empty">ما في زول مفعّل الإشعارات لسه</div>`}</div>
+  <div class="card"><b>👀 نشاط الأعضاء (${seenCount} من ${real.length} دخلوا التطبيق)</b>
+  ${seen.map(m => `<div class="rowflex" style="padding:7px 0; border-top:1px solid var(--line)"><span>${avatarHTML(m)} <b>${esc(m.name)}</b></span><span class="mut" style="font-size:11.5px">${seenTxt(m)}</span></div>`).join("")}</div>`;
 }
 /* ================= صندوق رسائل الإدارة (داخل لوحة الإدارة) ================= */
 let _inboxMarkedAt = 0;
