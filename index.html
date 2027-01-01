@@ -312,7 +312,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-130";
+const APP_VERSION = "2027-01-02-131";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -695,7 +695,7 @@ function render(){
     condolences: vCondolences, personalities: vPersonalities, personality: vPersonalityDetail,
     village: vVillageMedia, mediaSection: vMediaSection,
     members: vMembersDir, online: vOnline, memberPage: vMemberPage, mypage: vMyPage,
-    notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
+    notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, adminMemberChat: vAdminMemberChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
@@ -2405,12 +2405,12 @@ async function adminTogglePageLock(id){
 /* ================= الإشعارات ================= */
 function notifAct(n){
   const _me = currentMember();
-  if(n.kind === "approval" && n.member_id && _me && n.member_id !== _me.id && memberById(n.member_id)) return "go('memberPage', '" + n.member_id + "')";
+  if(n.kind === "approval" && n.member_id && _me && n.member_id !== _me.id && memberById(n.member_id)) return "go('adminMemberChat', '" + n.member_id + "')";
   const link = n.link || "";
   if(link){
     const p = link.split(":"), t = p[0], a = p[1] || "";
     if(t === "chat" && a) return "go('chat', '" + a + "')";
-    if(t === "adminchat") return isChannelAdmin() ? "_adminTab = 'inbox'; go('admin')" : "go('adminChat', '" + ADMIN_ID + "')";
+    if(t === "adminchat") return (isChannelAdmin() && a && memberById(a)) ? "go('adminMemberChat', '" + a + "')" : (isChannelAdmin() ? "_adminTab = 'inbox'; go('admin')" : "go('adminChat', '" + ADMIN_ID + "')");
     if(t === "admin" && a === "complaints") return "_adminTab = 'complaints'; isAdminUnlocked() ? go('admin') : go('settings')";
     if(t === "admin" && a === "requests") return "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
     if(t === "group" && a) return "go('groupChat', '" + a + "')";
@@ -2471,7 +2471,7 @@ function unreadChatItems(){
   // the admin guidance channel
   if(!isChannelAdmin()){
     const ts = myDmReadMap()[ADMIN_ID];
-    const bc = msgs.filter(x => x.is_admin && x.sender_id === ADMIN_ID && x.recipient_id === ADMIN_ID && !(ts && new Date(x.created_at) <= new Date(ts)) && !x.deleted_at);
+    const bc = msgs.filter(x => x.is_admin && x.sender_id === ADMIN_ID && ((x.recipient_id === ADMIN_ID && !(ts && new Date(x.created_at) <= new Date(ts))) || (x.recipient_id === me.id && !x.read_at)) && !x.deleted_at);
     if(bc.length){
       const last = bc[bc.length - 1];
       items.push({ at: last.created_at, html: `<div class="card" onclick="go('adminChat', '${ADMIN_ID}')" style="cursor:pointer; border:1.5px solid var(--gold)"><b>📌 رسالة إرشادية من إدارة أشكانية</b>${bc.length > 1 ? `<span class="bdg" style="float:left">${bc.length}</span>` : ""}<div style="white-space:pre-wrap; margin-top:4px; line-height:1.8">${esc((last.body || "").slice(0, 90))}</div><div class="mut" style="font-size:12px; margin-top:5px">${fmtDateTime(last.created_at)}</div></div>` });
@@ -3920,6 +3920,54 @@ async function sendAdminChat(){
     _adminMarkedFor = "";
     await loadAll(); render();
   }catch(e){ showMsg("achat_msg", "حدث خطأ: " + e.message); }
+}
+
+/* ===== صفحة رسائل الإدارة مع عضو بعينه (للمالك/الإدارة) ===== */
+function vAdminMemberChat(){
+  const me = currentMember();
+  if(!me){ loginNotice = true; go("login"); return; }
+  if(!isChannelAdmin()){ go("home"); return; }
+  const m = memberById(viewArg);
+  if(!m){ _adminTab = "inbox"; go("admin"); return; }
+  const thread = (DB.messages || []).filter(x => x.is_admin
+    && ((x.sender_id === ADMIN_ID && x.recipient_id === m.id) || (x.sender_id === m.id && x.recipient_id === ADMIN_ID)))
+    .slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  $app.innerHTML = `
+  <div class="chatWrap">
+    <div class="chatHead">
+      <button class="backlink" style="padding:6px 13px" onclick="goBack()">→ رجوع</button>
+      ${avatarHTML(m, 38)}
+      <div style="flex:1"><b style="color:#fff" class="nameLink" onclick="go('memberPage', '${m.id}')">${esc(m.name)}</b><div style="font-size:11.5px; color:#ffe9a8">🏛️ رسائل الإدارة مع العضو</div></div>
+    </div>
+    <div class="chatThread" id="chatThread" style="${chatBgStyle("admin")}">
+    ${thread.length ? thread.map(x => x.deleted_at
+      ? `<div class="${x.sender_id === ADMIN_ID ? "chatMe" : "chatOther"}" style="opacity:.65"><i>🚫 حُذفت هذه الرسالة</i><div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`
+      : `<div class="${x.sender_id === ADMIN_ID ? "chatMe" : "chatOther"}">${msgBodyHTML(x)}<div class="mut" style="font-size:11px">${fmtDateTime(x.created_at)}</div></div>`).join("") : `<div class="empty">لسه ما في رسائل خاصة بين الإدارة والعضو دا — اكتب أول رسالة تحت وبتوصلو باسم «إدارة أشكانية» في قناة الإدارة عندو</div>`}
+    </div>
+    <div style="background:var(--card)">${msgHTML("amc_msg")}</div>
+    <div class="chatComposer">
+      <textarea class="inp" id="amc_body" rows="2" placeholder="اكتب رسالة للعضو باسم إدارة أشكانية…"></textarea>
+      <button class="btn primary" onclick="sendAdminMemberMsg('${m.id}')">إرسال</button>
+    </div>
+  </div>`;
+  const th = document.getElementById("chatThread");
+  if(th) setTimeout(() => { th.scrollTop = th.scrollHeight; }, 30);
+  if(thread.some(x => x.sender_id === m.id && !x.read_at))
+    sb.from("messages").update({read_at: new Date().toISOString()}).eq("sender_id", m.id).eq("recipient_id", ADMIN_ID).eq("is_admin", true).is("read_at", null);
+}
+async function sendAdminMemberMsg(memberId){
+  const me = currentMember(); if(!me || !isChannelAdmin()) return;
+  const m = memberById(memberId); if(!m) return;
+  const el = document.getElementById("amc_body");
+  const body = (el.value || "").trim();
+  if(!body) return showMsg("amc_msg", "اكتب الرسالة أولاً");
+  if(badWordHit(body)) return showMsg("amc_msg", CLEAN_MSG);
+  try{
+    await q(sb.from("messages").insert({sender_id: ADMIN_ID, recipient_id: memberId, body, is_admin: true}));
+    recordNotif("💬 رسالة من إدارة أشكانية", body.slice(0, 60), "message", memberId, "adminchat");
+    if(m.phone) sendPushTo([m.phone], "💬 رسالة من إدارة أشكانية", body.slice(0, 60));
+    await loadAll(); render();
+  }catch(e){ showMsg("amc_msg", "حدث خطأ: " + e.message); }
 }
 
 /* ================= الإعدادات ================= */
