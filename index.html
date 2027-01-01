@@ -282,7 +282,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-123";
+const APP_VERSION = "2027-01-01-124";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -495,10 +495,24 @@ function applyDesign(){
   try{
     const t = THEMES[setting("theme", "green")];
     THEME_VARS.forEach(v => { if(t && t[v]) document.documentElement.style.setProperty(v, t[v]); else document.documentElement.style.removeProperty(v); });
-    const fs = parseFloat(setting("font_scale", "1")) || 1;
+    const fsMine = parseFloat(localStorage.getItem("af_font_scale") || "");
+    const fs = fsMine || parseFloat(setting("font_scale", "1")) || 1;
     document.documentElement.style.fontSize = (16 * fs) + "px";
     document.documentElement.classList.toggle("noanim", setting("anim", "1") === "0");
   }catch(e){}
+}
+function myFontScale(){ const v = parseFloat(localStorage.getItem("af_font_scale") || ""); return v || (parseFloat(setting("font_scale", "1")) || 1); }
+function setMyFont(d){
+  let v = Math.round((myFontScale() + d) * 10) / 10;
+  v = Math.min(1.5, Math.max(0.8, v));
+  try{ localStorage.setItem("af_font_scale", String(v)); }catch(e){}
+  applyDesign();
+  const el = document.getElementById("fs_val"); if(el) el.textContent = Math.round(v * 100) + "٪";
+}
+function resetMyFont(){
+  try{ localStorage.removeItem("af_font_scale"); }catch(e){}
+  applyDesign();
+  const el = document.getElementById("fs_val"); if(el) el.textContent = Math.round(myFontScale() * 100) + "٪";
 }
 
 /* ================= الأقسام ================= */
@@ -3926,6 +3940,17 @@ function vSettings(){
     <b>🔔 إشعارات الجوال</b>
     <div class="setrow"><span class="mut" style="flex:1; line-height:1.8">فعّل الإشعارات عشان يوصلك الجديد برا التطبيق.</span><button class="btn small gold" onclick="enablePush('${esc(me.phone || "")}', 'setpush_msg')">تفعيل الإشعارات</button></div>
     ${msgHTML("setpush_msg")}
+  </div>
+  <div class="card">
+    <b>🔠 حجم الخط</b>
+    <p class="mut" style="line-height:1.9; margin:6px 0">كبّر الخط أو صغّرو حسب راحتك — اختيارك بيتحفظ في جوالك إنت بس.</p>
+    <div style="background:var(--card2); border-radius:10px; padding:10px 12px; line-height:1.9">نص تجريبي: كدا بيظهر كلام التطبيق عندك بعد التعديل.</div>
+    <div class="setrow" style="margin-top:10px">
+      <button class="btn small" onclick="setMyFont(-0.1)">➖ تصغير</button>
+      <b id="fs_val" style="min-width:56px; text-align:center">${Math.round(myFontScale() * 100)}٪</b>
+      <button class="btn small gold" onclick="setMyFont(0.1)">➕ تكبير</button>
+      <button class="btn small" onclick="resetMyFont()">الافتراضي</button>
+    </div>
   </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
     <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة أشكانية</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
