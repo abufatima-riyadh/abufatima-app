@@ -312,7 +312,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-127";
+const APP_VERSION = "2027-01-01-128";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -857,7 +857,8 @@ async function notifyAllNew(title, body, kind, excludePhone, pushTitle, link){
   recordNotif(title, body, kind || "general", null, link || null);
   if(pushTitle) await pushToAllSubs(pushTitle, body, excludePhone);
 }
-async function notifyAdminNewRequest(name){
+async function notifyAdminNewRequest(name, phone){
+  recordNotif("📝 طلب تسجيل جديد", "وصل طلب تسجيل من: " + name + (phone ? " — " + phone : "") + " — بانتظار موافقتك", "request", ADMIN_OWNER_ID, "admin:requests");
   const ph = setting("admin_notify_phone", "");
   if(ph) await sendPushTo([ph], "📝 طلب تسجيل جديد — أشكانية", "وصل طلب تسجيل من: " + name + " — بانتظار موافقتك من قسم الإدارة داخل التطبيق");
 }
@@ -876,7 +877,7 @@ function pendingState(){
   const req = reqs[reqs.length - 1];
   const mem = (DB.members || []).find(m => (m.phone || "") === p.phone);
   if(mem || (req && req.status === "approved")) return {state: "approved", ...p};
-  if(req && req.status === "rejected") return {state: "rejected", ...p};
+  if(req && req.status === "rejected") return {state: "rejected", reason: req.reject_reason || "", ...p};
   if(req) return {state: "pending", ...p};
   return {state: "pending", ...p};
 }
@@ -943,8 +944,10 @@ function vRegister(){
       <div class="card" style="text-align:center">
         <div style="font-size:40px">🙏</div>
         <h3 style="margin:6px 0">لم تتم الموافقة على الطلب</h3>
-        <p class="mut" style="line-height:1.9">نعتذر منك يا ${esc(s.name)} — طلبك ما اتوافق عليهو. لو شايف إنو في خطأ، تواصل مع إدارة التطبيق.</p>
-        <button class="btn block" onclick="clearPending()">حسناً</button>
+        <p class="mut" style="line-height:1.9">نعتذر منك يا ${esc(s.name)} — طلبك ما اتوافق عليهو.</p>
+        ${s.reason ? `<p style="line-height:1.9"><b>سبب الرفض: ${esc(s.reason)}</b></p>` : ""}
+        <p class="mut" style="line-height:1.9">لو السبب هو الاسم: سجّل من جديد باسمك الحقيقي الكامل. ولو شايف إنو في خطأ، تواصل مع إدارة التطبيق.</p>
+        <button class="btn block" onclick="clearPending()">تسجيل من جديد</button>
       </div>`;
       return;
     }
@@ -1007,7 +1010,7 @@ async function submitRegister(){
       await q(sb.from("registration_requests").insert({name, phone, status: "pending"}));
     }
     setPendingReg({name, phone});
-    await notifyAdminNewRequest(name);
+    await notifyAdminNewRequest(name, phone);
     await loadAll();
     render();
   }catch(e){
@@ -1027,6 +1030,7 @@ function vLogin(){
   ${notice ? `<div class="card" style="border-color:var(--gold)"><b>👋 أهلاً بيك</b><div class="mut" style="margin-top:4px; line-height:1.9">أشكانية للأعضاء المسجلين بس — ما في تصفح للزوار. لو عندك حساب سجّل دخولك تحت، ولو جديد اطلب التسجيل ووافق عليك الإدارة أولاً.</div></div>` : ""}
   ${s && s.state === "approved" ? `<div class="card" style="text-align:center"><div style="font-size:30px">🎉</div><b>تمت الموافقة على طلبك يا ${esc(s.name)}</b><div class="mut" style="margin-top:4px">سجّل دخولك باسمك ورقمك السري</div></div>` : ""}
   ${s && s.state === "pending" ? `<div class="card" style="text-align:center"><b>⏳ طلبك لسه عند الإدارة</b><div class="mut" style="margin-top:4px">يا ${esc(s.name)}، أول ما يتوافق على طلبك بتقدر تسجل دخولك. <a href="#" onclick="refreshPending(); return false;">فحص الحالة</a></div></div>` : ""}
+  ${s && s.state === "rejected" ? `<div class="card" style="text-align:center"><b>🚫 طلبك اترفض</b><div class="mut" style="margin-top:4px; line-height:1.9">يا ${esc(s.name)}${s.reason ? " — سبب الرفض: " + esc(s.reason) : ""}. سجّل من جديد باسمك الحقيقي الكامل من «طلب تسجيل جديد».</div></div>` : ""}
   <div class="card">
     <label class="f">الاسم</label><input class="inp" id="l_name" autocomplete="username">
     <label class="f">الرقم السري</label><input class="inp" id="l_pin" type="password" inputmode="numeric" autocomplete="current-password">
@@ -2396,6 +2400,7 @@ function notifAct(n){
     if(t === "chat" && a) return "go('chat', '" + a + "')";
     if(t === "adminchat") return isChannelAdmin() ? "_adminTab = 'inbox'; go('admin')" : "go('adminChat', '" + ADMIN_ID + "')";
     if(t === "admin" && a === "complaints") return "_adminTab = 'complaints'; isAdminUnlocked() ? go('admin') : go('settings')";
+    if(t === "admin" && a === "requests") return "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
     if(t === "group" && a) return "go('groupChat', '" + a + "')";
     if(t === "ludo" && a) return "go('ludoRoom', '" + a + "')";
     if(t === "sec" && a) return "go('" + a + "')";
@@ -2414,6 +2419,7 @@ function notifAct(n){
   if(kind === "media") return "go('village')";
   if(kind === "name") return "go('settings')";
   if(kind === "approval") return "go('home')";
+  if(kind === "request") return "_adminTab = 'requests'; isAdminUnlocked() ? go('admin') : go('settings')";
   if(kind === "interact") return body.includes("المجلة") ? "go('magazine')" : "go('home')";
   return "";
 }
@@ -5970,16 +5976,28 @@ function adminRequestsHTML(){
       <button class="btn danger" style="flex:1" onclick="rejectRequest('${r.id}')">رفض</button>
     </div>
   </div>`).join("") : `<div class="card"><div class="empty">ما في طلبات بانتظار الموافقة</div></div>`}
-  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1"><b>${esc(r.name)}</b><div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div></div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`).join("") : ""}
+  ${hist.length ? `<h2 class="sec">سجل الطلبات</h2>` + hist.map(r => { const mm = (DB.members || []).find(x => x.phone && r.phone && x.phone === r.phone); const nm = mm ? `<b class="nameLink" onclick="go('memberPage', '${mm.id}')">${esc(r.name)}</b>` : `<b>${esc(r.name)}</b>`; return `<div class="card reqRow" data-name="${esc(normKey(r.name))}" data-phone="${esc(r.phone || "")}"><div class="rowflex"><div style="flex:1">${nm}<div class="mut">${esc(r.phone)} · ${fmtDateTime(r.created_at)}</div>${r.status === "rejected" && r.reject_reason ? `<div style="color:#e06c5b; font-size:12.5px; margin-top:2px">سبب الرفض: ${esc(r.reject_reason)}</div>` : ""}</div><span class="pill ${r.status === "rejected" ? "red" : ""}">${r.status === "approved" ? "تمت الموافقة" : "مرفوض"}</span></div></div>`; }).join("") : ""}
   `;
 }
+let _approvingReq = false;
 async function approveRequest(id){
+  if(_approvingReq) return;
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
+  _approvingReq = true;
   try{
     let member = (DB.members || []).find(m => (m.phone || "") === r.phone);
     if(!member){
-      const rows = await q(sb.from("members").insert({name: r.name, phone: r.phone, pin_hash: r.pin_hash || null, status: "active"}).select());
-      member = rows && rows[0];
+      const ex = await sb.from("members").select("*").eq("phone", r.phone);
+      if(ex.data && ex.data.length) member = ex.data[0];
+    }
+    if(!member){
+      try{
+        const rows = await q(sb.from("members").insert({name: r.name, phone: r.phone, pin_hash: r.pin_hash || null, status: "active"}).select());
+        member = rows && rows[0];
+      }catch(eIns){
+        const ex2 = await sb.from("members").select("*").eq("phone", r.phone);
+        if(ex2.data && ex2.data.length) member = ex2.data[0]; else throw eIns;
+      }
     }
     await q(sb.from("registration_requests").update({status: "approved"}).eq("id", id));
     if(member){
@@ -5987,16 +6005,20 @@ async function approveRequest(id){
       await sendPushTo([r.phone], "🎉 أشكانية", "تمت الموافقة على طلب تسجيلك — سجّل دخولك باسمك ورقمك السري");
     }
     await loadAll(); render();
-    alert(member && !member.pin_hash
-      ? "تمت الموافقة على " + r.name + " وإنشاء حسابه ✅\nتنبيه: الطلب دا وصل بدون رقم سري محفوظ — عيّن ليهو رقم سري من تبويب «الأعضاء» وأخبرو بيهو."
-      : "تمت الموافقة على " + r.name + " وإنشاء حسابه ✅");
   }catch(e){ alert("حدث خطأ: " + e.message); }
+  _approvingReq = false;
 }
 async function rejectRequest(id){
   const r = (DB.requests || []).find(x => x.id === id); if(!r) return;
-  if(!confirm("رفض طلب " + r.name + "؟")) return;
+  const reason = prompt("سبب الرفض — بيظهر للمتقدم «" + r.name + "» في شاشة الانتظار:", "الاسم");
+  if(reason === null) return;
   try{
-    await q(sb.from("registration_requests").update({status: "rejected"}).eq("id", id));
+    try{
+      await q(sb.from("registration_requests").update({status: "rejected", reject_reason: (reason || "الاسم").trim()}).eq("id", id));
+    }catch(eU){
+      if(!/reject_reason/.test(eU.message || "")) throw eU;
+      await q(sb.from("registration_requests").update({status: "rejected"}).eq("id", id));
+    }
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
