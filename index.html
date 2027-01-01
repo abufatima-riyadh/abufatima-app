@@ -260,8 +260,13 @@ function openPhoto(url){
   document.getElementById("photoViewImg").src = url;
   v.style.display = "flex";
 }
+function nativeShare(text){
+  try{ if(window.AshNative && AshNative.shareText){ AshNative.shareText(text); return true; } }catch(e){}
+  return false;
+}
 async function savePhoto(){
   if(!_photoUrl) return;
+  try{ if(window.AshNative && AshNative.downloadImage){ AshNative.downloadImage(_photoUrl); return; } }catch(e){}
   try{
     const r = await fetch(_photoUrl);
     const b = await r.blob();
@@ -274,6 +279,7 @@ async function savePhoto(){
 }
 async function sharePhoto(){
   if(!_photoUrl) return;
+  if(nativeShare(_photoUrl)) return;
   try{
     if(navigator.share){ await navigator.share({title: "أشكانية", url: _photoUrl}); return; }
     throw new Error("noshare");
@@ -306,7 +312,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-01-126";
+const APP_VERSION = "2027-01-01-127";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1384,6 +1390,7 @@ function addPostBoxHTML(){
 let _menuOpen = false;
 async function shareAppLink(){
   const url = "https://abufatima-riyadh.github.io/abufatima-app/";
+  if(nativeShare("تطبيق أشكانية — أهل أشكان في مكان واحد 🌴\n" + url)) return;
   if(navigator.share){
     try{ await navigator.share({ title: "أشكانية", text: "تطبيق أشكانية — أهل أشكان في مكان واحد 🌴", url }); }catch(e){}
     return;
