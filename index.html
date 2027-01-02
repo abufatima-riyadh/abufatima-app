@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-158";
+const APP_VERSION = "2027-01-02-159";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2549,7 +2549,7 @@ function renderMemberPage(id){
     <div style="padding:0 15px 15px; margin-top:-26px; position:relative; z-index:2">
       ${m.photo_url ? `<span onclick="openPhoto('${esc(m.photo_url)}')" style="cursor:pointer; display:inline-block">${avatarHTML(m)}</span>` : avatarHTML(m)}
       <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
-      ${m.phone && m.show_phone !== false ? `<div style="font-size:13.5px; margin-top:2px">📱 <b dir="ltr">${esc(m.phone)}</b></div>` : ""}
+      ${m.phone && m.show_phone !== false ? `<div style="font-size:13.5px; margin-top:2px; cursor:pointer" onclick="copyPhoneNum('${esc(m.phone)}')" title="اضغط لنسخ الرقم">📱 <b dir="ltr">${esc(m.phone)}</b> <span class="mut" style="font-size:11px">📋 انسخ</span></div>` : ""}
       ${bioHTML(m)}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       ${!mine && presenceHTML(m) ? `<div style="font-size:12.5px; margin-top:3px">${presenceHTML(m)}</div>` : ""}
@@ -4217,6 +4217,19 @@ function vSettings(){
   </div>` : ""}
   <div class="card" style="cursor:pointer" onclick="go('legal')"><div class="rowflex"><span style="font-size:20px">📜</span><b style="flex:1">سياسة الخصوصية وشروط الاستخدام</b><span class="mut">‹</span></div></div>
   ${me ? `<button class="btn danger block" onclick="logout()">🚪 تسجيل الخروج</button>` : ""}`;
+}
+async function copyPhoneNum(num){
+  let ok = false;
+  try{ await navigator.clipboard.writeText(num); ok = true; }catch(e){}
+  if(!ok){
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = num; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy"); ta.remove();
+    }catch(e){}
+  }
+  toast(ok ? "اتنسخ الرقم 📋 " + num : "الرقم: " + num);
 }
 function pageToggleRow(field, label, on){
   return `<div class="switchRow"><span>${label}</span><button class="btn small ${on ? "gold" : ""}" onclick="toggleMyPageSetting('${field}')">${on ? "مفعّل ✓" : "مقفول"}</button></div>`;
