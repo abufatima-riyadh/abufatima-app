@@ -86,6 +86,8 @@ label.f{display:block; font-size:13.5px; color:var(--muted); margin-top:8px}
 .backbar{position:sticky; top:0; z-index:55; background:var(--bg); padding:8px 0 8px; margin:0 0 8px; box-shadow:0 12px 14px -12px rgba(0,0,0,.65)}
 .flashCard{animation:flashPulse 1.9s ease}
 @keyframes flashPulse{0%,100%{box-shadow:none}25%,60%{box-shadow:0 0 0 3px var(--gold), 0 0 26px rgba(212,175,55,.55)}}
+#app.vin{animation:vinA .25s ease both}
+@keyframes vinA{from{opacity:.25; transform:translateY(7px)}to{opacity:1; transform:none}}
 .postsep{display:flex; align-items:center; gap:10px; margin:6px 14px}
 .postsep::before,.postsep::after{content:""; flex:1; height:3px; border-radius:2px; background:linear-gradient(90deg, transparent, rgba(212,175,55,.95), transparent)}
 .postsep span{color:var(--gold); font-size:14px}
@@ -354,7 +356,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-160";
+const APP_VERSION = "2027-01-02-161";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -457,7 +459,7 @@ async function loadAll(){
         cReacts, notifs: notifsMerged, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
-  maybeAutoAppPost();
+  /* أُزيل نداء maybeAutoAppPost التلقائي من التحميل (v161): النشر التلقائي محصور في مهام الإدارة المجدولة فقط، ومكتبة المنشورات تُنشر يدوياً من لوحة الإدارة عند الحاجة */
 }
 function ticksHTML(x){
   if(x.read_at && (x.group_id || showReadOn())) return ` · <span style="color:#53bdeb; font-weight:900" title="اتقرأت">✓✓</span>`;
@@ -669,7 +671,7 @@ function showMsg(id, text, ok){
   el.scrollIntoView({behavior:"smooth", block:"center"});
 }
 function brandHTML(){
-  return `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "أشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", ""))}</div></div>`;
+  return `<div class="apphead">${emblemHTML("")}<h1>${esc(setting("app_name", "أشكانية"))}</h1><div class="tag">${esc(setting("app_tagline", "") || setting("app_motto", ""))}</div></div>`;
 }
 function headHTML(){
   return offlineBannerHTML();
@@ -745,6 +747,7 @@ function render(){
     game_domino: vGameDomino, game_snake: vGameSnake, game_word: vGameWord, game_sudoku: vGameSudoku, game_2048: vGame2048
   };
   (V[view] || vHome)();
+  try{ if(window._pv !== view && !CHAT_VIEWS.includes(view) && view !== "status" && view !== "chatLock"){ window._pv = view; $app.classList.remove("vin"); void $app.offsetWidth; $app.classList.add("vin"); } }catch(e){}
   updateChrome();
   fitChatViewport();
 }
@@ -4523,7 +4526,7 @@ async function delBroadcast(id){
   catch(e){ alert("حدث خطأ: " + e.message); }
 }
 /* ================= منشورات الإدارة التلقائية ================= */
-const APP_POST_CATS = ["📰 أخبار السودان", "⚽ رياضة عالمية", "🕌 تذكير وعبادة", "🎙️ درس ديني", "🌿 توعية ونصائح", "✍️ شعر وحكمة", "📖 مقال"];
+const APP_POST_CATS = ["🕌 تذكير وعبادة", "🎙️ درس ديني", "🌿 توعية ونصائح", "✍️ شعر وحكمة", "📖 مقال"];
 function autoPostsOn(){ return setting("app_posts_enabled", "1") !== "0"; }
 function pickNextLibItem(){
   const lib = (DB.appLib || []).slice();
@@ -6488,6 +6491,18 @@ function adminSetupHTML(){
     <button class="btn primary block" onclick="saveAdminTexts()">حفظ</button>
   </div>
   <div class="card">
+    <b>📣 رسالة الترحيب والتنبيه وفلتر الألفاظ</b>
+    <p class="mut" style="line-height:1.9">رسالة الترحيب والتنبيه بيظهروا في أعلى الرئيسية عند كل الأعضاء. خلّي الخانة فاضية لو ما عايزها تظهر.</p>
+    <label class="f">👋 رسالة الترحيب</label><textarea class="inp" id="st_welcome" rows="3">${esc(setting("welcome_text", ""))}</textarea>
+    <label class="f">إظهار رسالة الترحيب</label><select class="inp" id="st_welcome_vis"><option value="1" ${setting("welcome_visible", "1") !== "0" ? "selected" : ""}>إظهار</option><option value="0" ${setting("welcome_visible", "1") === "0" ? "selected" : ""}>إخفاء</option></select>
+    <label class="f">📢 نص التنبيه</label><textarea class="inp" id="st_notice" rows="2">${esc(setting("notice_text", ""))}</textarea>
+    <label class="f">إظهار التنبيه</label><select class="inp" id="st_notice_vis"><option value="1" ${setting("notice_visible", "1") !== "0" ? "selected" : ""}>إظهار</option><option value="0" ${setting("notice_visible", "1") === "0" ? "selected" : ""}>إخفاء</option></select>
+    <label class="f">🚫 فلتر الألفاظ (كلمات ممنوعة — افصل بينها بفاصلة أو سطر جديد)</label><textarea class="inp" id="st_badwords" rows="2" placeholder="كلمة، كلمة، كلمة">${esc(setting("bad_words", ""))}</textarea>
+    <p class="mut" style="line-height:1.9">أي منشور أو تعليق أو نص قسم فيهو كلمة من ديل بيتمنع من النشر طوالي.</p>
+    ${msgHTML("stx_msg")}
+    <button class="btn primary block" onclick="saveAdminHomeTexts()">حفظ</button>
+  </div>
+  <div class="card">
     <b>🖼️ غلاف الصفحة الرئيسية</b>
     ${setting("cover_image", "") ? `<img src="${esc(setting("cover_image", ""))}" alt="" style="width:100%; height:110px; object-fit:cover; border-radius:12px; margin-top:8px">` : `<div class="empty">ما في غلاف مرفوع</div>`}
     <label class="f">رفع غلاف جديد</label><label class="btn gold block" style="margin:5px 0 2px" for="st_cover">🖼️ اختر غلاف التطبيق</label><input id="st_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
@@ -6583,6 +6598,17 @@ async function saveAdminTexts(){
     await loadAll(); render();
     showMsg("st_msg", "تم الحفظ ✅", true);
   }catch(e){ showMsg("st_msg", "حدث خطأ: " + e.message); }
+}
+async function saveAdminHomeTexts(){
+  try{
+    await saveSetting("welcome_text", document.getElementById("st_welcome").value.trim());
+    await saveSetting("welcome_visible", document.getElementById("st_welcome_vis").value);
+    await saveSetting("notice_text", document.getElementById("st_notice").value.trim());
+    await saveSetting("notice_visible", document.getElementById("st_notice_vis").value);
+    await saveSetting("bad_words", document.getElementById("st_badwords").value.trim());
+    await loadAll(); render();
+    showMsg("stx_msg", "تم الحفظ ✅", true);
+  }catch(e){ showMsg("stx_msg", "حدث خطأ: " + e.message); }
 }
 async function saveAdminCover(){
   const btn = document.getElementById("st_coverbtn");
