@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="أشكانية">
 <meta name="theme-color" content="#0c1f16">
+<script>/* الوضع الليلي: يُقرأ قبل رسم الصفحة عشان ما يحصل وميض */
+try{ if(localStorage.getItem("ash_dark") === "1") document.documentElement.classList.add("dark"); }catch(e){}</script>
 <style>
 :root{
   --bg:#0c1f16; --bg2:#10291c; --card:#14301f; --card2:#1a3d27;
@@ -182,6 +184,32 @@ body.gameFull #ludoChatBox{flex:1; max-height:none !important; min-height:40px}
 .lpPanel{flex:1; border-radius:16px; padding:10px 12px; display:flex; align-items:center; gap:10px; min-width:0; overflow:hidden}
 .lpAva{width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:23px; color:#fff; font-weight:800; flex:none; box-shadow:0 3px 8px rgba(0,0,0,.35)}
 @keyframes diceShake{0%{transform:rotate(-14deg) translate(0,0)}25%{transform:rotate(10deg) translate(1px,-2px)}50%{transform:rotate(-8deg) translate(-2px,1px)}75%{transform:rotate(12deg) translate(2px,2px)}100%{transform:rotate(-10deg) translate(-1px,-1px)}}
+/* ===== المنشور المثبّت في الرئيسية (v163) ===== */
+.pinribbon{display:flex; align-items:center; gap:8px; background:linear-gradient(90deg, rgba(217,180,91,.30), rgba(217,180,91,.10)); border:2px solid var(--gold); border-bottom:0; border-radius:16px 16px 0 0; padding:8px 14px; font-weight:800; color:var(--gold); font-size:14px}
+.pincard .card{border:2px solid var(--gold); border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 8px 26px rgba(0,0,0,.40)}
+/* ===== الاستطلاعات (v163) ===== */
+.pollwrap{margin-top:10px}
+.pollopt{display:block; width:100%; text-align:start; margin-top:7px; background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:11px; padding:10px 12px; font-size:14.5px; font-family:inherit; cursor:pointer}
+.pollopt:active{transform:scale(.99)}
+.pollres{position:relative; margin-top:7px; border:1px solid var(--line); border-radius:11px; padding:9px 12px; overflow:hidden; background:rgba(0,0,0,.18)}
+.pollres .fill{position:absolute; top:0; bottom:0; inset-inline-start:0; background:rgba(217,180,91,.22)}
+/* ===== الوضع الليلي (v163): أسطح أهدى وأدفى، والذهبي يبقى ذهبياً ===== */
+html.dark{
+  --bg:#070907 !important; --bg2:#0b0e0a !important; --card:#12140f !important; --card2:#1a1d15 !important;
+  --line:#343a2b !important; --txt:#f4f1e4 !important; --muted:#bdb59c !important;
+}
+html.dark{background:#070907}
+html.dark body{background:linear-gradient(180deg,#070907 0%,#0b0e0a 100%)}
+html.dark #topbar{background:#070907}
+html.dark .chatHead{background:#070907}
+html.dark #homehead{background:#090c09}
+html.dark #tabbar{background:rgba(9,12,9,.97)}
+html.dark .inp{background:rgba(255,255,255,.06)}
+html.dark .msg.err{background:#33120d; border-color:#6e2a20; color:#ffb4a8}
+html.dark .msg.ok{background:#0d2b18; border-color:#265c38; color:#a9eec2}
+html.dark .avatar{background:#1d2b1a}
+html.dark .chatMe{background:#1e3320}
+html.dark .emblem{background:radial-gradient(circle at 50% 35%,#16281a,#070907)}
 </style>
 </head>
 <body>
@@ -356,7 +384,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-162";
+const APP_VERSION = "2027-01-02-163";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -420,7 +448,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts, notifMine] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts, notifMine, myBookmarks, pollsAll, pollVotesAll] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -450,13 +478,17 @@ async function loadAll(){
     ord("assoc_members", "sort_order", true),
     ord("assoc_warnings", "created_at"),
     ord("assoc_posts", "created_at"),
-    notifMineQ
+    notifMineQ,
+    myId ? q(sb.from("post_bookmarks").select("*").eq("member_id", myId).order("created_at", {ascending:false})).catch(() => []) : Promise.resolve([]),
+    T("polls"),
+    T("poll_votes")
   ]);
   const _nseen = new Set(); const notifsMerged = [...(notifMine || []), ...(notifs || [])].filter(n => n && n.id && !_nseen.has(n.id) && _nseen.add(n.id)).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
-        cReacts, notifs: notifsMerged, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts};
+        cReacts, notifs: notifsMerged, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts,
+        bookmarks: myBookmarks, polls: pollsAll, pollVotes: pollVotesAll};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   /* أُزيل نداء maybeAutoAppPost التلقائي من التحميل (v161): النشر التلقائي محصور في مهام الإدارة المجدولة فقط، ومكتبة المنشورات تُنشر يدوياً من لوحة الإدارة عند الحاجة */
@@ -587,6 +619,13 @@ function resetMyFont(){
   try{ localStorage.removeItem("af_font_scale"); }catch(e){}
   applyDesign();
   const el = document.getElementById("fs_val"); if(el) el.textContent = Math.round(myFontScale() * 100) + "٪";
+}
+/* الوضع الليلي (v163): اختيار شخصي محفوظ في الجهاز (ash_dark) ويُقرأ مبكراً في أول الصفحة */
+function darkOn(){ try{ return localStorage.getItem("ash_dark") === "1"; }catch(e){ return false; } }
+function toggleDarkMode(){
+  try{ localStorage.setItem("ash_dark", darkOn() ? "0" : "1"); }catch(e){}
+  document.documentElement.classList.toggle("dark", darkOn());
+  render();
 }
 
 /* ================= الأقسام ================= */
@@ -742,6 +781,7 @@ function render(){
     members: vMembersDir, online: vOnline, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
+    search: vSearch, bookmarks: vBookmarks,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
     game_domino: vGameDomino, game_snake: vGameSnake, game_word: vGameWord, game_sudoku: vGameSudoku, game_2048: vGame2048
@@ -1364,17 +1404,19 @@ function postCardHTML(p, ctx){
       ${avatarHTML(a, "sm")}
       <div><b>${esc(a.name)}</b><div class="mut" style="font-size:12px">${fmtDateTime(p.created_at)}</div></div>`}
       ${p.pinned_at ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت</span>` : ""}
-      ${setting("home_pin", "") === p.id ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت في الرئيسية</span>` : ""}
+      ${pinnedPostId() === p.id ? `<span class="pill" style="margin-inline-start:auto">📌 مثبّت في الرئيسية</span>` : ""}
     </div>
     ${postBodyHTML(p)}
+    ${pollHTML(p)}
     ${p.photo_url ? `<img class="postimg" src="${esc(p.photo_url)}" alt="" onclick="openPhoto('${esc(p.photo_url)}')" style="cursor:pointer">` : ""}
     ${p.is_app && p.link_url ? `<div style="margin-top:8px"><a class="btn small" href="${esc(p.link_url)}" target="_blank" rel="noopener">🔗 التفاصيل من المصدر</a></div>` : ""}
     ${canReact ? reactBarHTML("mp", p, p.member_id) : ""}
     ${commentsHTML("mp", p, canComment)}
     <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
       ${me && !mine ? `<button class="btn small" onclick="repostPost('${p.id}')">🔁 إعادة نشر</button>` : ""}
+      ${me ? bookmarkBtnHTML("post", p.id) : ""}
       ${mine && !p.is_app ? `<button class="btn small" onclick="togglePinPost('${p.id}')">${p.pinned_at ? "إلغاء التثبيت من صفحتي" : "📌 تثبيت في صفحتي"}</button>` : ""}
-      ${isAdminUnlocked() ? (setting("home_pin", "") === p.id
+      ${(isAdminUnlocked() || isOwnerNow()) ? (pinnedPostId() === p.id
         ? `<button class="btn small" onclick="unpinHomePost()">📌 إلغاء التثبيت من الرئيسية</button>`
         : `<button class="btn small" onclick="pinHomePost('${p.id}')">📌 تثبيت في الرئيسية</button>`) : ""}
       ${(mine && !p.is_app) || isAdminUnlocked() ? `<button class="btn small danger" onclick="delMpPost('${p.id}')">حذف المنشور</button>` : ""}
@@ -1414,11 +1456,12 @@ async function togglePinPost(id){
     await loadAll(); render();
   }catch(e){ alert("حدث خطأ: " + e.message); }
 }
+function pinnedPostId(){ return setting("pinned_post_id", "") || setting("home_pin", ""); }
 async function pinHomePost(id){
-  try{ await saveSetting("home_pin", id); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); }
+  try{ await saveSetting("pinned_post_id", id); await saveSetting("home_pin", id); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 async function unpinHomePost(){
-  try{ await saveSetting("home_pin", ""); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); }
+  try{ await saveSetting("pinned_post_id", ""); await saveSetting("home_pin", ""); await loadAll(); render(); }catch(e){ alert("حدث خطأ: " + e.message); }
 }
 let _homeFormOpen = false;
 function toggleHomeForm(){ _homeFormOpen = !_homeFormOpen; render(); }
@@ -1430,13 +1473,28 @@ async function saveHomePost(){
     const f = document.getElementById("hf_photo").files[0];
     if(!body && !f) return showMsg("hf_msg", "اكتب شيئاً أو اختر صورة أولاً");
     if(body && badWordHit(body)) return showMsg("hf_msg", CLEAN_MSG);
+    let pollOpts = null;
+    if(_pollOn){
+      if(!body) return showMsg("hf_msg", "اكتب سؤال الاستطلاع في نص المنشور أولاً");
+      pollOpts = [1, 2, 3, 4].map(i => { const el = document.getElementById("hf_opt" + i); return el ? el.value.trim() : ""; }).filter(Boolean);
+      if(pollOpts.length < 2) return showMsg("hf_msg", "الاستطلاع يحتاج خيارين على الأقل");
+      if(pollOpts.some(o => badWordHit(o))) return showMsg("hf_msg", CLEAN_MSG);
+    }
     let photo_url = null, photo_path = null;
     if(f){
       if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
       const up = await uploadFile(f, "memberposts");
       photo_url = up.url; photo_path = up.path;
     }
-    await q(sb.from("member_posts").insert({member_id: me.id, body: body || null, photo_url, photo_path}));
+    const ins = await q(sb.from("member_posts").insert({member_id: me.id, body: body || null, photo_url, photo_path}).select("id"));
+    const newPostId = ins && ins[0] && ins[0].id;
+    if(pollOpts && newPostId){
+      try{
+        const pr = await q(sb.from("polls").insert({post_id: newPostId, question: body, options: pollOpts, created_by: me.id}).select("*"));
+        if(pr && pr[0]) DB.polls = (DB.polls || []).concat([pr[0]]);
+      }catch(_){ }
+    }
+    _pollOn = false;
     _homeFormOpen = false;
     await loadAll(); go("home");
   }catch(e){ showMsg("hf_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر"; } }
@@ -1448,10 +1506,161 @@ function addPostBoxHTML(){
     <b>✍️ منشور جديد</b>
     <textarea class="inp" id="hf_body" rows="3" placeholder="اكتب منشورك…"></textarea>
     <label class="f">صورة (اختياري)</label><label class="btn gold block" style="margin:5px 0 2px" for="hf_photo">📷 اختر صورة</label><input id="hf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
+    <div style="margin-top:10px"><button type="button" class="btn small" id="hf_pollbtn" onclick="togglePollBox()">📊 استطلاع</button> <span class="mut" style="font-size:12px">حوّل منشورك لسؤال بخيارات يصوّت عليها الأعضاء</span></div>
+    <div id="hf_pollbox" style="display:none; margin-top:6px">
+      <label class="f">خيارات الاستطلاع (السؤال هو نص المنشور فوق)</label>
+      <input class="inp" id="hf_opt1" placeholder="الخيار الأول">
+      <input class="inp" id="hf_opt2" placeholder="الخيار الثاني">
+      <div id="hf_opt3row" style="display:none"><input class="inp" id="hf_opt3" placeholder="الخيار الثالث"></div>
+      <div id="hf_opt4row" style="display:none"><input class="inp" id="hf_opt4" placeholder="الخيار الرابع"></div>
+      <button type="button" class="btn small" id="hf_addopt" onclick="addPollOpt()">+ خيار تاني</button>
+    </div>
     ${msgHTML("hf_msg")}
     <button class="btn primary block" id="hf_btn" onclick="saveHomePost()">نشر</button>
     <button class="btn block" onclick="toggleHomeForm()">إغلاق</button>
   </div>`;
+}
+
+/* ================= البحث الشامل (v163) ================= */
+function normSearch(s){ return normTxt(s).replace(/ـ/g, "").replace(/ؤ/g, "و").replace(/ئ/g, "ي"); }
+function vSearch(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔍 البحث في أشكانية</h2>
+  <div class="card">
+    <input class="inp" id="srch_q" placeholder="ابحث عن عضو، منشور، أو مقال…" oninput="doSearch()" autocomplete="off">
+    <div class="mut" style="font-size:12.5px">بيبحث في الأعضاء والمنشورات ومقالات المجلة والمنارة.</div>
+  </div>
+  <div id="srch_res"><div class="card"><div class="empty">اكتب كلمة فوق وحتظهر النتائج هنا</div></div></div>`;
+  setTimeout(() => { const el = document.getElementById("srch_q"); if(el) el.focus(); }, 60);
+}
+function doSearch(){
+  const inp = document.getElementById("srch_q"), box = document.getElementById("srch_res");
+  if(!inp || !box) return;
+  const raw = inp.value.trim();
+  const qq = normSearch(raw);
+  if(qq.length < 2){ box.innerHTML = `<div class="card"><div class="empty">${raw ? "اكتب حرفين على الأقل" : "اكتب كلمة فوق وحتظهر النتائج هنا"}</div></div>`; return; }
+  const hit = t => normSearch(t || "").includes(qq);
+  const snip = t => { const s = (t || "").replace(/\s+/g, " "); return esc(s.slice(0, 150)) + (s.length > 150 ? "…" : ""); };
+  const members = (DB.members || []).filter(m => !m.is_admin_account && m.id !== ADMIN_ID && hit(m.name));
+  const posts = (DB.memberPosts || []).filter(p => !p.deleted_at && (hit(p.body) || hit(p.category)));
+  const mags = (DB.magazine || []).filter(a => !a.deleted_at && (hit(a.title) || hit(a.body)));
+  let h = "";
+  if(members.length){
+    h += `<h2 class="sec">👥 الأعضاء (${members.length})</h2>` + members.slice(0, 10).map(m => `<div class="card" style="cursor:pointer; padding:11px 14px" onclick="go('memberPage', '${m.id}')"><div class="rowflex">${avatarHTML(m, "sm")}<b>${esc(m.name)}</b></div></div>`).join("");
+    if(members.length > 10) h += `<div class="mut" style="margin:2px 4px 8px">…و ${members.length - 10} عضو تاني — ضيّق كلمة البحث</div>`;
+  }
+  if(posts.length){
+    h += `<h2 class="sec">📝 المنشورات (${posts.length})</h2>` + posts.slice(0, 15).map(p => { const a = memberById(p.member_id); return `<div class="card" style="cursor:pointer; padding:11px 14px" onclick="openItemNotif('mp', '${p.id}')"><div class="mut" style="font-size:12px">${p.is_app ? esc(p.category || "منشور إدارة") : esc(a ? a.name : "")} · ${fmtDateTime(p.created_at)}</div><div style="white-space:pre-wrap; line-height:1.85; margin-top:3px">${snip(p.body)}</div></div>`; }).join("");
+    if(posts.length > 15) h += `<div class="mut" style="margin:2px 4px 8px">…و ${posts.length - 15} منشور تاني — ضيّق كلمة البحث</div>`;
+  }
+  if(mags.length){
+    h += `<h2 class="sec">📖 مقالات المجلة (${mags.length})</h2>` + mags.slice(0, 10).map(a => `<div class="card" style="cursor:pointer; padding:11px 14px" onclick="go('magazinePost', '${a.id}')"><b>${esc(a.title || "مقال")}</b><div class="mut" style="font-size:12px; margin-top:2px">✍️ ${esc(a.author_name || "")} · ${fmtDateTime(a.created_at)}</div><div style="white-space:pre-wrap; line-height:1.85; margin-top:3px">${snip(a.body)}</div></div>`).join("");
+    if(mags.length > 10) h += `<div class="mut" style="margin:2px 4px 8px">…و ${mags.length - 10} مقال تاني — ضيّق كلمة البحث</div>`;
+  }
+  box.innerHTML = h || `<div class="card"><div class="empty">ما لقينا شي بكلمة «${esc(raw)}» — جرّب كلمة تانية</div></div>`;
+}
+
+/* ================= المحفوظات (v163) ================= */
+function isBookmarked(kind, id){ return (DB.bookmarks || []).some(b => b.kind === kind && b.post_id === id); }
+function bookmarkLabel(kind, id){ return isBookmarked(kind, id) ? "🔖 محفوظ ✓" : "🔖 حفظ"; }
+function bookmarkBtnHTML(kind, id){ return `<button class="btn small" data-bmk="${kind}:${id}" onclick="toggleBookmark('${kind}', '${id}')">${bookmarkLabel(kind, id)}</button>`; }
+async function toggleBookmark(kind, id){
+  const me = currentMember(); if(!me) return;
+  try{
+    const ex = (DB.bookmarks || []).find(b => b.kind === kind && b.post_id === id);
+    if(ex){
+      await q(sb.from("post_bookmarks").delete().eq("id", ex.id));
+      DB.bookmarks = (DB.bookmarks || []).filter(b => b.id !== ex.id);
+    } else {
+      const row = {member_id: me.id, post_id: id, kind};
+      const ins = await q(sb.from("post_bookmarks").insert(row).select("*"));
+      const saved = (ins && ins[0]) || Object.assign({}, row, {id: "tmp" + Date.now(), created_at: new Date().toISOString()});
+      DB.bookmarks = [saved].concat(DB.bookmarks || []);
+    }
+    document.querySelectorAll('[data-bmk="' + kind + ':' + id + '"]').forEach(b => { b.textContent = bookmarkLabel(kind, id); });
+    if(view === "bookmarks") render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+function magBookmarkCardHTML(a){
+  const ph = magPhotos(a);
+  return `<div class="card" style="padding:0; overflow:hidden">
+    ${ph.length ? `<img src="${esc(ph[0].url)}" alt="" style="width:100%; height:120px; object-fit:cover; display:block; cursor:pointer" onclick="go('magazinePost', '${a.id}')">` : ""}
+    <div style="padding:13px 15px 14px">
+      <span class="pill" style="display:inline-block; margin-bottom:6px">📖 مقال مجلة</span>
+      <b style="font-size:16px; display:block; cursor:pointer" onclick="go('magazinePost', '${a.id}')">${esc(a.title || "مقال")}</b>
+      <div class="mut" style="font-size:12.5px; margin-top:3px">✍️ ${esc(a.author_name || "")} · ${fmtDateTime(a.created_at)}</div>
+      <div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc((a.body || "").slice(0, 140))}${(a.body || "").length > 140 ? "…" : ""}</div>
+      <div style="margin-top:9px; display:flex; gap:6px; flex-wrap:wrap">
+        <button class="btn small gold" onclick="go('magazinePost', '${a.id}')">قراءة المقال</button>
+        ${bookmarkBtnHTML("mag", a.id)}
+      </div>
+    </div>
+  </div>`;
+}
+function vBookmarks(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const mine = (DB.bookmarks || []).filter(b => me && b.member_id === me.id)
+    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const cards = [];
+  mine.forEach(b => {
+    if(b.kind === "mag"){
+      const a = (DB.magazine || []).find(x => x.id === b.post_id && !x.deleted_at);
+      if(a) cards.push(magBookmarkCardHTML(a));
+    } else {
+      const p = (DB.memberPosts || []).find(x => x.id === b.post_id && !x.deleted_at);
+      if(p) cards.push(postCardHTML(p, "bookmarks"));
+    }
+  });
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🔖 محفوظاتي</h2>
+  ${cards.length ? cards.join(POST_SEP) : `<div class="card"><div class="empty">ما عندك شي محفوظ لسه — اضغط «🔖 حفظ» على أي منشور أو مقال يعجبك وحتلقاهو هنا</div></div>`}`;
+}
+
+/* ================= الاستطلاعات (v163) ================= */
+let _pollOn = false;
+function togglePollBox(){
+  const box = document.getElementById("hf_pollbox"); if(!box) return;
+  _pollOn = box.style.display === "none";
+  box.style.display = _pollOn ? "" : "none";
+  const btn = document.getElementById("hf_pollbtn");
+  if(btn) btn.textContent = _pollOn ? "📊 الاستطلاع مفعّل ✓ (اضغط للإلغاء)" : "📊 استطلاع";
+}
+function addPollOpt(){
+  const r3 = document.getElementById("hf_opt3row"), r4 = document.getElementById("hf_opt4row");
+  if(r3 && r3.style.display === "none"){ r3.style.display = ""; return; }
+  if(r4 && r4.style.display === "none"){ r4.style.display = ""; const b = document.getElementById("hf_addopt"); if(b) b.style.display = "none"; }
+}
+function pollOf(postId){ return (DB.polls || []).find(x => x.post_id === postId) || null; }
+function pollInnerHTML(poll){
+  const me = currentMember();
+  const votes = (DB.pollVotes || []).filter(v => v.poll_id === poll.id);
+  const total = votes.length;
+  const opts = Array.isArray(poll.options) ? poll.options : [];
+  const myVote = me ? votes.find(v => v.member_id === me.id) : null;
+  if(!me || myVote){
+    return `<div class="pollwrap">` + opts.map((o, i) => {
+      const c = votes.filter(v => v.option_idx === i).length;
+      const pct = total ? Math.round(c * 100 / total) : 0;
+      const mineMark = myVote && myVote.option_idx === i ? ` ✓ <b style="color:var(--gold)">اختيارك</b>` : "";
+      return `<div class="pollres"><div class="fill" style="width:${pct}%"></div><div style="position:relative; display:flex; justify-content:space-between; gap:8px"><span>${esc(o)}${mineMark}</span><span class="mut" style="flex:none">${c} صوت · ${pct}٪</span></div></div>`;
+    }).join("") + `<div class="mut" style="margin-top:6px; font-size:12px">📊 مجموع الأصوات: ${total}</div></div>`;
+  }
+  return `<div class="pollwrap"><div style="font-weight:800">📊 استطلاع — اضغط على اختيارك (صوت واحد بس)</div>` + opts.map((o, i) => `<button class="pollopt" onclick="votePoll('${poll.id}', ${i})">${esc(o)}</button>`).join("") + `</div>`;
+}
+function pollHTML(p){ const poll = pollOf(p.id); return poll ? `<div id="pollbox_${poll.id}">${pollInnerHTML(poll)}</div>` : ""; }
+async function votePoll(pollId, idx){
+  const me = currentMember(); if(!me) return;
+  if((DB.pollVotes || []).some(v => v.poll_id === pollId && v.member_id === me.id)) return;
+  try{
+    await q(sb.from("poll_votes").insert({poll_id: pollId, member_id: me.id, option_idx: idx}));
+    DB.pollVotes = (DB.pollVotes || []).concat([{poll_id: pollId, member_id: me.id, option_idx: idx, created_at: new Date().toISOString()}]);
+    const poll = (DB.polls || []).find(x => x.id === pollId);
+    const el = document.getElementById("pollbox_" + pollId);
+    if(el && poll) el.innerHTML = pollInnerHTML(poll);
+  }catch(e){ alert("حدث خطأ: " + e.message); try{ await loadAll(); render(); }catch(_){ } }
 }
 
 /* ================= الرئيسية ================= */
@@ -1484,6 +1693,7 @@ function vHome(){
       ${coverOn ? `<img src="${esc(cover)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover">
       <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,18,10,.42), rgba(4,18,10,.16) 45%, rgba(4,18,10,.52))"></div>` : ""}
       ${me ? `<button class="covbtn" style="position:absolute; top:8px; inset-inline-start:10px; z-index:3" onclick="toggleHomeMenu()">☰</button>
+      <button class="covbtn" style="position:absolute; top:56px; inset-inline-start:10px; z-index:3" onclick="go('search')">🔍</button>
       <button class="covbtn" style="position:absolute; top:8px; inset-inline-end:10px; z-index:3" onclick="go('notifs')">🔔${unreadN ? `<span class="covbdg">${unreadN}</span>` : ""}</button>
       <div onclick="go('members')" title="عدد الأعضاء" style="position:absolute; top:56px; inset-inline-end:10px; z-index:3; cursor:pointer; background:rgba(0,0,0,.5); border:1.5px solid var(--gold); border-radius:10px; padding:2px 10px; color:#fff; font-size:12px"><span style="font-size:15px; font-weight:800">${(DB.members || []).filter(m => m.id !== ADMIN_ID).length}</span> 👥 عضو</div>` : ""}
       <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; padding:0 58px">
@@ -1495,6 +1705,8 @@ function vHome(){
     </div>
     ${_menuOpen && me ? `<div style="background:linear-gradient(180deg,var(--bg2),var(--bg)); padding:8px 14px; border-bottom:1px solid var(--line)"><div class="menuBox" style="margin:0">
         <button onclick="go('mypage')">👤 صفحتي الشخصية</button>
+        <button onclick="go('search')">🔍 البحث</button>
+        <button onclick="go('bookmarks')">🔖 محفوظاتي</button>
         <button onclick="go('sections')">🗂️ الأقسام</button>
         <button onclick="go('settings')">⚙️ الإعدادات</button>
         <button onclick="go('adminPage')">🏛️ إدارة أشكانية</button>
@@ -1508,7 +1720,7 @@ function vHome(){
       </div>
     </div>` : ""}`;
   const welcome = setting("welcome_text", ""), notice = setting("notice_text", "");
-  const pinId = setting("home_pin", "");
+  const pinId = pinnedPostId();
   const pinPost = pinId ? (DB.memberPosts || []).find(p => p.id === pinId && !p.deleted_at) : null;
   const feed = (DB.memberPosts || []).filter(p => !p.deleted_at && p.id !== pinId)
     .filter(p => { const a = memberById(p.member_id); return a && a.page_visible !== false && !a.page_locked; });
@@ -1524,7 +1736,7 @@ function vHome(){
   ${pushCard}
   ${me ? statusRowHTML(me) : ""}
   <h2 class="sec">📣 منشورات الأعضاء</h2>
-  ${pinPost ? postCardHTML(pinPost, "home") + (feed.length ? POST_SEP : "") : ""}
+  ${pinPost ? `<div class="pincard"><div class="pinribbon">📌 مثبت من الإدارة</div>${postCardHTML(pinPost, "home")}</div>` + (feed.length ? POST_SEP : "") : ""}
   ${feed.length ? feed.slice(0, 30).map(p => postCardHTML(p, "home")).join(POST_SEP) : (pinPost ? "" : `<div class="card"><div class="empty">لسه ما في منشورات — النشر من صفحتك الشخصية وبظهر هنا للعامة</div></div>`)}`;
 }
 async function copyAppLink(){
@@ -1848,6 +2060,7 @@ function vMagazineDetail(){
       ${ph.map(x => `<img class="postimg" src="${esc(x.url)}" alt="" onclick="openPhoto('${esc(x.url)}')" style="cursor:pointer">`).join("")}
       ${reactBarHTML("mag", p, p.member_id)}
       <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
+        ${me ? bookmarkBtnHTML("mag", p.id) : ""}
         ${mine ? `<button class="btn small" onclick="_editMag = '${p.id}'; render()">تعديل المقال</button>` : ""}
         ${isAdminUnlocked() ? `<button class="btn small danger" onclick="delMagazine('${p.id}')">حذف المقال</button>` : ""}
       </div>`}
@@ -2558,6 +2771,7 @@ function renderMemberPage(id){
         ${!mine && me && m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}" onclick="logCall('${m.id}')">📞 مكالمة</a>` : ""}
         ${!mine && me ? `<button class="btn small" onclick="go('chat', '${m.id}')">✉️ مراسلة</button>` : ""}
         ${mine ? `<button class="btn small" onclick="go('settings')">⚙️ تعديل صفحتي وبياناتي</button>` : ""}
+        ${mine ? `<button class="btn small" onclick="go('bookmarks')">🔖 محفوظاتي</button>` : ""}
         ${admin && !mine ? `<button class="btn small ${m.page_locked ? "" : "danger"}" onclick="adminTogglePageLock('${m.id}')">${m.page_locked ? "🔓 فك قفل الصفحة" : "🔒 قفل الصفحة"}</button>` : ""}
       </div>
     </div>
@@ -4194,6 +4408,10 @@ function vSettings(){
       <button class="btn small gold" onclick="setMyFont(0.1)">➕ تكبير</button>
       <button class="btn small" onclick="resetMyFont()">الافتراضي</button>
     </div>
+  </div>
+  <div class="card">
+    <b>🌙 المظهر</b>
+    <div class="switchRow"><span>الوضع الليلي — ألوان أهدى وأدفى مريحة للعين بالليل (اختيارك في جوالك بس)</span><button class="btn small ${darkOn() ? "gold" : ""}" onclick="toggleDarkMode()">${darkOn() ? "مفعّل ✓" : "مقفول"}</button></div>
   </div>` : ""}
   ${adminGateVisible(me) ? `<div class="card" style="border-color:var(--gold)">
     <div class="rowflex" style="cursor:pointer" onclick="adminNameTap()"><b style="font-size:16.5px">🔐 إدارة أشكانية</b><span class="mut" style="margin-inline-start:auto; font-size:12.5px">اضغط على الاسم للدخول ›</span></div>
