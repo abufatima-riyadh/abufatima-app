@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-171";
+const APP_VERSION = "2027-01-02-172";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -449,7 +449,7 @@ async function loadAll(){
   const [members, settings, requests, announcements, magazine, condol, pers, media, custom,
          memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
          persReacts, persComments, condReacts, condComments, medReacts, medComments,
-         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts, notifMine, myBookmarks, pollsAll, pollVotesAll] = await Promise.all([
+         cReacts, notifs, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts, notifMine, myBookmarks, pollsAll, pollVotesAll, marketAds, memPostsAll, mktReacts, mktComments, memReacts, memComments] = await Promise.all([
     q(sb.from("members").select("*").order("created_at")),
     q(sb.from("settings").select("*")),
     ord("registration_requests", "created_at"),
@@ -482,14 +482,16 @@ async function loadAll(){
     notifMineQ,
     myId ? q(sb.from("post_bookmarks").select("*").eq("member_id", myId).order("created_at", {ascending:false})).catch(() => []) : Promise.resolve([]),
     T("polls"),
-    T("poll_votes")
+    T("poll_votes"),
+    ord("market_ads", "created_at"), ord("memory_posts", "created_at"),
+    T("market_reactions"), T("market_comments"), T("memory_reactions"), T("memory_comments")
   ]);
   const _nseen = new Set(); const notifsMerged = [...(notifMine || []), ...(notifs || [])].filter(n => n && n.id && !_nseen.has(n.id) && _nseen.add(n.id)).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   DB = {members, settings, requests, announcements, magazine, condol, pers, media, custom,
         memberPosts, mpReacts, mpComments, magReacts, magComments, annReacts, annComments,
         persReacts, persComments, condReacts, condComments, medReacts, medComments,
         cReacts, notifs: notifsMerged, messages, blocks, groups, gmembers, nameReqs, callLogs, msgReacts, appLib, comPosts, comReacts, comComments, complaints, gameScores, ludoRooms, ludoMsgs, statuses, stReacts, assocMembers, assocWarnings, assocPosts,
-        bookmarks: myBookmarks, polls: pollsAll, pollVotes: pollVotesAll};
+        bookmarks: myBookmarks, polls: pollsAll, pollVotes: pollVotesAll, marketAds, memories: memPostsAll, mktReacts, mktComments, memReacts, memComments};
   try{ saveSnapshot(); }catch(e){}
   stampDelivered();
   /* أُزيل نداء maybeAutoAppPost التلقائي من التحميل (v161): النشر التلقائي محصور في مهام الإدارة المجدولة فقط، ومكتبة المنشورات تُنشر يدوياً من لوحة الإدارة عند الحاجة */
@@ -794,7 +796,7 @@ function render(){
     members: vMembersDir, online: vOnline, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
-    search: vSearch, bookmarks: vBookmarks, polls: vPolls,
+    search: vSearch, bookmarks: vBookmarks, polls: vPolls, market: vMarket, memories: vMemories, directory: vDirectory,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
     game_domino: vGameDomino, game_snake: vGameSnake, game_word: vGameWord, game_sudoku: vGameSudoku, game_2048: vGame2048
@@ -1178,6 +1180,8 @@ const KINDS = {
   cond: {rt:"condolence_reactions",   ct:"condolence_comments",   fk:"condolence_id",   rKey:"condReacts", cKey:"condComments", nameCol:true},
   med:  {rt:"media_reactions",        ct:"media_comments",        fk:"media_id",        rKey:"medReacts",  cKey:"medComments",  nameCol:true},
   com:  {rt:"committee_reactions",    ct:"committee_comments",    fk:"post_id",         rKey:"comReacts",  cKey:"comComments",  nameCol:true},
+  mkt:  {rt:"market_reactions",       ct:"market_comments",       fk:"ad_id",           rKey:"mktReacts",  cKey:"mktComments",  nameCol:true},
+  mem:  {rt:"memory_reactions",       ct:"memory_comments",       fk:"memory_id",       rKey:"memReacts",  cKey:"memComments",  nameCol:true},
   st:   {rt:"status_reactions",       ct:"",                      fk:"status_id",     rKey:"stReacts",   cKey:"",            nameCol:true}
 };
 function reactsOf(kind, id){ const K = KINDS[kind]; return (DB[K.rKey] || []).filter(r => r[K.fk] === id); }
@@ -1243,6 +1247,8 @@ function itemOwnerId(kind, id){
   if(kind === "mp"){ const p = (DB.memberPosts || []).find(x => x.id === id); return p ? p.member_id : null; }
   if(kind === "mag"){ const p = (DB.magazine || []).find(x => x.id === id); return p ? p.member_id : null; }
   if(kind === "cond"){ const p = (DB.condol || []).find(x => x.id === id); return p ? p.member_id : null; }
+  if(kind === "mkt"){ const p = (DB.marketAds || []).find(x => x.id === id); return p ? p.member_id : null; }
+  if(kind === "mem"){ const p = (DB.memories || []).find(x => x.id === id); return p ? p.member_id : null; }
   if(kind === "st"){ const p = (DB.statuses || []).find(x => x.id === id); return p ? p.member_id : null; }
   return null;
 }
@@ -1650,6 +1656,248 @@ function vPolls(){
   ${pollPosts.length ? pollPosts.map(p => postCardHTML(p, "polls")).join(POST_SEP) : `<div class="card"><div class="empty">لسه ما في استطلاعات</div></div>`}`;
 }
 
+/* ================= سوق أشكانية (v172) ================= */
+let _mktFormOpen = false;
+function marketAdsVisible(){
+  const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+  return (DB.marketAds || []).filter(a => !a.deleted_at && (a.status === "sold" || new Date(a.created_at).getTime() >= cutoff))
+    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+}
+function vMarket(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const admin = isOwnerNow() || isAdminUnlocked();
+  if(setting("market_enabled", "1") === "0" && !admin){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">🛒 سوق أشكانية</h2>
+    <div class="card"><div class="empty">قسم السوق مقفول حالياً من الإدارة</div></div>`;
+    return;
+  }
+  const ads = marketAdsVisible();
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">🛒 سوق أشكانية</h2>
+  ${me ? (_mktFormOpen ? `<div class="card">
+    <b>🛒 إعلان جديد</b>
+    <label class="f">العنوان — شنو البضاعة أو الخدمة؟</label><input class="inp" id="mk_title">
+    <label class="f">التفاصيل</label><textarea class="inp" id="mk_details" rows="3"></textarea>
+    <label class="f">السعر (اكتبو أو «على الاتصال»)</label><input class="inp" id="mk_price">
+    <label class="f">صورة (اختياري)</label><input class="inp" id="mk_file" type="file" accept="image/*">
+    ${msgHTML("mk_msg")}
+    <button class="btn primary block" id="mk_btn" onclick="saveMarketAd()">نشر الإعلان</button>
+    <button class="btn block" onclick="_mktFormOpen = false; render()">إغلاق</button>
+  </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_mktFormOpen = true; render()">➕ إعلان جديد</button>`) : ""}
+  ${ads.length ? ads.map(a => marketAdHTML(a, me, admin)).join("") : `<div class="card"><div class="empty">لسه ما في إعلانات — كون أول زول يعلن 🛒</div></div>`}`;
+}
+function marketAdHTML(a, me, admin){
+  const seller = a.member_id ? memberById(a.member_id) : null;
+  const phone = (seller && seller.phone) || a.phone || "";
+  const mine = !!(me && a.member_id === me.id);
+  const sold = a.status === "sold";
+  return `<div class="card" id="pcard_${a.id}">
+    <div style="display:flex; align-items:center; gap:8px">
+      <b style="flex:1; font-size:16px">${esc(a.title)}</b>
+      ${sold ? `<span style="background:#8a8a8a; color:#fff; border-radius:8px; padding:2px 10px; font-size:12px; font-weight:800">اتباع ✓</span>` : `<span style="background:var(--gold); color:#3a2c00; border-radius:8px; padding:2px 10px; font-size:12px; font-weight:800">للبيع</span>`}
+    </div>
+    ${a.photo_url ? `<img class="postimg" src="${esc(a.photo_url)}" alt="" onclick="openPhoto('${esc(a.photo_url)}')" style="cursor:pointer">` : ""}
+    ${a.details ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc(a.details)}</div>` : ""}
+    ${a.price ? `<div style="margin-top:6px; font-weight:800">💰 ${esc(a.price)}</div>` : ""}
+    <div class="mut" style="font-size:12px; margin-top:5px">${a.member_id && seller ? `<span class="nameLink" onclick="go('memberPage', '${a.member_id}')">${esc(a.author_name || seller.name)}</span>` : esc(a.author_name || "")} · ${fmtDateTime(a.created_at)}</div>
+    ${phone && !sold ? `<div style="display:flex; gap:8px; margin-top:8px">
+      <a class="btn small" style="flex:1; text-align:center; text-decoration:none" href="tel:${esc(phone)}">📞 اتصال</a>
+      <button class="btn small" style="flex:1" onclick="copyPhoneNum('${esc(phone)}')">📋 نسخ الرقم</button>
+      ${a.member_id && !mine ? `<button class="btn small" style="flex:1" onclick="go('chat', '${a.member_id}')">💬 رسالة</button>` : ""}
+    </div>` : ""}
+    ${reactBarHTML("mkt", a, a.member_id)}
+    ${commentsHTML("mkt", a, true)}
+    ${mine && !sold ? `<button class="btn small gold" style="margin-top:8px" onclick="markAdSold('${a.id}')">✔️ اتباع — اقفل الإعلان</button>` : ""}
+    ${mine && sold ? `<button class="btn small" style="margin-top:8px" onclick="reopenAd('${a.id}')">↩️ إعادة فتح الإعلان</button>` : ""}
+    ${(mine || admin) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMarketAd('${a.id}')">حذف الإعلان</button>` : ""}
+  </div>`;
+}
+async function saveMarketAd(){
+  const btn = document.getElementById("mk_btn");
+  try{
+    const me = currentMember(); if(!me) return;
+    const title = document.getElementById("mk_title").value.trim();
+    const details = document.getElementById("mk_details").value.trim();
+    const price = document.getElementById("mk_price").value.trim();
+    if(!title) return showMsg("mk_msg", "اكتب عنوان الإعلان");
+    if(badWordHit(title + " " + details + " " + price)) return showMsg("mk_msg", CLEAN_MSG);
+    if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
+    let photo_url = null, photo_path = null;
+    const f = document.getElementById("mk_file").files[0];
+    if(f){
+      let up;
+      try{ const blob = await compressImage(f); up = await uploadFile(new File([blob], "ad.jpg", {type: "image/jpeg"}), "market"); }
+      catch(e){ up = await uploadFile(f, "market"); }
+      photo_url = up.url; photo_path = up.path;
+    }
+    await q(sb.from("market_ads").insert({member_id: me.id, author_name: me.name, title, details: details || null, price: price || null, phone: me.phone || null, photo_url, photo_path, status: "active"}));
+    _mktFormOpen = false;
+    await loadAll(); render();
+  }catch(e){ showMsg("mk_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر الإعلان"; } }
+}
+async function markAdSold(id){
+  try{ await q(sb.from("market_ads").update({status: "sold"}).eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function reopenAd(id){
+  try{ await q(sb.from("market_ads").update({status: "active", created_at: new Date().toISOString()}).eq("id", id)); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function delMarketAd(id){
+  if(!confirm("حذف الإعلان؟ (بيتحفظ عند الإدارة في المحذوفات)")) return;
+  try{ await softDelRow("market_ads", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+/* ================= ذكريات البلد (v172) ================= */
+let _memFormOpen = false;
+function vMemories(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const admin = isOwnerNow() || isAdminUnlocked();
+  if(setting("memories_enabled", "1") === "0" && !admin){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">📸 ذكريات البلد</h2>
+    <div class="card"><div class="empty">قسم الذكريات مقفول حالياً من الإدارة</div></div>`;
+    return;
+  }
+  const items = (DB.memories || []).filter(x => !x.deleted_at).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const pinId = setting("memory_pin", "");
+  const pinned = pinId ? items.find(x => x.id === pinId) : null;
+  const rest = pinned ? items.filter(x => x.id !== pinId) : items;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📸 ذكريات البلد</h2>
+  ${me ? (_memFormOpen ? `<div class="card">
+    <b>📸 ذكرى جديدة</b>
+    <label class="f">الصورة القديمة</label><input class="inp" id="mm_file" type="file" accept="image/*">
+    <label class="f">حكاية الصورة — دي سنة كم؟ ومين الفيها؟</label><textarea class="inp" id="mm_body" rows="4"></textarea>
+    ${msgHTML("mm_msg")}
+    <button class="btn primary block" id="mm_btn" onclick="saveMemory()">نشر الذكرى</button>
+    <button class="btn block" onclick="_memFormOpen = false; render()">إغلاق</button>
+  </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_memFormOpen = true; render()">➕ ضيف ذكرى</button>`) : ""}
+  ${pinned ? `<div style="font-weight:800; margin:2px 0 8px">📌 أجمل ذكرى — مثبّتة من الإدارة</div>` + memoryCardHTML(pinned, me, admin, true) : ""}
+  ${rest.length ? rest.map(x => memoryCardHTML(x, me, admin, false)).join("") : (pinned ? "" : `<div class="card"><div class="empty">لسه ما في ذكريات — ضيف أول صورة قديمة وحكايتها 📸</div></div>`)}`;
+}
+function memoryCardHTML(x, me, admin, isPinned){
+  const author = x.member_id ? memberById(x.member_id) : null;
+  const mine = !!(me && x.member_id === me.id);
+  return `<div class="card" id="pcard_${x.id}" ${isPinned ? `style="border:2px solid var(--gold)"` : ""}>
+    ${x.photo_url ? `<img class="postimg" src="${esc(x.photo_url)}" alt="" onclick="openPhoto('${esc(x.photo_url)}')" style="cursor:pointer; margin-top:0">` : ""}
+    ${x.body ? `<div style="white-space:pre-wrap; line-height:1.9; margin-top:6px">${esc(x.body)}</div>` : ""}
+    <div class="mut" style="font-size:12px; margin-top:5px">${x.member_id && author ? `<span class="nameLink" onclick="go('memberPage', '${x.member_id}')">${esc(x.author_name || author.name)}</span>` : esc(x.author_name || "")} · ${fmtDateTime(x.created_at)}</div>
+    ${reactBarHTML("mem", x, x.member_id)}
+    ${commentsHTML("mem", x, true)}
+    ${admin && !isPinned ? `<button class="btn small" style="margin-top:8px" onclick="pinMemory('${x.id}')">📌 تثبيت كأجمل ذكرى</button>` : ""}
+    ${admin && isPinned ? `<button class="btn small" style="margin-top:8px" onclick="pinMemory('')">✖️ إلغاء التثبيت</button>` : ""}
+    ${(mine || admin) ? `<button class="btn small danger" style="margin-top:8px" onclick="delMemory('${x.id}')">حذف الذكرى</button>` : ""}
+  </div>`;
+}
+async function saveMemory(){
+  const btn = document.getElementById("mm_btn");
+  try{
+    const me = currentMember(); if(!me) return;
+    const body = document.getElementById("mm_body").value.trim();
+    const f = document.getElementById("mm_file").files[0];
+    if(!f && !body) return showMsg("mm_msg", "ضيف صورة أو اكتب الحكاية على الأقل");
+    if(badWordHit(body)) return showMsg("mm_msg", CLEAN_MSG);
+    if(btn){ btn.disabled = true; btn.textContent = "جارٍ النشر…"; }
+    let photo_url = null, photo_path = null;
+    if(f){
+      let up;
+      try{ const blob = await compressImage(f); up = await uploadFile(new File([blob], "memory.jpg", {type: "image/jpeg"}), "memories"); }
+      catch(e){ up = await uploadFile(f, "memories"); }
+      photo_url = up.url; photo_path = up.path;
+    }
+    await q(sb.from("memory_posts").insert({member_id: me.id, author_name: me.name, body: body || null, photo_url, photo_path}));
+    _memFormOpen = false;
+    await loadAll(); render();
+  }catch(e){ showMsg("mm_msg", "حدث خطأ: " + e.message); if(btn){ btn.disabled = false; btn.textContent = "نشر الذكرى"; } }
+}
+async function pinMemory(id){
+  try{ await saveSetting("memory_pin", id); await loadAll(); render(); }
+  catch(e){ alert("حدث خطأ: " + e.message); }
+}
+async function delMemory(id){
+  if(!confirm("حذف الذكرى؟ (بتتحفظ عند الإدارة في المحذوفات)")) return;
+  try{ await softDelRow("memory_posts", id); }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+/* ================= دليل البلد (v172) ================= */
+const DIR_CATS = ["🏥 الصحة", "🎓 المدارس", "🚗 السواقين والمواصلات", "⚡ الكهرباء والمياه", "🛒 المحلات والخدمات", "📞 أرقام مهمة تانية"];
+let _dirEditIdx = -2;
+function dirEntries(){
+  try{ const v = JSON.parse(setting("directory_entries", "[]")); return Array.isArray(v) ? v : []; }catch(e){ return []; }
+}
+function vDirectory(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const admin = isOwnerNow() || isAdminUnlocked();
+  if(setting("directory_enabled", "1") === "0" && !admin){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">📞 دليل البلد</h2>
+    <div class="card"><div class="empty">قسم الدليل مقفول حالياً من الإدارة</div></div>`;
+    return;
+  }
+  const entries = dirEntries();
+  const cats = DIR_CATS.slice();
+  entries.forEach(e => { if(e.cat && !cats.includes(e.cat)) cats.push(e.cat); });
+  const editing = _dirEditIdx >= 0 ? entries[_dirEditIdx] : null;
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📞 دليل البلد</h2>
+  ${admin ? (_dirEditIdx === -2 ? `<button class="btn block" style="margin-bottom:12px" onclick="_dirEditIdx = -1; render()">➕ إضافة رقم (للإدارة)</button>` : `<div class="card">
+    <b>${editing ? "✏️ تعديل رقم" : "➕ إضافة رقم"}</b>
+    <label class="f">القسم</label><select class="inp" id="dr_cat">${cats.map(c => `<option value="${esc(c)}" ${editing && editing.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    <label class="f">الاسم (المكان أو الزول)</label><input class="inp" id="dr_name" value="${editing ? esc(editing.name || "") : ""}">
+    <label class="f">رقم الجوال</label><input class="inp" id="dr_phone" dir="ltr" value="${editing ? esc(editing.phone || "") : ""}">
+    <label class="f">ملحوظة (اختياري)</label><input class="inp" id="dr_note" value="${editing ? esc(editing.note || "") : ""}">
+    ${msgHTML("dr_msg")}
+    <button class="btn primary block" onclick="saveDirEntry()">حفظ</button>
+    <button class="btn block" onclick="_dirEditIdx = -2; render()">إغلاق</button>
+  </div>`) : ""}
+  ${entries.length ? cats.map(c => {
+    const rows = entries.map((e, i) => ({e, i})).filter(r => r.e.cat === c);
+    if(!rows.length) return "";
+    return `<h3 style="margin:14px 0 8px">${esc(c)}</h3>` + rows.map(({e, i}) => `<div class="card" style="display:flex; align-items:center; gap:10px">
+      <div style="flex:1">
+        <b>${esc(e.name || "")}</b>
+        ${e.note ? `<div class="mut" style="font-size:12.5px">${esc(e.note)}</div>` : ""}
+        <div dir="ltr" style="text-align:right; font-weight:700; margin-top:2px">${esc(e.phone || "")}</div>
+      </div>
+      ${e.phone ? `<a class="btn small" style="text-decoration:none" href="tel:${esc(e.phone)}">📞</a><button class="btn small" onclick="copyPhoneNum('${esc(e.phone)}')">📋</button>` : ""}
+      ${admin ? `<button class="btn small" onclick="_dirEditIdx = ${i}; render()">✏️</button><button class="btn small danger" onclick="delDirEntry(${i})">🗑️</button>` : ""}
+    </div>`).join("");
+  }).join("") : `<div class="card"><div class="empty">الدليل فاضي لسه — الإدارة بتضيف الأرقام المهمة هنا 📞</div></div>`}
+  ${!admin ? `<div class="card" style="font-size:13.5px">عندك رقم مهم للبلد؟ رسلو للإدارة من خانة الشكاوى والملاحظات وحيضيفوه هنا.</div>` : ""}`;
+}
+async function saveDirEntry(){
+  try{
+    const cat = document.getElementById("dr_cat").value;
+    const name = document.getElementById("dr_name").value.trim();
+    const phone = document.getElementById("dr_phone").value.trim();
+    const note = document.getElementById("dr_note").value.trim();
+    if(!name) return showMsg("dr_msg", "اكتب الاسم");
+    if(!phone) return showMsg("dr_msg", "اكتب رقم الجوال");
+    if(badWordHit(name + " " + note)) return showMsg("dr_msg", CLEAN_MSG);
+    const entries = dirEntries();
+    const row = {cat, name, phone, note};
+    if(_dirEditIdx >= 0) entries[_dirEditIdx] = row; else entries.push(row);
+    await saveSetting("directory_entries", JSON.stringify(entries));
+    _dirEditIdx = -2;
+    await loadAll(); render();
+  }catch(e){ showMsg("dr_msg", "حدث خطأ: " + e.message); }
+}
+async function delDirEntry(i){
+  if(!confirm("حذف الرقم دا من الدليل؟")) return;
+  try{
+    const entries = dirEntries();
+    entries.splice(i, 1);
+    await saveSetting("directory_entries", JSON.stringify(entries));
+    await loadAll(); render();
+  }catch(e){ alert("حدث خطأ: " + e.message); }
+}
+
+
 /* ================= الاستطلاعات (v163) ================= */
 let _pollOn = false;
 function togglePollBox(){
@@ -1793,7 +2041,10 @@ function vSections(){
   }).join("");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🗂️ الأقسام</h2>
-  <div class="grid">${tiles}${(setting("polls_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('polls')"><span class="ic">📊</span><span class="tx">استطلاعات</span></div>` : ""}</div>`;
+  <div class="grid">${tiles}${(setting("polls_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('polls')"><span class="ic">📊</span><span class="tx">استطلاعات</span></div>` : ""}
+  ${(setting("market_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('market')"><span class="ic">🛒</span><span class="tx">سوق أشكانية</span></div>` : ""}
+  ${(setting("memories_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('memories')"><span class="ic">📸</span><span class="tx">ذكريات البلد</span></div>` : ""}
+  ${(setting("directory_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('directory')"><span class="ic">📞</span><span class="tx">دليل البلد</span></div>` : ""}</div>`;
 }
 
 /* ================= أخبار القرية (المناسبات والأخبار) ================= */
@@ -2839,7 +3090,7 @@ function openItemNotif(kind, id){
     setTimeout(() => { if(!scrollToCard(id)){ const p = (DB.memberPosts || []).find(x => x.id === id); if(p){ go("memberPage", p.member_id); setTimeout(() => scrollToCard(id), 450); } } }, 450);
     return;
   }
-  const secView = {ann:"announcements", pers:"personalities", cond:"condolences", med:"village", com:"assoc"}[kind];
+  const secView = {ann:"announcements", pers:"personalities", cond:"condolences", med:"village", com:"assoc", mkt:"market", mem:"memories"}[kind];
   if(secView){ go(secView); setTimeout(() => scrollToCard(id), 450); return; }
   go("home");
 }
@@ -6652,7 +6903,11 @@ function adminArchiveHTML(){
     {label: "تعليقات الأخبار", table: "announcement_comments", rows: (DB.annComments || []).filter(x => x.deleted_at), text: x => x.body || ""},
     {label: "تعليقات الشخصيات", table: "personality_comments", rows: (DB.persComments || []).filter(x => x.deleted_at), text: x => x.body || ""},
     {label: "تعليقات التعازي", table: "condolence_comments", rows: (DB.condComments || []).filter(x => x.deleted_at), text: x => x.body || ""},
-    {label: "تعليقات المعرض", table: "media_comments", rows: (DB.medComments || []).filter(x => x.deleted_at), text: x => x.body || ""}
+    {label: "تعليقات المعرض", table: "media_comments", rows: (DB.medComments || []).filter(x => x.deleted_at), text: x => x.body || ""},
+    {label: "إعلانات السوق", table: "market_ads", rows: (DB.marketAds || []).filter(x => x.deleted_at), text: x => x.title || ""},
+    {label: "ذكريات البلد", table: "memory_posts", rows: (DB.memories || []).filter(x => x.deleted_at), text: x => (x.body || "(صورة)")},
+    {label: "تعليقات السوق", table: "market_comments", rows: (DB.mktComments || []).filter(x => x.deleted_at), text: x => x.body || ""},
+    {label: "تعليقات الذكريات", table: "memory_comments", rows: (DB.memComments || []).filter(x => x.deleted_at), text: x => x.body || ""}
   ];
   const any = groups.some(g => g.rows.length);
   if(!any) return `<div class="card"><div class="empty">المحذوفات فاضية — أي منشور أو تعليق بيتحذف بيتحفظ هنا عند الإدارة بس</div></div>`;
@@ -6749,6 +7004,12 @@ function adminSetupHTML(){
   <div class="card">
     <b>📊 قسم الاستطلاعات</b>
     <div class="switchRow"><span>تفعيل القسم — النشر فيه من الإدارة بس، والأعضاء يصوّتوا ويعلّقوا</span><input type="checkbox" ${setting("polls_enabled", "1") !== "0" ? "checked" : ""} onchange="saveSetting('polls_enabled', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
+  </div>
+  <div class="card">
+    <b>🆕 الأقسام الجديدة (v172)</b>
+    <div class="switchRow"><span>🛒 سوق أشكانية — إعلانات بيع وشراء وخدمات بين الأعضاء</span><input type="checkbox" ${setting("market_enabled", "1") !== "0" ? "checked" : ""} onchange="saveSetting('market_enabled', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
+    <div class="switchRow"><span>📸 ذكريات البلد — صور قديمة وحكاياتها من الأعضاء</span><input type="checkbox" ${setting("memories_enabled", "1") !== "0" ? "checked" : ""} onchange="saveSetting('memories_enabled', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
+    <div class="switchRow"><span>📞 دليل البلد — أرقام مهمة، التعديل من الإدارة بس (من داخل القسم نفسه)</span><input type="checkbox" ${setting("directory_enabled", "1") !== "0" ? "checked" : ""} onchange="saveSetting('directory_enabled', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
   </div>
   <div class="card">
     <b>🖼️ غلاف الصفحة الرئيسية</b>
