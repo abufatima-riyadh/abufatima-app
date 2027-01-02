@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-157";
+const APP_VERSION = "2027-01-02-158";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2549,7 +2549,7 @@ function renderMemberPage(id){
     <div style="padding:0 15px 15px; margin-top:-26px; position:relative; z-index:2">
       ${m.photo_url ? `<span onclick="openPhoto('${esc(m.photo_url)}')" style="cursor:pointer; display:inline-block">${avatarHTML(m)}</span>` : avatarHTML(m)}
       <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
-      ${m.phone ? `<div style="font-size:13.5px; margin-top:2px">📱 <b dir="ltr">${esc(m.phone)}</b></div>` : ""}
+      ${m.phone && m.show_phone !== false ? `<div style="font-size:13.5px; margin-top:2px">📱 <b dir="ltr">${esc(m.phone)}</b></div>` : ""}
       ${bioHTML(m)}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       ${!mine && presenceHTML(m) ? `<div style="font-size:12.5px; margin-top:3px">${presenceHTML(m)}</div>` : ""}
@@ -4172,6 +4172,7 @@ function vSettings(){
     ${pageToggleRow("page_comments", "السماح بالتعليقات على منشورات صفحتي", me.page_comments !== false)}
     ${pageToggleRow("page_reactions", "السماح بالتفاعلات على منشورات صفحتي", me.page_reactions !== false)}
     ${pageToggleRow("page_visible", "صفحتي ظاهرة للأعضاء", me.page_visible !== false)}
+    ${pageToggleRow("show_phone", "إظهار رقم جوالي في صفحتي", me.show_phone !== false)}
   </div>
   <div class="card">
     <b>🔑 تغيير رقمي السري</b>
