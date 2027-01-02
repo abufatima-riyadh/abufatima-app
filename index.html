@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-172";
+const APP_VERSION = "2027-01-02-173";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -3039,7 +3039,7 @@ function renderMemberPage(id){
   $app.innerHTML = headHTML() + `
   <div class="card profileHead" style="padding:0; overflow:hidden">
     <div style="position:relative">
-    ${m.page_cover_url ? `<img src="${esc(m.page_cover_url)}" alt="" onclick="openPhoto('${esc(m.page_cover_url)}')" style="width:100%; height:150px; object-fit:cover; display:block; cursor:pointer">` : `<div style="height:110px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
+    ${m.page_cover_url ? `<img src="${esc(m.page_cover_url)}" alt="" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?t='+Date.now();}" onclick="openPhoto('${esc(m.page_cover_url)}')" style="width:100%; height:150px; object-fit:cover; display:block; cursor:pointer">` : `<div style="height:110px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
     <button class="backlink oncover" onclick="goBack()">→ رجوع</button>
     ${mine ? `<button class="btn small" style="position:absolute; bottom:10px; inset-inline-end:10px; z-index:4; background:rgba(6,24,15,.75); color:#fff; border:1px solid rgba(217,180,91,.65)" onclick="go('settings')">📷 تعديل الغلاف</button>` : ""}
     </div>
@@ -4655,7 +4655,7 @@ function vSettings(){
     <label class="f">📷 صورتي الشخصية</label>
     <div class="setrow"><label class="btn small gold" for="pf_photo">اختر صورة</label><input id="pf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ تم الاختيار'"><button class="btn small" id="pf_photobtn" onclick="saveMyPhoto()">حفظ الصورة</button>${me.photo_url ? `<button class="btn small danger" onclick="delMyPhoto()">حذف</button>` : ""}</div>
     <label class="f">🖼️ غلاف صفحتي (يظهر أعلى صفحتك الشخصية)</label>
-    ${me.page_cover_url ? `<img src="${esc(me.page_cover_url)}" alt="" style="width:100%; height:104px; object-fit:cover; border-radius:12px">` : `<div class="empty">ما عندك غلاف لسه — اختر صورة وحتظهر أعلى صفحتك</div>`}
+    ${me.page_cover_url ? `<img src="${esc(me.page_cover_url)}" alt="" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?t='+Date.now();}" style="width:100%; height:104px; object-fit:cover; border-radius:12px">` : `<div class="empty">ما عندك غلاف لسه — اختر صورة وحتظهر أعلى صفحتك</div>`}
     <div class="setrow"><label class="btn small gold" for="pf_cover">اختر صورة الغلاف</label><input id="pf_cover" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ تم الاختيار'"><button class="btn small" id="pf_coverbtn" onclick="saveMyCover()">حفظ الغلاف</button>${me.page_cover_url ? `<button class="btn small danger" onclick="delMyCover()">حذف</button>` : ""}</div>
     <label class="f">نبذة عني (تظهر في صفحتي)</label>
     <textarea class="inp" id="pf_bio" rows="4">${esc(me.bio || "")}</textarea>
