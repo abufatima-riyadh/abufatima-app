@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-151";
+const APP_VERSION = "2027-01-02-152";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1644,8 +1644,9 @@ async function delCommitteePost(id){
 /* ================= منبر الدكتور (قسم خاص بمقالات الدكتور — النشر بتصريح الإدارة) ================= */
 let _editMinbar = null;
 function minbarPublishers(){ try{ return JSON.parse(setting("minbar_publishers", "[]") || "[]"); }catch(e){ return []; } }
-function canPublishMinbar(){ const me = currentMember(); return isAdminUnlocked() || !!(me && minbarPublishers().includes(me.id)); }
-function canControlMinbar(){ const me = currentMember(); return isAdminUnlocked() || !!(me && minbarPublishers().includes(me.id)); }
+function isOwnerNow(){ const me = currentMember(); return !!(me && me.id === ADMIN_OWNER_ID); }
+function canPublishMinbar(){ const me = currentMember(); return isAdminUnlocked() || isOwnerNow() || !!(me && minbarPublishers().includes(me.id)); }
+function canControlMinbar(){ const me = currentMember(); return isAdminUnlocked() || isOwnerNow() || !!(me && minbarPublishers().includes(me.id)); }
 let _mbCtrl = false;
 function minbarControlHTML(){
   if(!canControlMinbar()) return "";
