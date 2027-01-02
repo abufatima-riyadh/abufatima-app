@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-173";
+const APP_VERSION = "2027-01-02-174";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -857,9 +857,7 @@ function updateChrome(){
       (setting("tabbar_show_sections", "1") !== "0" ? item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage","magazine"].includes(view), 0) : "") +
       (setting("tabbar_show_notifs", "1") !== "0" ? item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) : "") +
       (setting("tabbar_show_messages", "1") !== "0" ? item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) : "") +
-      (setting("tabbar_fifth", "magazine") === "mypage"
-        ? item("👤", "صفحتي", "tabGo('mypage')", view === "mypage" || (view === "memberPage" && me && viewArg === me.id), 0)
-        : item("📖", "المجلة", "tabGo('magazine')", view === "magazine", 0));
+      (() => { const F = ({ magazine: ["📖", "المجلة", "magazine", view === "magazine"], mypage: ["👤", "صفحتي", "mypage", view === "mypage" || (view === "memberPage" && me && viewArg === me.id)], market: ["🛒", "السوق", "market", view === "market"], polls: ["📊", "الاستطلاعات", "polls", view === "polls"], memories: ["📸", "الذكريات", "memories", view === "memories"], directory: ["📞", "الدليل", "directory", view === "directory"], minbar: ["🖋️", "منارة الفكر", "minbar", view === "minbar"], games: ["🎮", "الألعاب", "games", view === "games" || view.indexOf("game_") === 0] })[setting("tabbar_fifth", "magazine")] || ["📖", "المجلة", "magazine", view === "magazine"]; return item(F[0], F[1], "tabGo('" + F[2] + "')", F[3], 0); })();
     bar.style.display = "flex";
     document.body.classList.add("hasbar");
   } else {
@@ -6957,26 +6955,32 @@ function adminSetupHTML(){
   </div>
   <div class="card">
     <b>📱 الشريط السفلي</b>
-    <p class="mut" style="line-height:1.9">تحكم في تبويبات الشريط التحت كلها — «الرئيسية» ثابتة دايماً عشان الأعضاء ما يضيعوا:</p>
+    <p class="mut" style="line-height:1.9">تحكم في تبويبات الشريط التحت كلها — «الرئيسية» ثابتة دايماً عشان الأعضاء ما يضيعوا. أي اختيار هنا بيتحفظ براهو طوالي أول ما تختارو:</p>
     <label class="f">🗂️ الأقسام</label>
-    <select class="inp" id="tabbar_sections">
+    <select class="inp" id="tabbar_sections" onchange="saveTabbar()">
       <option value="1" ${setting("tabbar_show_sections", "1") !== "0" ? "selected" : ""}>إظهار</option>
       <option value="0" ${setting("tabbar_show_sections", "1") === "0" ? "selected" : ""}>إخفاء</option>
     </select>
     <label class="f">🔔 الإشعارات</label>
-    <select class="inp" id="tabbar_notifs">
+    <select class="inp" id="tabbar_notifs" onchange="saveTabbar()">
       <option value="1" ${setting("tabbar_show_notifs", "1") !== "0" ? "selected" : ""}>إظهار</option>
       <option value="0" ${setting("tabbar_show_notifs", "1") === "0" ? "selected" : ""}>إخفاء</option>
     </select>
     <label class="f">✉️ الرسائل</label>
-    <select class="inp" id="tabbar_messages">
+    <select class="inp" id="tabbar_messages" onchange="saveTabbar()">
       <option value="1" ${setting("tabbar_show_messages", "1") !== "0" ? "selected" : ""}>إظهار</option>
       <option value="0" ${setting("tabbar_show_messages", "1") === "0" ? "selected" : ""}>إخفاء</option>
     </select>
-    <label class="f">التبويب الأخير</label>
-    <select class="inp" id="tabbar_fifth">
+    <label class="f">التبويب الأخير — بدّلو بأي قسم</label>
+    <select class="inp" id="tabbar_fifth" onchange="saveTabbar()">
       <option value="magazine" ${setting("tabbar_fifth", "magazine") === "magazine" ? "selected" : ""}>📖 المجلة</option>
       <option value="mypage" ${setting("tabbar_fifth", "magazine") === "mypage" ? "selected" : ""}>👤 صفحتي</option>
+      <option value="market" ${setting("tabbar_fifth", "magazine") === "market" ? "selected" : ""}>🛒 سوق أشكانية</option>
+      <option value="polls" ${setting("tabbar_fifth", "magazine") === "polls" ? "selected" : ""}>📊 الاستطلاعات</option>
+      <option value="memories" ${setting("tabbar_fifth", "magazine") === "memories" ? "selected" : ""}>📸 ذكريات البلد</option>
+      <option value="directory" ${setting("tabbar_fifth", "magazine") === "directory" ? "selected" : ""}>📞 دليل البلد</option>
+      <option value="minbar" ${setting("tabbar_fifth", "magazine") === "minbar" ? "selected" : ""}>🖋️ منارة الفكر</option>
+      <option value="games" ${setting("tabbar_fifth", "magazine") === "games" ? "selected" : ""}>🎮 الألعاب</option>
     </select>
     ${msgHTML("tabbar_msg")}
     <button class="btn primary block" onclick="saveTabbar()">حفظ</button>
