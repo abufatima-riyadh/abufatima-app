@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-150";
+const APP_VERSION = "2027-01-02-151";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1645,19 +1645,62 @@ async function delCommitteePost(id){
 let _editMinbar = null;
 function minbarPublishers(){ try{ return JSON.parse(setting("minbar_publishers", "[]") || "[]"); }catch(e){ return []; } }
 function canPublishMinbar(){ const me = currentMember(); return isAdminUnlocked() || !!(me && minbarPublishers().includes(me.id)); }
+function canControlMinbar(){ const me = currentMember(); return isAdminUnlocked() || !!(me && minbarPublishers().includes(me.id)); }
+let _mbCtrl = false;
+function minbarControlHTML(){
+  if(!canControlMinbar()) return "";
+  if(!_mbCtrl) return `<div style="text-align:center; margin:4px 0 10px"><button class="btn small" onclick="_mbCtrl = true; render()">☰ تحكم المنارة (للدكتور والإدارة بس)</button></div>`;
+  return `<div class="card" style="border:1.5px solid var(--gold)">
+    <div class="rowflex"><b>☰ تحكم المنارة</b><button class="btn small" style="margin-inline-start:auto" onclick="_mbCtrl = false; render()">إغلاق</button></div>
+    <label class="f">عنوان القسم</label><input class="inp" id="mb_title" value="${esc(secTitle("minbar"))}">
+    <label class="f">سطر الوصف تحت العنوان</label><input class="inp" id="mb_sub" value="${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}">
+    <button class="btn primary block" onclick="saveMinbarTexts()">حفظ العنوان والوصف</button>
+    ${msgHTML("mbt_msg")}
+    <label class="f">شعار القسم (صورة)</label>
+    ${setting("minbar_logo") ? `<div style="text-align:center"><img src="${esc(setting("minbar_logo"))}" alt="" style="width:74px; height:74px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)"></div>` : ""}
+    <input type="file" id="mb_logo" accept="image/*" style="margin-top:6px">
+    <button class="btn block" onclick="saveMinbarLogo()">حفظ الشعار الجديد</button>
+    ${msgHTML("mbl_msg")}
+    <div class="switchRow"><span>منشورات الدكتور من صفحته الخاصة تظهر في المنارة</span><input type="checkbox" id="mb_inc" ${setting("minbar_include_personal", "1") !== "0" ? "checked" : ""} onchange="saveSetting('minbar_include_personal', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
+    <label class="f">من يقدر ينشر في المنارة؟</label>
+    ${minbarPublisherChecks()}
+    <button class="btn primary block" onclick="saveMinbarPublishers()">حفظ المصرّح لهم</button>
+    ${msgHTML("mbp_msg")}
+  </div>`;
+}
+async function saveMinbarTexts(){
+  try{
+    const t = document.getElementById("mb_title").value.trim();
+    const sub = document.getElementById("mb_sub").value.trim();
+    if(t) await saveSetting("title_minbar", t);
+    await saveSetting("minbar_subtitle", sub);
+    await loadAll(); render(); showMsg("mbt_msg", "اتحفظ ✅", true);
+  }catch(e){ showMsg("mbt_msg", "حدث خطأ: " + e.message); }
+}
+async function saveMinbarLogo(){
+  try{
+    const f = document.getElementById("mb_logo").files[0];
+    if(!f) return showMsg("mbl_msg", "اختر صورة أولاً");
+    const up = await uploadFile(f, "minbar");
+    await saveSetting("minbar_logo", up.url);
+    await loadAll(); render(); showMsg("mbl_msg", "اتحفظ الشعار ✅", true);
+  }catch(e){ showMsg("mbl_msg", "حدث خطأ: " + e.message); }
+}
 function vMinbar(){
   const me = currentMember();
   if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
   const _docId = (typeof minbarPublishers === "function" ? (minbarPublishers()[0] || "") : "");
-  const items = (DB.memberPosts || []).filter(p => !p.deleted_at && ((p.is_app && p.category === MINBAR_CAT) || (_docId && p.member_id === _docId && !p.repost_of)));
+  const _incPersonal = setting("minbar_include_personal", "1") !== "0";
+  const items = (DB.memberPosts || []).filter(p => !p.deleted_at && ((p.is_app && p.category === MINBAR_CAT) || (_incPersonal && _docId && p.member_id === _docId && !p.repost_of)));
   const logo = setting("minbar_logo", "");
   const editing = _editMinbar ? (DB.memberPosts || []).find(p => p.id === _editMinbar) : null;
   $app.innerHTML = headHTML() + backBtn() + `
   <div style="text-align:center; margin:6px 0 12px">
     ${logo ? `<img src="${esc(logo)}" alt="" style="width:92px; height:92px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">🖋️</div>`}
     <div style="font-size:24px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("minbar"))}</div>
-    <div class="mut" style="font-size:13px">مقالات الدكتور محمد عبدالعزيز</div>
+    <div class="mut" style="font-size:13px">${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}</div>
   </div>
+  ${minbarControlHTML()}
   ${canPublishMinbar() ? `<div class="card">
     <b>${editing ? "✏️ تعديل المقال" : "✍️ مقال جديد"}</b>
     <label class="f">نص المقال (العنوان في أول سطر)</label><textarea class="inp" id="mb_body" rows="6">${editing ? esc(editing.body || "") : ""}</textarea>
@@ -1665,7 +1708,7 @@ function vMinbar(){
     <button class="btn primary block" onclick="saveMinbarPost()">${editing ? "حفظ التعديل" : "نشر المقال"}</button>
     ${editing ? `<button class="btn block" onclick="_editMinbar = null; render()">إلغاء التعديل</button>` : ""}
   </div>` : ""}
-  ${items.length ? items.map(p => postCardHTML(p, "section") + ((isAdminUnlocked() || (me && p.member_id === me.id)) ? `<div style="display:flex; gap:6px; margin:-4px 0 10px"><button class="btn small" onclick="_editMinbar = '${p.id}'; render(); window.scrollTo(0, 0)">✏️ تعديل</button><button class="btn small danger" onclick="delMinbarPost('${p.id}')">🗑️ حذف</button></div>` : "")).join(POST_SEP) : `<div class="card"><div class="empty">ما في مقالات لسه — أول مقال بينزل هنا وفي الرئيسية</div></div>`}`;
+  ${items.length ? items.map(p => postCardHTML(p, "section") + ((canControlMinbar() || (me && p.member_id === me.id)) ? `<div style="display:flex; gap:6px; margin:-4px 0 10px"><button class="btn small" onclick="_editMinbar = '${p.id}'; render(); window.scrollTo(0, 0)">✏️ تعديل</button><button class="btn small danger" onclick="delMinbarPost('${p.id}')">🗑️ حذف</button></div>` : "")).join(POST_SEP) : `<div class="card"><div class="empty">ما في مقالات لسه — أول مقال بينزل هنا وفي الرئيسية</div></div>`}`;
 }
 async function saveMinbarPost(){
   try{
