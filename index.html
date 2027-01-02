@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-159";
+const APP_VERSION = "2027-01-02-160";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2035,6 +2035,7 @@ function renderMediaSection(key, title){
   </div>` : `<button class="btn block" style="margin-bottom:12px" onclick="_mediaFormOpen = true; render()">➕ أضف صورة أو فيديو</button>`) : ""}
   ${items.length ? items.map(x => `<div class="card">
     ${x.media_type === "video" ? `<video src="${esc(x.url)}" controls style="width:100%; border-radius:12px"></video>` : `<img class="postimg" src="${esc(x.url)}" alt="" style="margin-top:0; cursor:pointer" onclick="openPhoto('${esc(x.url)}')">`}
+    ${(() => { const up = x.member_id ? memberById(x.member_id) : null; return up && !up.is_admin_account ? `<div class="rowflex" style="cursor:pointer; margin-top:8px" onclick="go('memberPage', '${up.id}')">${avatarHTML(up, "sm")}<span class="nameLink">${esc(up.name)}</span></div>` : ""; })()}
     ${x.title ? `<b style="display:block; margin-top:8px">${esc(x.title)}</b>` : ""}
     ${x.description ? `<div style="white-space:pre-wrap; line-height:1.9">${esc(x.description)}</div>` : ""}
     <div class="mut" style="font-size:12px; margin-top:4px">${fmtDateTime(x.created_at)}</div>
@@ -2055,7 +2056,7 @@ async function saveMediaItem(key){
     if(btn){ btn.disabled = true; btn.textContent = "جارٍ الرفع…"; }
     const up = await uploadFile(f, "media");
     await q(sb.from("media_items").insert({
-      section: key, title, description: desc,
+      section: key, title, description: desc, member_id: me.id,
       media_type: f.type.startsWith("video") ? "video" : "image",
       url: up.url, path: up.path
     }));
