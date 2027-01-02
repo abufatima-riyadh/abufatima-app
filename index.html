@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-152";
+const APP_VERSION = "2027-01-02-153";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1657,7 +1657,12 @@ function minbarControlHTML(){
     <label class="f">سطر الوصف تحت العنوان</label><input class="inp" id="mb_sub" value="${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}">
     <button class="btn primary block" onclick="saveMinbarTexts()">حفظ العنوان والوصف</button>
     ${msgHTML("mbt_msg")}
-    <label class="f">شعار القسم (صورة)</label>
+    <label class="f">صورة غلاف القسم</label>
+    ${setting("minbar_cover") ? `<img src="${esc(setting("minbar_cover"))}" alt="" style="width:100%; height:90px; object-fit:cover; border-radius:10px; border:1.5px solid var(--gold)">` : ""}
+    <input type="file" id="mb_cover" accept="image/*" style="margin-top:6px">
+    <button class="btn block" onclick="saveMinbarCover()">حفظ الغلاف الجديد</button>
+    ${msgHTML("mbc_msg")}
+    <label class="f">صورة الاسم (الشعار)</label>
     ${setting("minbar_logo") ? `<div style="text-align:center"><img src="${esc(setting("minbar_logo"))}" alt="" style="width:74px; height:74px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)"></div>` : ""}
     <input type="file" id="mb_logo" accept="image/*" style="margin-top:6px">
     <button class="btn block" onclick="saveMinbarLogo()">حفظ الشعار الجديد</button>
@@ -1678,6 +1683,15 @@ async function saveMinbarTexts(){
     await loadAll(); render(); showMsg("mbt_msg", "اتحفظ ✅", true);
   }catch(e){ showMsg("mbt_msg", "حدث خطأ: " + e.message); }
 }
+async function saveMinbarCover(){
+  try{
+    const f = document.getElementById("mb_cover").files[0];
+    if(!f) return showMsg("mbc_msg", "اختر صورة أولاً");
+    const up = await uploadFile(f, "covers");
+    await saveSetting("minbar_cover", up.url);
+    await loadAll(); render(); showMsg("mbc_msg", "اتحفظ الغلاف ✅", true);
+  }catch(e){ showMsg("mbc_msg", "حدث خطأ: " + e.message); }
+}
 async function saveMinbarLogo(){
   try{
     const f = document.getElementById("mb_logo").files[0];
@@ -1695,11 +1709,15 @@ function vMinbar(){
   const items = (DB.memberPosts || []).filter(p => !p.deleted_at && ((p.is_app && p.category === MINBAR_CAT) || (_incPersonal && _docId && p.member_id === _docId && !p.repost_of)));
   const logo = setting("minbar_logo", "");
   const editing = _editMinbar ? (DB.memberPosts || []).find(p => p.id === _editMinbar) : null;
+  const cover = setting("minbar_cover", "");
   $app.innerHTML = headHTML() + backBtn() + `
-  <div style="text-align:center; margin:6px 0 12px">
-    ${logo ? `<img src="${esc(logo)}" alt="" style="width:92px; height:92px; border-radius:50%; object-fit:cover; border:2px solid var(--gold)">` : `<div style="font-size:52px">🖋️</div>`}
-    <div style="font-size:24px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("minbar"))}</div>
-    <div class="mut" style="font-size:13px">${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}</div>
+  <div class="card" style="padding:0; overflow:hidden">
+    ${cover ? `<img src="${esc(cover)}" alt="" onclick="openPhoto('${esc(cover)}')" style="width:100%; height:175px; object-fit:cover; display:block; cursor:pointer">` : `<div style="height:120px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
+    <div style="padding:0 15px 15px; margin-top:-46px; position:relative; z-index:2; text-align:center">
+      ${logo ? `<img src="${esc(logo)}" alt="" style="width:94px; height:94px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:#0b3520">` : `<div style="font-size:52px">🖋️</div>`}
+      <div style="font-size:24px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("minbar"))}</div>
+      <div class="mut" style="font-size:13px">${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}</div>
+    </div>
   </div>
   ${minbarControlHTML()}
   ${canPublishMinbar() ? `<div class="card">
