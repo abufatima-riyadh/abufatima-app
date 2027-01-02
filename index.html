@@ -354,7 +354,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-154";
+const APP_VERSION = "2027-01-02-155";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -1713,9 +1713,8 @@ function vMinbar(){
   $app.innerHTML = headHTML() + backBtn() + `
   <div class="card" style="padding:0; overflow:hidden; position:sticky; top:54px; z-index:50; box-shadow:0 16px 20px -14px rgba(0,0,0,.75)">
     ${cover ? `<img src="${esc(cover)}" alt="" onclick="openPhoto('${esc(cover)}')" style="width:100%; height:150px; object-fit:cover; display:block; cursor:pointer">` : `<div style="height:120px; background:linear-gradient(135deg,#2a6f4e,#173d29)"></div>`}
-    <div style="padding:0 15px 15px; margin-top:-46px; position:relative; z-index:2; text-align:center">
-      ${logo ? `<img src="${esc(logo)}" alt="" style="width:94px; height:94px; border-radius:50%; object-fit:cover; border:3px solid var(--gold); background:#0b3520">` : `<div style="font-size:52px">🖋️</div>`}
-      <div style="font-size:24px; font-weight:800; color:var(--gold); margin-top:6px">${esc(secTitle("minbar"))}</div>
+    <div style="padding:14px 15px 15px; text-align:center">
+      <div style="font-size:24px; font-weight:800; color:var(--gold)">${esc(secTitle("minbar"))}</div>
       <div class="mut" style="font-size:13px">${esc(setting("minbar_subtitle", "مقالات الدكتور محمد عبدالعزيز"))}</div>
     </div>
   </div>
