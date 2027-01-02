@@ -384,7 +384,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-163";
+const APP_VERSION = "2027-01-02-164";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -683,9 +683,10 @@ function go(v, arg, isBack){
   }
   if(!isBack && view !== v && !TRANSIENT_VIEWS.includes(view)){
     const _top = navStack[navStack.length - 1];
-    if(!_top || _top.view !== view || _top.viewArg !== viewArg) navStack.push({view, viewArg});
+    if(!_top || _top.view !== view || _top.viewArg !== viewArg) navStack.push({view, viewArg, y: window.scrollY || 0});
   }
   view = v; if(arg !== undefined) viewArg = arg;
+  _restoreToken++;
   render();
   window.scrollTo(0, 0);
 }
@@ -696,10 +697,21 @@ function backTo(v){
   if(top && top.view === v) goBack();
   else tabGo(v);
 }
+let _restoreToken = 0;
+function restoreScrollY(y){
+  if(!y){ window.scrollTo(0, 0); return; }
+  const t = ++_restoreToken;
+  const apply = () => { if(t === _restoreToken) window.scrollTo(0, y); };
+  apply();
+  requestAnimationFrame(apply);
+  setTimeout(apply, 80);
+  setTimeout(apply, 250);
+  setTimeout(apply, 600);
+}
 function goBack(){
   let prev = navStack.pop();
   while(prev && TRANSIENT_VIEWS.includes(prev.view)) prev = navStack.pop();
-  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); window.scrollTo(0, 0); }
+  if(prev){ view = prev.view; viewArg = prev.viewArg; render(); restoreScrollY(prev.y || 0); }
   else go("home");
 }
 function backBtn(){ return (currentMember() || isAdminUnlocked()) && view !== "home" && !["login", "register"].includes(view) ? `<div class="backbar"><button class="backlink" onclick="goBack()">→ رجوع</button></div>` : ""; }
