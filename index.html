@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-168";
+const APP_VERSION = "2027-01-02-169";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -2739,7 +2739,10 @@ function vMyPage(){
 function bioHTML(m){
   const bio = m.bio || "";
   if(!bio) return `<div class="mut">عضو في أشكانية</div>`;
-  return `<div><button class="btn small" onclick="toggleBioSection(this)">📝 النبذة</button></div><div id="bioFull" style="display:none; white-space:pre-wrap; line-height:1.7; font-size:14px; margin-top:6px">${esc(bio)}</div>`;
+  return `<div id="bioFull" style="display:none; white-space:pre-wrap; line-height:1.7; font-size:14px; margin:2px 0 6px">${esc(bio)}</div>`;
+}
+function bioBtnHTML(m){
+  return m.bio ? `<button class="btn small" onclick="toggleBioSection(this)">📝 النبذة</button>` : "";
 }
 function toggleBioSection(btn){
   const fu = document.getElementById("bioFull");
@@ -2773,9 +2776,9 @@ function renderMemberPage(id){
     </div>
     <div style="padding:0 15px 15px; margin-top:-26px; position:relative; z-index:2">
       ${m.photo_url ? `<span onclick="openPhoto('${esc(m.photo_url)}')" style="cursor:pointer; display:inline-block">${avatarHTML(m)}</span>` : avatarHTML(m)}
-      <div style="margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span></div>
-      ${m.phone && m.show_phone !== false ? `<div style="font-size:13.5px; margin-top:2px; cursor:pointer" onclick="copyPhoneNum('${esc(m.phone)}')" title="اضغط لنسخ الرقم">📱 <b dir="ltr">${esc(m.phone)}</b> <span class="mut" style="font-size:11px">📋 انسخ</span></div>` : ""}
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0 6px"><span style="display:inline-block; background:rgba(217,180,91,.12); border:1.5px solid var(--gold); border-radius:10px; padding:5px 16px; font-size:21px; font-weight:800">${esc(m.name)}</span>${bioBtnHTML(m)}</div>
       ${bioHTML(m)}
+      ${m.phone && m.show_phone !== false ? `<div style="font-size:13.5px; margin-top:2px; cursor:pointer" onclick="copyPhoneNum('${esc(m.phone)}')" title="اضغط لنسخ الرقم">📱 <b dir="ltr">${esc(m.phone)}</b> <span class="mut" style="font-size:11px">📋 انسخ</span></div>` : ""}
       <div class="mut" style="font-size:12px; margin-top:4px">عضو منذ ${fmtDate(m.created_at)}</div>
       ${!mine && presenceHTML(m) ? `<div style="font-size:12.5px; margin-top:3px">${presenceHTML(m)}</div>` : ""}
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px">
