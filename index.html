@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-169";
+const APP_VERSION = "2027-01-02-170";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -794,7 +794,7 @@ function render(){
     members: vMembersDir, online: vOnline, memberPage: vMemberPage, mypage: vMyPage,
     notifs: vNotifs, messages: vMessages, chat: vChat, adminChat: vAdminChat, status: vStatus, statusAdd: vStatusAdd, chatLock: vChatLock, msgSettings: vMsgSettings, forwardPick: vForwardPick, contactPick: vContactPick, groupNew: vGroupNew, groupChat: vGroupChat, groupInfo: vGroupInfo,
     settings: vSettings, admin: vAdmin, adminPage: vAdminPage, legal: vLegal,
-    search: vSearch, bookmarks: vBookmarks,
+    search: vSearch, bookmarks: vBookmarks, polls: vPolls,
     games: vGames, game_quiz: vGameQuiz, game_memory: vGameMemory,
     game_puzzle: vGamePuzzle, game_guesspic: vGameGuessPic,
     game_domino: vGameDomino, game_snake: vGameSnake, game_word: vGameWord, game_sudoku: vGameSudoku, game_2048: vGame2048
@@ -1487,7 +1487,7 @@ async function saveHomePost(){
     if(!body && !f) return showMsg("hf_msg", "اكتب شيئاً أو اختر صورة أولاً");
     if(body && badWordHit(body)) return showMsg("hf_msg", CLEAN_MSG);
     let pollOpts = null;
-    if(_pollOn){
+    if(_pollOn && (isOwnerNow() || isAdminUnlocked())){
       if(!body) return showMsg("hf_msg", "اكتب سؤال الاستطلاع في نص المنشور أولاً");
       pollOpts = [1, 2, 3, 4].map(i => { const el = document.getElementById("hf_opt" + i); return el ? el.value.trim() : ""; }).filter(Boolean);
       if(pollOpts.length < 2) return showMsg("hf_msg", "الاستطلاع يحتاج خيارين على الأقل");
@@ -1519,7 +1519,7 @@ function addPostBoxHTML(){
     <b>✍️ منشور جديد</b>
     <textarea class="inp" id="hf_body" rows="3" placeholder="اكتب منشورك…"></textarea>
     <label class="f">صورة (اختياري)</label><label class="btn gold block" style="margin:5px 0 2px" for="hf_photo">📷 اختر صورة</label><input id="hf_photo" type="file" accept="image/*" style="display:none" onchange="if(this.files&&this.files[0])this.previousElementSibling.textContent='✅ '+this.files[0].name">
-    <div style="margin-top:10px"><button type="button" class="btn small" id="hf_pollbtn" onclick="togglePollBox()">📊 استطلاع</button> <span class="mut" style="font-size:12px">حوّل منشورك لسؤال بخيارات يصوّت عليها الأعضاء</span></div>
+    ${(isOwnerNow() || isAdminUnlocked()) ? `<div style="margin-top:10px"><button type="button" class="btn small" id="hf_pollbtn" onclick="togglePollBox()">📊 استطلاع</button> <span class="mut" style="font-size:12px">حوّل منشورك لسؤال بخيارات يصوّت عليها الأعضاء</span></div>` : ""}
     <div id="hf_pollbox" style="display:none; margin-top:6px">
       <label class="f">خيارات الاستطلاع (السؤال هو نص المنشور فوق)</label>
       <input class="inp" id="hf_opt1" placeholder="الخيار الأول">
@@ -1630,6 +1630,24 @@ function vBookmarks(){
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🔖 محفوظاتي</h2>
   ${cards.length ? cards.join(POST_SEP) : `<div class="card"><div class="empty">ما عندك شي محفوظ لسه — اضغط «🔖 حفظ» على أي منشور أو مقال يعجبك وحتلقاهو هنا</div></div>`}`;
+}
+
+function vPolls(){
+  const me = currentMember();
+  if(!me && !isAdminUnlocked()){ loginNotice = true; go("login"); return; }
+  const admin = isOwnerNow() || isAdminUnlocked();
+  if(setting("polls_enabled", "1") === "0" && !admin){
+    $app.innerHTML = headHTML() + backBtn() + `
+    <h2 class="sec">📊 استطلاعات</h2>
+    <div class="card"><div class="empty">قسم الاستطلاعات مقفول حالياً من الإدارة</div></div>`;
+    return;
+  }
+  const pollPosts = (DB.polls || []).map(pl => (DB.memberPosts || []).find(x => x.id === pl.post_id && !x.deleted_at)).filter(Boolean)
+    .slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  $app.innerHTML = headHTML() + backBtn() + `
+  <h2 class="sec">📊 استطلاعات</h2>
+  ${admin ? `<div class="card" style="display:flex; align-items:center; gap:10px"><div style="flex:1; font-size:14px">اعمل استطلاعك من صفحتك: منشور جديد + زر «📊 استطلاع»</div><button class="btn small primary" onclick="go('mypage')">＋ استطلاع جديد</button></div>` : `<div class="card" style="font-size:14px">النشر في القسم دا من الإدارة بس — صوّت وعلّق على الاستطلاعات الموجودة</div>`}
+  ${pollPosts.length ? pollPosts.map(p => postCardHTML(p, "polls")).join(POST_SEP) : `<div class="card"><div class="empty">لسه ما في استطلاعات</div></div>`}`;
 }
 
 /* ================= الاستطلاعات (v163) ================= */
@@ -1775,7 +1793,7 @@ function vSections(){
   }).join("");
   $app.innerHTML = headHTML() + backBtn() + `
   <h2 class="sec">🗂️ الأقسام</h2>
-  <div class="grid">${tiles}</div>`;
+  <div class="grid">${tiles}${(setting("polls_enabled", "1") !== "0" || isOwnerNow() || isAdminUnlocked()) ? `<div class="tile" onclick="go('polls')"><span class="ic">📊</span><span class="tx">استطلاعات</span></div>` : ""}</div>`;
 }
 
 /* ================= أخبار القرية (المناسبات والأخبار) ================= */
@@ -6727,6 +6745,10 @@ function adminSetupHTML(){
     <p class="mut" style="line-height:1.9">أي منشور أو تعليق أو نص قسم فيهو كلمة من ديل بيتمنع من النشر طوالي.</p>
     ${msgHTML("stx_msg")}
     <button class="btn primary block" onclick="saveAdminHomeTexts()">حفظ</button>
+  </div>
+  <div class="card">
+    <b>📊 قسم الاستطلاعات</b>
+    <div class="switchRow"><span>تفعيل القسم — النشر فيه من الإدارة بس، والأعضاء يصوّتوا ويعلّقوا</span><input type="checkbox" ${setting("polls_enabled", "1") !== "0" ? "checked" : ""} onchange="saveSetting('polls_enabled', this.checked ? '1' : '0').then(() => loadAll()).then(() => render())" style="width:22px; height:22px"></div>
   </div>
   <div class="card">
     <b>🖼️ غلاف الصفحة الرئيسية</b>
