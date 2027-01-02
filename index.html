@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-170";
+const APP_VERSION = "2027-01-02-171";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -4640,7 +4640,7 @@ function vAdmin(){
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("inbox", "📨 صندوق رسائل الإدارة", (DB.messages || []).filter(x => x.is_admin && isChannelUnread(x)).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
-    <input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">
+    ${_adminTab === "members" ? `<input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">` : ""}
   </div></div>
   ${_adminTab === "requests" ? adminRequestsHTML() : _adminTab === "members" ? adminMembersHTML() : _adminTab === "archive" ? adminArchiveHTML() : _adminTab === "setup" ? adminSetupHTML() : _adminTab === "appPosts" ? adminAppPostsHTML() : _adminTab === "complaints" ? adminComplaintsHTML() : _adminTab === "inbox" ? adminInboxHTML() : adminPinHTML()}`;
 }
@@ -4690,7 +4690,7 @@ function myAdminSectionHTML(){
     ${tab("installs", "📲 المثبّتين والنشاط")}
     ${tab("complaints", "💬 الشكاوى والملاحظات", (DB.complaints || []).filter(c => c.status === "new" && !c.deleted_at).length)}
     ${tab("pin", "🔑 رقم الإدارة السري")}
-    <input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">
+    ${_adminTab === "members" ? `<input id="adm_search" type="text" placeholder="🔍 ابحث عن عضو بالاسم أو رقم الجوال…" value="${esc(_adminSearch)}" oninput="adminSearch(this.value)" style="grid-column:1/-1">` : ""}
   </div>
   ${body}`;
 }
