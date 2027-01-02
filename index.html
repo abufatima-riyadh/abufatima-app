@@ -385,7 +385,7 @@ async function q(promise){
 }
 
 /* تحديث ذاتي: كل نسخة تحمل رقماً، والتطبيق يفحص أحدث نسخة منشورة ويعيد تحميل نفسه لو وجد أحدث */
-const APP_VERSION = "2027-01-02-174";
+const APP_VERSION = "2027-01-02-175";
 const APP_LINK = "https://abufatima-riyadh.github.io/abufatima-app/";
 (function checkForUpdate(){
   try{
@@ -852,12 +852,16 @@ function updateChrome(){
     const nN = me ? notifUnreadCount() + unreadMsgCount() : 0;
     const nM = me && !chatPriv().hideBadges ? unreadMsgCount() : 0;
     const item = (ic, label, fn, on, badge) => `<button class="${on ? "on" : ""}" onclick="${fn}"><span class="ti">${ic}</span>${label}${badge ? `<span class="bdg">${badge}</span>` : ""}</button>`;
+    const TF = { magazine: ["📖", "المجلة", "magazine", view === "magazine"], mypage: ["👤", "صفحتي", "mypage", view === "mypage" || (view === "memberPage" && me && viewArg === me.id)], market: ["🛒", "السوق", "market", view === "market"], polls: ["📊", "الاستطلاعات", "polls", view === "polls"], memories: ["📸", "الذكريات", "memories", view === "memories"], directory: ["📞", "الدليل", "directory", view === "directory"], minbar: ["🖋️", "منارة الفكر", "minbar", view === "minbar"], games: ["🎮", "الألعاب", "games", view === "games" || view.indexOf("game_") === 0] };
+    const fifthKey = setting("tabbar_fifth", "magazine");
+    const extraKey = setting("tabbar_extra", "");
     bar.innerHTML =
       item("🏠", "الرئيسية", "tabGo('home')", view === "home", 0) +
       (setting("tabbar_show_sections", "1") !== "0" ? item("🗂️", "الأقسام", "tabGo('sections')", !["home","notifs","messages","chat","mypage","magazine"].includes(view), 0) : "") +
       (setting("tabbar_show_notifs", "1") !== "0" ? item("🔔", "الإشعارات", "tabGo('notifs')", view === "notifs", nN) : "") +
       (setting("tabbar_show_messages", "1") !== "0" ? item("✉️", "الرسائل", "tabGo('messages')", ["messages","chat","msgSettings","groupChat","groupNew","groupInfo"].includes(view), nM) : "") +
-      (() => { const F = ({ magazine: ["📖", "المجلة", "magazine", view === "magazine"], mypage: ["👤", "صفحتي", "mypage", view === "mypage" || (view === "memberPage" && me && viewArg === me.id)], market: ["🛒", "السوق", "market", view === "market"], polls: ["📊", "الاستطلاعات", "polls", view === "polls"], memories: ["📸", "الذكريات", "memories", view === "memories"], directory: ["📞", "الدليل", "directory", view === "directory"], minbar: ["🖋️", "منارة الفكر", "minbar", view === "minbar"], games: ["🎮", "الألعاب", "games", view === "games" || view.indexOf("game_") === 0] })[setting("tabbar_fifth", "magazine")] || ["📖", "المجلة", "magazine", view === "magazine"]; return item(F[0], F[1], "tabGo('" + F[2] + "')", F[3], 0); })();
+      (() => { const F = TF[fifthKey] || TF.magazine; return item(F[0], F[1], "tabGo('" + F[2] + "')", F[3], 0); })() +
+      (extraKey && extraKey !== fifthKey && TF[extraKey] ? item(TF[extraKey][0], TF[extraKey][1], "tabGo('" + extraKey + "')", TF[extraKey][3], 0) : "");
     bar.style.display = "flex";
     document.body.classList.add("hasbar");
   } else {
@@ -6982,6 +6986,18 @@ function adminSetupHTML(){
       <option value="minbar" ${setting("tabbar_fifth", "magazine") === "minbar" ? "selected" : ""}>🖋️ منارة الفكر</option>
       <option value="games" ${setting("tabbar_fifth", "magazine") === "games" ? "selected" : ""}>🎮 الألعاب</option>
     </select>
+    <label class="f">➕ تبويب إضافي — لو عايز تضيف قسم تاني للشريط</label>
+    <select class="inp" id="tabbar_extra" onchange="saveTabbar()">
+      <option value="" ${!setting("tabbar_extra", "") ? "selected" : ""}>بدون إضافة</option>
+      <option value="magazine" ${setting("tabbar_extra", "") === "magazine" ? "selected" : ""}>📖 المجلة</option>
+      <option value="mypage" ${setting("tabbar_extra", "") === "mypage" ? "selected" : ""}>👤 صفحتي</option>
+      <option value="market" ${setting("tabbar_extra", "") === "market" ? "selected" : ""}>🛒 سوق أشكانية</option>
+      <option value="polls" ${setting("tabbar_extra", "") === "polls" ? "selected" : ""}>📊 الاستطلاعات</option>
+      <option value="memories" ${setting("tabbar_extra", "") === "memories" ? "selected" : ""}>📸 ذكريات البلد</option>
+      <option value="directory" ${setting("tabbar_extra", "") === "directory" ? "selected" : ""}>📞 دليل البلد</option>
+      <option value="minbar" ${setting("tabbar_extra", "") === "minbar" ? "selected" : ""}>🖋️ منارة الفكر</option>
+      <option value="games" ${setting("tabbar_extra", "") === "games" ? "selected" : ""}>🎮 الألعاب</option>
+    </select>
     ${msgHTML("tabbar_msg")}
     <button class="btn primary block" onclick="saveTabbar()">حفظ</button>
   </div>
@@ -7085,6 +7101,7 @@ async function saveTabbar(){
     await saveSetting("tabbar_show_notifs", document.getElementById("tabbar_notifs").value);
     await saveSetting("tabbar_show_messages", document.getElementById("tabbar_messages").value);
     await saveSetting("tabbar_fifth", document.getElementById("tabbar_fifth").value);
+    await saveSetting("tabbar_extra", document.getElementById("tabbar_extra").value);
     await loadAll(); render(); showMsg("tabbar_msg", "تم الحفظ ✅ — الشريط اتحدّث");
   }catch(e){ showMsg("tabbar_msg", "حدث خطأ: " + e.message); }
 }
